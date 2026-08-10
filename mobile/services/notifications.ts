@@ -47,6 +47,30 @@ export const requestNotificationPermissions = async (): Promise<boolean> => {
   }
 };
 
+import AsyncStorage from "@react-native-async-storage/async-storage";
+
+/**
+ * Checks if the specified trigger date falls within Quiet Hours (e.g. 10 PM - 7 AM)
+ */
+export const isQuietHoursActive = async (targetDate: Date = new Date()): Promise<boolean> => {
+  try {
+    const quietConfig = await AsyncStorage.getItem("quiet_hours_config");
+    if (!quietConfig) return false;
+    const { startHour = 22, endHour = 7, enabled = true } = JSON.parse(quietConfig);
+    if (!enabled) return false;
+
+    const currentHour = targetDate.getHours();
+    if (startHour > endHour) {
+      // Overnight range e.g. 22:00 to 07:00
+      return currentHour >= startHour || currentHour < endHour;
+    } else {
+      return currentHour >= startHour && currentHour < endHour;
+    }
+  } catch (err) {
+    return false;
+  }
+};
+
 /**
  * Schedules a task alarm reminder notification
  */
@@ -59,15 +83,16 @@ export const scheduleTaskAlarm = async (
     const hasPermission = await requestNotificationPermissions();
     if (!hasPermission) return null;
 
+    const quiet = await isQuietHoursActive(triggerDate);
     const secondsFromNow = Math.max(5, Math.floor((triggerDate.getTime() - Date.now()) / 1000));
 
     const notificationId = await Notifications.scheduleNotificationAsync({
       content: {
         title: `⏰ ${title}`,
         body,
-        sound: true,
-        priority: Notifications.AndroidNotificationPriority.HIGH,
-        data: { type: 'task_alarm', title },
+        sound: !quiet, // Mute sound if scheduled during quiet hours
+        priority: quiet ? Notifications.AndroidNotificationPriority.LOW : Notifications.AndroidNotificationPriority.HIGH,
+        data: { type: 'task_alarm', title, quietHours: quiet },
       },
       trigger: {
         type: 'timeInterval',

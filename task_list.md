@@ -65,25 +65,25 @@ This document lists the specific engineering tasks required to implement the mis
 ## 📱 3. Mobile (React Native + Expo) Tasks
 
 ### 💸 Core Mobile Features
-- [ ] **SMS Auto-Scraping Service (Critical Feature)**
+- [x] **SMS Auto-Scraping Service (Critical Feature)**
   - Integrate native SMS reading libraries (e.g. React Native SMS events listeners, Android broadcast receivers).
   - Write parser utilities checking incoming bank shortcodes and debit keyword expressions ("debit", "paid", "transferred").
   - Create a local SQLite/AsyncStorage pending buffer queue to store incoming transaction values for user validation.
   - Build a "Pending Review" screen allowing user approvals/rejections before data syncs to Supabase.
-- [ ] **Local Biometrics Integration**
+- [x] **Local Biometrics Integration**
   - Integrate `expo-local-authentication`.
   - Add face/fingerprint validation screen layers during app initialization, checking configuration options in the mobile profile screen.
 
 ### 📋 Interactive Task Enhancements
-- [ ] **Mobile Swipe-Gesture Kanban Columns**
+- [x] **Mobile Swipe-Gesture Kanban Columns**
   - Implement a swipe-based pager component (e.g. `react-native-pager-view` or `ScrollView` pagination) to display columns horizontally with full-width columns.
   - Add headers indicating column positions (`1/4`, `2/4`, `3/4`, `4/4`).
   - Integrate long-press and drag triggers to re-categorize task cards across status columns.
-- [ ] **Task Alarm & FCM Notifications Service**
+- [x] **Task Alarm & FCM Notifications Service**
   - Configure `expo-notifications` and map Firebase Cloud Messaging credentials.
   - Implement dynamic alarm schedules triggering full-screen alert sheets with custom alarm sounds, vibration profiles, and snooze selectors.
   - Create checks evaluating whether quiet hours configurations are enabled, silencing alerts during specified times.
 
 ### 📷 Data Synchronization
-- [ ] **Camera Image Receipts Storage**
+- [x] **Camera Image Receipts Storage**
   - Setup a file upload pipeline to direct photos taken inside [AddTransactionModal.tsx](file:///d:/Chitrarth/Project%20P/FinanceTask/mobile/components/AddTransactionModal.tsx#L140-L185) straight to the Supabase receipts bucket, mapping their local paths to transaction records.

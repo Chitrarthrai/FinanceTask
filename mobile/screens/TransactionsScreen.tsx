@@ -31,9 +31,12 @@ import {
   MessageSquareCode,
   Check,
   X,
+  Receipt,
 } from "lucide-react-native";
 import { useColorScheme } from "nativewind";
 import AddTransactionModal from "../components/AddTransactionModal";
+import { PendingSMSModal } from "../components/PendingSMSModal";
+import { ReceiptViewerModal } from "../components/ReceiptViewerModal";
 import { MOCK_SMS_FEED, parseTransactionSMS, ParsedSMSTransaction } from "../services/smsScraper";
 
 const TransactionsScreen = (props: any) => {
@@ -50,6 +53,9 @@ const TransactionsScreen = (props: any) => {
     useState<Transaction | null>(null);
 
   const [pendingSMS, setPendingSMS] = useState<ParsedSMSTransaction[]>([]);
+  const [reviewSMSItem, setReviewSMSItem] = useState<ParsedSMSTransaction | null>(null);
+  const [viewReceiptUrl, setViewReceiptUrl] = useState<string | null>(null);
+  const [viewReceiptTitle, setViewReceiptTitle] = useState<string>("");
 
   React.useEffect(() => {
     const loadPendingSMS = async () => {
@@ -115,6 +121,11 @@ const TransactionsScreen = (props: any) => {
     const updated = pendingSMS.filter((item) => item.id !== sms.id);
     await updatePendingSMS(updated);
     Alert.alert("Success", `Added '${sms.merchant}' transaction (${sms.type === 'income' ? '+' : '-'}$${sms.amount}) to ledger!`);
+  };
+
+  const handleRejectSMS = async (smsId: string) => {
+    const updated = pendingSMS.filter((item) => item.id !== smsId);
+    await updatePendingSMS(updated);
   };
 
   const filteredTransactions = useMemo(() => {
@@ -225,6 +236,17 @@ const TransactionsScreen = (props: any) => {
                 <Text className="text-xs text-slate-500 dark:text-slate-400">
                   {new Date(item.date).toLocaleDateString()}
                 </Text>
+                {item.receipt_url && (
+                  <TouchableOpacity
+                    onPress={() => {
+                      setViewReceiptUrl(item.receipt_url || null);
+                      setViewReceiptTitle(item.title);
+                    }}
+                    className="flex-row items-center gap-1 bg-cyan-500/20 px-2 py-0.5 rounded-md border border-cyan-500/30">
+                    <Receipt size={12} color="#00f2ff" />
+                    <Text className="text-[10px] font-bold text-cyan-400">Receipt</Text>
+                  </TouchableOpacity>
+                )}
               </View>
             </View>
           </View>
@@ -287,18 +309,27 @@ const TransactionsScreen = (props: any) => {
               </Text>
               {pendingSMS.map((item) => (
                 <View key={item.id} className="flex-row items-center justify-between py-1.5 border-b border-cyan-500/20">
-                  <View className="flex-1 mr-2">
+                  <TouchableOpacity
+                    onPress={() => setReviewSMSItem(item)}
+                    className="flex-1 mr-2">
                     <Text className="text-xs font-bold text-slate-900 dark:text-white">{item.merchant}</Text>
-                    <Text className="text-[10px] text-slate-400">{item.bankName} • {item.category}</Text>
-                  </View>
-                  <Text className={`text-xs font-bold mr-3 ${item.type === 'income' ? 'text-emerald-400' : 'text-rose-400'}`}>
+                    <Text className="text-[10px] text-slate-400">{item.bankName} • {item.category} (Tap to Edit)</Text>
+                  </TouchableOpacity>
+                  <Text className={`text-xs font-bold mr-2 ${item.type === 'income' ? 'text-emerald-400' : 'text-rose-400'}`}>
                     {item.type === 'income' ? '+' : '-'}${item.amount}
                   </Text>
-                  <TouchableOpacity
-                    onPress={() => handleApproveSMS(item)}
-                    className="p-1.5 bg-emerald-500 rounded-lg">
-                    <Check size={14} color="white" />
-                  </TouchableOpacity>
+                  <View className="flex-row gap-1">
+                    <TouchableOpacity
+                      onPress={() => handleRejectSMS(item.id)}
+                      className="p-1.5 bg-rose-500/20 border border-rose-500/40 rounded-lg mr-1">
+                      <X size={14} color="#f43f5e" />
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={() => handleApproveSMS(item)}
+                      className="p-1.5 bg-emerald-500 rounded-lg">
+                      <Check size={14} color="white" />
+                    </TouchableOpacity>
+                  </View>
                 </View>
               ))}
             </GlassView>
@@ -449,6 +480,27 @@ const TransactionsScreen = (props: any) => {
         onClose={() => setIsModalOpen(false)}
         onSuccess={() => {}}
         transactionToEdit={selectedTransaction}
+      />
+
+      <PendingSMSModal
+        isOpen={!!reviewSMSItem}
+        smsItem={reviewSMSItem}
+        onClose={() => setReviewSMSItem(null)}
+        onApprove={(updated) => {
+          handleApproveSMS(updated);
+          setReviewSMSItem(null);
+        }}
+        onReject={(id) => {
+          handleRejectSMS(id);
+          setReviewSMSItem(null);
+        }}
+      />
+
+      <ReceiptViewerModal
+        isOpen={!!viewReceiptUrl}
+        receiptUrl={viewReceiptUrl}
+        transactionTitle={viewReceiptTitle}
+        onClose={() => setViewReceiptUrl(null)}
       />
       {undoItem && undoItem.type === "transaction" && (
         <View className="absolute bottom-40 left-6 right-6 z-50">

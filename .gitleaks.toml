@@ -1,0 +1,8 @@
+title = "FinanceTask gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Recorded test output in the archived legacy apps"
+paths = ['''legacy/.*/test-results/.*''']

@@ -96,7 +96,7 @@ describe("committed dist", () => {
     try {
       writeDist(tokens, tmp);
       for (const f of ["tailwind.css", "nativewind.cjs"]) {
-        const committed = readFileSync(new URL(`./dist/${f}`, import.meta.url), "utf8");
+        const committed = readFileSync(new URL(`./dist/${f}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
         expect(readFileSync(join(tmp, f), "utf8"), `${f} is stale; run npm run build`).toBe(committed);
       }
       const req = createRequire(import.meta.url);

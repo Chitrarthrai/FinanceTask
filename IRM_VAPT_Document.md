@@ -215,7 +215,7 @@ Programmatic initialization in `MainApplication.kt`:
 ```kotlin
 val options = FirebaseOptions.Builder()
     .setApplicationId("1:532815406190:android:427f1be83522e0808e327f")
-    .setApiKey("AIzaSyANXba29K0iH7Ma8zQIYnOvcxPsVp01weQ")
+    .setApiKey("<REDACTED>")
     .setProjectId("neophyte-pocket-ai")
     .build()
 FirebaseApp.initializeApp(this, options)

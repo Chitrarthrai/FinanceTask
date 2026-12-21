@@ -52,3 +52,6 @@ legacy/web/public/mockServiceWorker.js
 *.jks
 *.keystore
 !legacy/mobile/android/app/debug.keystore
+
+# ui-tokens dist is generated but committed (checked by build.test.ts)
+!packages/ui-tokens/dist/

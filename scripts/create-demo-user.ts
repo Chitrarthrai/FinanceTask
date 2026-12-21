@@ -19,6 +19,7 @@ export const DEMO_TIME_ZONE = "Asia/Kolkata";
 interface ApiError {
   message: string;
   status?: number;
+  code?: string;
 }
 
 /** The slice of the supabase-js client this script uses (lets tests pass a fake). */
@@ -58,7 +59,12 @@ const PAGE_SIZE = 200;
 const MAX_PAGES = 50;
 
 function isAlreadyRegistered(error: ApiError): boolean {
-  return error.status === 422 || /already.*(registered|exists)/i.test(error.message);
+  // Not a bare 422: weak_password and other validation errors are 422 too.
+  return (
+    error.code === "email_exists" ||
+    error.code === "user_already_exists" ||
+    /already (been )?registered/i.test(error.message)
+  );
 }
 
 async function findUserIdByEmail(client: DemoClient, email: string): Promise<string | null> {
@@ -86,7 +92,9 @@ export async function createDemoUser(client: DemoClient, input: DemoInput): Prom
     if (!isAlreadyRegistered(error)) throw new Error(`createUser failed: ${error.message}`);
     const existing = await findUserIdByEmail(client, input.email);
     if (!existing) {
-      throw new Error(`createUser reported ${input.email} as existing, but it was not found by listUsers`);
+      throw new Error(
+        `createUser reported ${input.email} as existing (${error.message}), but it was not found by listUsers`,
+      );
     }
     id = existing;
     created = false;
@@ -134,7 +142,7 @@ async function main(): Promise<void> {
     today,
   });
   if (!result.created) {
-    console.log("Demo user already existed: re-seeded; its password was left unchanged.");
+    console.log("Demo user already existed: its demo data was reset by the re-seed; its password was left unchanged.");
   }
   console.log(`Demo user id: ${result.id}`);
 }

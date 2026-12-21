@@ -5,7 +5,7 @@ const SECRET_KEY = "service-role-SECRET-key-123";
 const PASSWORD = "p@ssw0rd-SECRET-456";
 
 interface FakeOpts {
-  createError?: { message: string; status?: number } | null;
+  createError?: { message: string; status?: number; code?: string } | null;
   users?: { id: string; email?: string }[];
   rpcError?: { message: string } | null;
 }
@@ -25,7 +25,8 @@ function fakeClient(opts: FakeOpts = {}) {
           calls.list.push(params);
           const page = params?.page ?? 1;
           const all = opts.users ?? [];
-          const slice = all.slice((page - 1) * 2, page * 2);
+          const perPage = params?.perPage ?? 50;
+          const slice = all.slice((page - 1) * perPage, page * perPage);
           return { data: { users: slice }, error: null };
         },
       },
@@ -53,9 +54,9 @@ describe("createDemoUser", () => {
     ]);
   });
 
-  it("re-seeds the existing user (found on a later page, case-insensitive)", async () => {
+  it("re-seeds the existing user (email match is case-insensitive)", async () => {
     const { client, calls } = fakeClient({
-      createError: { message: "A user with this email address has already been registered", status: 422 },
+      createError: { message: "A user with this email address has already been registered", status: 422, code: "email_exists" },
       users: [
         { id: "a", email: "a@x.com" },
         { id: "b", email: "b@x.com" },
@@ -64,7 +65,7 @@ describe("createDemoUser", () => {
     });
     const res = await createDemoUser(client, input);
     expect(res).toEqual({ id: "existing-id", created: false });
-    expect(calls.list).toHaveLength(2);
+    expect(calls.list).toHaveLength(1);
     expect(calls.rpc).toEqual([
       { fn: "seed_demo_data", args: { p_user: "existing-id", p_today: "2026-12-21" } },
     ]);
@@ -72,7 +73,47 @@ describe("createDemoUser", () => {
 
   it("fails if the user is reported existing but cannot be found", async () => {
     const { client } = fakeClient({ createError: { message: "already registered", status: 422 }, users: [] });
-    await expect(createDemoUser(client, input)).rejects.toThrow(/not found/i);
+    await expect(createDemoUser(client, input)).rejects.toThrow(/already registered.*not found/i);
+  });
+
+  it("does not treat a 422 weak_password as a duplicate", async () => {
+    const { client, calls } = fakeClient({
+      createError: { message: "Password should be at least 6 characters", status: 422, code: "weak_password" },
+    });
+    await expect(createDemoUser(client, input)).rejects.toThrow(
+      "createUser failed: Password should be at least 6 characters",
+    );
+    expect(calls.list).toHaveLength(0);
+    expect(calls.rpc).toHaveLength(0);
+  });
+
+  it("recognises duplicates by code", async () => {
+    const { client } = fakeClient({
+      createError: { message: "x", status: 422, code: "user_already_exists" },
+      users: [{ id: "u1", email: "demo@financetask.app" }],
+    });
+    expect(await createDemoUser(client, input)).toEqual({ id: "u1", created: false });
+  });
+
+  it("finds the user on page 2 when perPage is honoured", async () => {
+    const users = Array.from({ length: 250 }, (_, i) => ({ id: `u${i}`, email: `u${i}@x.com` }));
+    users.push({ id: "demo-id", email: "demo@financetask.app" });
+    const { client, calls } = fakeClient({ createError: { message: "already registered" }, users });
+    expect(await createDemoUser(client, input)).toEqual({ id: "demo-id", created: false });
+    expect(calls.list).toHaveLength(2);
+  });
+
+  it("never puts the password in a thrown message", async () => {
+    const cases: FakeOpts[] = [
+      { createError: { message: "boom", status: 500 } },
+      { createError: { message: "already registered" }, users: [] },
+      { rpcError: { message: "seed exploded" } },
+    ];
+    for (const c of cases) {
+      const { client } = fakeClient(c);
+      const err = await createDemoUser(client, input).catch((e: Error) => e);
+      expect((err as Error).message).not.toContain(PASSWORD);
+    }
   });
 
   it("surfaces other createUser errors without seeding", async () => {

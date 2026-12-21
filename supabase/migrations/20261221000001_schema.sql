@@ -106,8 +106,14 @@ create table public.recurring_rules (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint recurring_rules_id_user_key unique (id, user_id),
+  -- anchor_date has a sane floor so a rule can't ask the recurring job to
+  -- backfill centuries of occurrences (the job also caps each run per rule).
   constraint recurring_rules_dates_check
-    check (next_date >= anchor_date and (end_date is null or end_date >= anchor_date))
+    check (
+      anchor_date >= date '2000-01-01'
+      and next_date >= anchor_date
+      and (end_date is null or end_date >= anchor_date)
+    )
 );
 
 create table public.transactions (

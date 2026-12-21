@@ -204,6 +204,12 @@ $$;
 -- Posts every due occurrence up to p_until (inclusive) and end_date, and
 -- moves next_date to the first occurrence after that. Returns rows inserted.
 --
+-- At most 400 occurrences (c_max_per_rule, more than a year of a daily rule)
+-- are posted per rule per run; next_date is then left at the first occurrence
+-- not yet posted, so later runs continue the backfill. Together with the
+-- anchor_date >= 2000-01-01 check this keeps one user's rules from stalling
+-- the shared job.
+--
 -- Occurrence n of a rule is anchor_date + n days / n weeks / n months; months
 -- are always counted from anchor_date, and Postgres's date + 'n months'
 -- clamps to the month's last day exactly like core's addMonthsClamped
@@ -223,8 +229,10 @@ security definer
 set search_path = ''
 as $$
 declare
+  c_max_per_rule constant integer := 400;
   r record;
   v_tz text;
+  v_posted integer;
   v_category uuid;
   v_n integer;
   v_occ date;
@@ -248,6 +256,7 @@ begin
   loop
     begin
       v_rule_rows := 0;
+      v_posted := 0;
 
       select p.timezone into v_tz from public.profiles as p where p.id = r.user_id;
       v_tz := coalesce(v_tz, 'Asia/Kolkata');
@@ -278,6 +287,9 @@ begin
         exit when v_occ > v_last;
 
         if v_occ >= r.next_date then
+          -- Cap reached: v_occ is the first occurrence not posted.
+          exit when v_posted >= c_max_per_rule;
+          v_posted := v_posted + 1;
           insert into public.transactions
             (user_id, category_id, type, amount, title, notes, payment_method,
              occurred_at, source, recurring_rule_id)

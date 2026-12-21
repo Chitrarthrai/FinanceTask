@@ -313,6 +313,38 @@ describe("process_recurring_rules", () => {
     expect(await ruleDates(weekly)).toHaveLength(3);
   });
 
+  it("posts at most 400 occurrences per rule per run, and later runs continue the backfill", async () => {
+    const rule = await insertRule(A, { frequency: "daily", anchor: "2021-12-21" });
+    const next = async () =>
+      (
+        await db.query<{ d: string }>("select next_date::text as d from public.recurring_rules where id = $1", [rule])
+      ).rows[0]!.d;
+
+    expect(await runRecurring("2026-12-21")).toBe(400);
+    expect(await next()).toBe("2023-01-25"); // anchor + 400 days: the first occurrence not yet posted
+    const dates = await ruleDates(rule);
+    expect([dates[0], dates[399], dates.length]).toEqual(["2021-12-21", "2023-01-24", 400]);
+
+    expect(await runRecurring("2026-12-21")).toBe(400);
+    expect(await next()).toBe("2024-02-29");
+    expect(await ruleDates(rule)).toHaveLength(800);
+  });
+
+  it("rejects a rule anchored before 2000-01-01", async () => {
+    await expect(insertRule(A, { frequency: "daily", anchor: "0001-01-01" })).rejects.toThrow(
+      /recurring_rules_dates_check/,
+    );
+    await expect(
+      asUser(db, A, (tx) =>
+        tx.query(
+          `insert into public.recurring_rules (user_id, template, frequency, anchor_date, next_date)
+           values ($1, '{}', 'daily', '1999-12-31', '1999-12-31')`,
+          [A],
+        ),
+      ),
+    ).rejects.toThrow(/recurring_rules_dates_check/);
+  });
+
   it("skips a rule with a broken template without blocking the others", async () => {
     await insertRule(A, { anchor: "2026-01-01", template: { title: "no amount" } });
     const good = await insertRule(A, { anchor: "2026-01-01" });

@@ -73,3 +73,14 @@ export function lastNMonths(today: LocalDate, n: number): string[] {
   }
   return out;
 }
+
+/** True when `d` is a real calendar date in `YYYY-MM-DD` form (rejects 2026-02-30). */
+export function isLocalDate(d: unknown): d is LocalDate {
+  if (typeof d !== "string") return false;
+  try {
+    parseDate(d);
+    return true;
+  } catch {
+    return false;
+  }
+}

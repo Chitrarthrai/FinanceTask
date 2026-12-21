@@ -73,7 +73,7 @@ export const CategoryInputSchema = z.object({
   kind: z.enum(["fixed", "variable", "pocket", "income"]),
   color: z.string().regex(/^#[0-9a-f]{6}$/i),
   icon: z.string().optional(),
-  monthlyLimit: minor.nullable(),
+  monthlyLimit: nonNegMinor.nullable(),
 });
 export type CategoryInput = z.infer<typeof CategoryInputSchema>;
 

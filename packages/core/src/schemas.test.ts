@@ -122,6 +122,11 @@ describe("CategoryInputSchema", () => {
     expect(CategoryInputSchema.safeParse({ ...cat, kind: "other" }).success).toBe(false);
     expect(CategoryInputSchema.safeParse({ ...cat, monthlyLimit: 1.5 }).success).toBe(false);
   });
+  it("rejects negative monthlyLimit, accepts 0 and null", () => {
+    expect(CategoryInputSchema.safeParse({ ...cat, monthlyLimit: -1 }).success).toBe(false);
+    expect(CategoryInputSchema.safeParse({ ...cat, monthlyLimit: 0 }).success).toBe(true);
+    expect(CategoryInputSchema.safeParse({ ...cat, monthlyLimit: null }).success).toBe(true);
+  });
 });
 
 describe("LocalDateSchema", () => {

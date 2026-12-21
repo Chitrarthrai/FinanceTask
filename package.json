@@ -6,12 +6,14 @@
   "workspaces": [
     "apps/*",
     "packages/*",
-    "supabase"
+    "supabase",
+    "scripts"
   ],
   "scripts": {
     "lint": "eslint .",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "test": "npm run test --workspaces --if-present"
+    "test": "npm run test --workspaces --if-present",
+    "db:types": "npx --yes supabase@^2 gen types typescript --linked > packages/api/src/database.types.ts"
   },
   "devDependencies": {
     "@eslint/js": "^9.17.0",

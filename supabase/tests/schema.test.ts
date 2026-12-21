@@ -298,6 +298,25 @@ describe("row level security", () => {
     expect(r.rows[0]).toEqual({ full_name: "Asha", is_demo: false });
   });
 
+  it("a user can't delete their own profile (account deletion goes through auth.users)", async () => {
+    await expect(
+      asUser(db, A, (tx) => tx.query("delete from public.profiles where id = $1", [A])),
+    ).rejects.toThrow(/permission denied for table profiles/);
+    expect(await count(db, "select * from public.profiles where id = $1", [A])).toBe(1);
+  });
+
+  it("a demo user can't clear is_demo by deleting and re-inserting their profile", async () => {
+    await db.query("update public.profiles set is_demo = true where id = $1", [A]);
+    await expect(
+      asUser(db, A, (tx) => tx.query("delete from public.profiles where id = $1", [A])),
+    ).rejects.toThrow(/permission denied for table profiles/);
+    await expect(
+      asUser(db, A, (tx) => tx.query("insert into public.profiles (id) values ($1)", [A])),
+    ).rejects.toThrow(/duplicate key/);
+    const r = await db.query<{ is_demo: boolean }>("select is_demo from public.profiles where id = $1", [A]);
+    expect(r.rows).toEqual([{ is_demo: true }]);
+  });
+
   it("ai_usage is read-only to users; notifications only allow marking read", async () => {
     await db.query("insert into public.ai_usage (user_id, day, count) values ($1, '2026-12-21', 5)", [A]);
     const n = await db.query<{ id: string }>(

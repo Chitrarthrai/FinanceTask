@@ -281,7 +281,8 @@ revoke all on
 from anon;
 
 -- is_demo is set by the service role only (the demo guard depends on it).
-revoke insert, update on public.profiles from authenticated;
+-- Profiles can't be deleted by users either (see the profiles policies).
+revoke insert, update, delete on public.profiles from authenticated;
 grant insert (id, full_name, avatar_url, timezone, currency, quiet_hours) on public.profiles to authenticated;
 grant update (full_name, avatar_url, timezone, currency, quiet_hours) on public.profiles to authenticated;
 
@@ -314,8 +315,9 @@ create policy profiles_insert on public.profiles for insert to authenticated
   with check (id = (select auth.uid()));
 create policy profiles_update on public.profiles for update to authenticated
   using (id = (select auth.uid())) with check (id = (select auth.uid()));
-create policy profiles_delete on public.profiles for delete to authenticated
-  using (id = (select auth.uid()));
+-- No delete policy (and no delete grant, below): deleting and re-inserting a
+-- profile would reset is_demo to false. Accounts are deleted via auth.users,
+-- which cascades.
 
 -- Owner-only select/insert/update/delete on every fully user-writable table.
 do $$

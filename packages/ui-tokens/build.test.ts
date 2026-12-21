@@ -3,17 +3,19 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
-import { buildNativewind, buildTailwindCss, hexToChannels, writeDist, type Tokens } from "./build";
+import { buildNativewind, buildTailwindCss, hexToChannels, parseTokens, writeDist, type Tokens } from "./build";
 
 const fixture: Tokens = {
   color: {
     light: { primary: "#0284C7", bg: "#FFF", category: ["#111111", "#222222"] },
     dark: { primary: "#00F2FF", bg: "#000000", category: ["#AAAAAA", "#BBBBBB"] },
   },
-  fontFamily: { body: "Inter" },
+  font: { body: "Inter" },
   fontSize: { body: 16 },
   space: [0, 4],
   radius: { sm: 6 },
+  shadow: { "1": "0 1px 2px #000" },
+  motion: { fast: 120, easing: "cubic-bezier(0.2, 0, 0, 1)" },
 };
 
 describe("tailwind css", () => {
@@ -28,12 +30,46 @@ describe("tailwind css", () => {
     expect(dark).toContain("--color-primary: #00F2FF");
     expect(dark).toContain("--color-category-1: #AAAAAA");
   });
-  it("emits fontSize, space, radius and fontFamily", () => {
+  it("emits fontSize, spacing, radius and font", () => {
     expect(css).toContain("--text-body: 16px");
-    expect(css).toContain("--space-1: 4px");
+    expect(css).toContain("--spacing-s1: 4px");
     expect(css).toContain("--radius-sm: 6px");
     expect(css).toContain('--font-body: "Inter"');
   });
+});
+
+describe("spacing keys match between web and mobile", () => {
+  it("uses the same key for both outputs", () => {
+    expect(buildTailwindCss(fixture)).toContain("--spacing-s1: 4px");
+    expect(evalPreset(buildNativewind(fixture)).theme.extend.spacing.s1).toBe("4px");
+  });
+});
+
+describe("motion", () => {
+  it("emits easing as --ease-* inside @theme and durations in :root", () => {
+    const css = buildTailwindCss(fixture);
+    const theme = css.slice(css.indexOf("@theme"), css.indexOf(".dark {"));
+    expect(theme).toContain("--ease-standard: cubic-bezier(0.2, 0, 0, 1);");
+    expect(theme).not.toContain("--duration-");
+    const root = css.slice(css.indexOf(":root"));
+    expect(root).toContain("--duration-fast: 120ms;");
+  });
+});
+
+describe("parseTokens", () => {
+  const raw = () => JSON.parse(JSON.stringify(fixture)) as Record<string, unknown>;
+  it("accepts a section 6 shaped object", () => expect(parseTokens(raw())).toEqual(fixture));
+  it("names a missing top-level key", () => {
+    const r = raw();
+    delete r.font;
+    expect(() => parseTokens(r)).toThrow('tokens.json: missing key "font"');
+  });
+  it("rejects invalid colors for the web build too", () => {
+    const r = raw() as { color: { light: Record<string, unknown> } };
+    r.color.light.primary = "rgb(1,2,3)";
+    expect(() => parseTokens(r)).toThrow(/invalid hex color: rgb\(1,2,3\)/);
+  });
+  it("rejects non-object input", () => expect(() => parseTokens(null)).toThrow("tokens.json: expected an object"));
 });
 
 describe("nativewind preset", () => {
@@ -58,7 +94,7 @@ function evalPreset(src: string) {
   const m = { exports: {} as Record<string, never> };
   new Function("module", "exports", src)(m, m.exports);
   return m.exports as unknown as {
-    theme: { extend: Record<string, Record<string, unknown>> & { colors: Record<string, string> } };
+    theme: { extend: Record<string, Record<string, unknown>> & { colors: Record<string, string>; spacing: Record<string, string> } };
     cssVariables: Record<string, Record<string, string>>;
   };
 }
@@ -91,7 +127,7 @@ describe("theme symmetry", () => {
 
 describe("committed dist", () => {
   it("is up to date with tokens.json", () => {
-    const tokens = JSON.parse(readFileSync(new URL("./tokens.json", import.meta.url), "utf8")) as Tokens;
+    const tokens = parseTokens(JSON.parse(readFileSync(new URL("./tokens.json", import.meta.url), "utf8")));
     const tmp = mkdtempSync(join(tmpdir(), "ui-tokens-"));
     try {
       writeDist(tokens, tmp);

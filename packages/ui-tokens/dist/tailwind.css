@@ -30,24 +30,21 @@
   --text-body: 16px;
   --text-small: 14px;
   --text-caption: 12px;
-  --space-0: 0px;
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-5: 24px;
-  --space-6: 32px;
-  --space-7: 48px;
+  --spacing-s0: 0px;
+  --spacing-s1: 4px;
+  --spacing-s2: 8px;
+  --spacing-s3: 12px;
+  --spacing-s4: 16px;
+  --spacing-s5: 24px;
+  --spacing-s6: 32px;
+  --spacing-s7: 48px;
   --radius-sm: 6px;
   --radius-md: 12px;
   --radius-lg: 24px;
   --radius-full: 9999px;
   --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.12);
   --shadow-2: 0 0 20px rgba(0, 242, 255, 0.3);
-  --duration-fast: 120ms;
-  --duration-base: 200ms;
-  --duration-slow: 320ms;
-  --motion-easing: cubic-bezier(0.2, 0, 0, 1);
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
 }
 
 .dark {
@@ -69,4 +66,11 @@
   --color-category-4: #FBBF24;
   --color-category-5: #F472B6;
   --color-category-6: #2DD4BF;
+}
+
+/* Tailwind 4 has no theme namespace for durations, so they are plain CSS variables. */
+:root {
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
+  --duration-slow: 320ms;
 }

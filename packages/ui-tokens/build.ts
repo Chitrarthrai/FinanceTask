@@ -6,12 +6,12 @@ type ColorValue = string | string[];
 
 export interface Tokens {
   color: { light: Record<string, ColorValue>; dark: Record<string, ColorValue> };
-  fontFamily: Record<string, string>;
+  font: Record<string, string>;
   fontSize: Record<string, number>;
   space: number[];
   radius: Record<string, number>;
-  shadow?: Record<string, string>;
-  motion?: Record<string, number | string>;
+  shadow: Record<string, string>;
+  motion: Record<string, number | string>;
 }
 
 /** Convert `#RGB` or `#RRGGBB` to space-separated channels, e.g. `2 132 199`. */
@@ -22,6 +22,39 @@ export function hexToChannels(hex: string): string {
   if (h.length === 3) h = [...h].map((c) => c + c).join("");
   const n = (i: number) => parseInt(h.slice(i, i + 2), 16);
   return `${n(0)} ${n(2)} ${n(4)}`;
+}
+
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+
+/** Validate the tokens.json shape (brief section 6) and every color as hex. */
+export function parseTokens(input: unknown): Tokens {
+  if (!isRecord(input)) throw new Error("tokens.json: expected an object");
+  const need = (obj: Record<string, unknown>, key: string, where: string) => {
+    if (!(key in obj)) throw new Error(`tokens.json: missing key "${where}${key}"`);
+    return obj[key];
+  };
+  const record = (v: unknown, name: string) => {
+    if (!isRecord(v)) throw new Error(`tokens.json: "${name}" must be an object`);
+    return v;
+  };
+  const color = record(need(input, "color", ""), "color");
+  for (const theme of ["light", "dark"]) {
+    const map = record(need(color, theme, "color."), `color.${theme}`);
+    for (const [k, v] of Object.entries(map)) {
+      const list = Array.isArray(v) ? v : [v];
+      for (const c of list) {
+        if (typeof c !== "string") throw new Error(`tokens.json: color.${theme}.${k} must be a hex string`);
+        hexToChannels(c);
+      }
+    }
+  }
+  for (const key of ["font", "fontSize", "radius", "shadow", "motion"]) {
+    record(need(input, key, ""), key);
+  }
+  if (!Array.isArray(need(input, "space", ""))) throw new Error('tokens.json: "space" must be an array');
+  return input as unknown as Tokens;
 }
 
 /** Flatten color maps; arrays (e.g. `category`) become `<key>-1`, `<key>-2`, ... */
@@ -47,6 +80,8 @@ function themes(tokens: Tokens): { light: Record<string, string>; dark: Record<s
 }
 
 const px = (n: number) => `${n}px`;
+/** Shared by the Tailwind CSS and the NativeWind preset so `p-s5` means the same on both. */
+const spacingKey = (i: number) => `s${i}`;
 
 export function buildTailwindCss(tokens: Tokens): string {
   const { light, dark } = themes(tokens);
@@ -57,17 +92,27 @@ export function buildTailwindCss(tokens: Tokens): string {
     "@theme {",
   ];
   for (const [k, v] of Object.entries(light)) lines.push(`  --color-${k}: ${v};`);
-  for (const [k, v] of Object.entries(tokens.fontFamily)) lines.push(`  --font-${k}: ${JSON.stringify(v)};`);
+  for (const [k, v] of Object.entries(tokens.font)) lines.push(`  --font-${k}: ${JSON.stringify(v)};`);
   for (const [k, v] of Object.entries(tokens.fontSize)) lines.push(`  --text-${k}: ${px(v)};`);
-  tokens.space.forEach((v, i) => lines.push(`  --space-${i}: ${px(v)};`));
+  tokens.space.forEach((v, i) => lines.push(`  --spacing-${spacingKey(i)}: ${px(v)};`));
   for (const [k, v] of Object.entries(tokens.radius)) lines.push(`  --radius-${k}: ${px(v)};`);
-  for (const [k, v] of Object.entries(tokens.shadow ?? {})) lines.push(`  --shadow-${k}: ${v};`);
-  for (const [k, v] of Object.entries(tokens.motion ?? {})) {
-    lines.push(typeof v === "number" ? `  --duration-${k}: ${v}ms;` : `  --motion-${k}: ${v};`);
+  for (const [k, v] of Object.entries(tokens.shadow)) lines.push(`  --shadow-${k}: ${v};`);
+  const durations: string[] = [];
+  for (const [k, v] of Object.entries(tokens.motion)) {
+    if (typeof v === "number") durations.push(`  --duration-${k}: ${v}ms;`);
+    else lines.push(`  --ease-${k === "easing" ? "standard" : k}: ${v};`);
   }
   lines.push("}", "", ".dark {");
   for (const [k, v] of Object.entries(dark)) lines.push(`  --color-${k}: ${v};`);
-  lines.push("}", "");
+  lines.push(
+    "}",
+    "",
+    "/* Tailwind 4 has no theme namespace for durations, so they are plain CSS variables. */",
+    ":root {",
+    ...durations,
+    "}",
+    "",
+  );
   return lines.join("\n");
 }
 
@@ -80,8 +125,8 @@ export function buildNativewind(tokens: Tokens): string {
   );
   const mapPx = (m: Record<string, number>) =>
     Object.fromEntries(Object.entries(m).map(([k, v]) => [k, px(v)]));
-  const spacing = Object.fromEntries(tokens.space.map((v, i) => [`s${i}`, px(v)]));
-  const fontFamily = Object.fromEntries(Object.entries(tokens.fontFamily).map(([k, v]) => [k, [v]]));
+  const spacing = Object.fromEntries(tokens.space.map((v, i) => [spacingKey(i), px(v)]));
+  const fontFamily = Object.fromEntries(Object.entries(tokens.font).map(([k, v]) => [k, [v]]));
   const cssVariables = { ":root": channels(light), ".dark": channels(dark) };
   const preset = {
     theme: {
@@ -116,6 +161,6 @@ export function writeDist(tokens: Tokens, outDir: string): void {
 
 const here = dirname(fileURLToPath(import.meta.url));
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  const tokens = JSON.parse(readFileSync(join(here, "tokens.json"), "utf8")) as Tokens;
+  const tokens = parseTokens(JSON.parse(readFileSync(join(here, "tokens.json"), "utf8")));
   writeDist(tokens, join(here, "dist"));
 }

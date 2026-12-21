@@ -138,7 +138,10 @@ create table public.transactions (
   constraint transactions_recurring_rule_fkey
     foreign key (recurring_rule_id, user_id) references public.recurring_rules (id, user_id)
     on delete set null (recurring_rule_id),
-  constraint transactions_recurring_rule_local_date_key unique (recurring_rule_id, local_date)
+  -- One occurrence per rule per day. user_id leads the key so another user's
+  -- insert can never hit this index (which would reveal that a row exists);
+  -- it gets the foreign key error instead.
+  constraint transactions_recurring_rule_local_date_key unique (user_id, recurring_rule_id, local_date)
 );
 
 create table public.tasks (
@@ -280,10 +283,16 @@ revoke all on
   public.push_tokens, public.notifications, public.ai_usage
 from anon;
 
--- is_demo is set by the service role only (the demo guard depends on it).
--- Profiles can't be deleted by users either (see the profiles policies).
+-- TRUNCATE bypasses RLS, so no API role may use it on any table (the
+-- default-privileges line covers tables added by later migrations).
+revoke truncate on all tables in schema public from authenticated, anon;
+alter default privileges in schema public revoke truncate on tables from authenticated, anon;
+
+-- Profiles are created by handle_new_user (20261221000002_functions.sql), so
+-- users can't insert them. is_demo is set by the service role only (the demo
+-- guard depends on it). Profiles can't be deleted by users either (see the
+-- profiles policies).
 revoke insert, update, delete on public.profiles from authenticated;
-grant insert (id, full_name, avatar_url, timezone, currency, quiet_hours) on public.profiles to authenticated;
 grant update (full_name, avatar_url, timezone, currency, quiet_hours) on public.profiles to authenticated;
 
 -- Server-written tables: users read; notifications can only be marked read
@@ -311,13 +320,11 @@ alter table public.ai_usage enable row level security;
 -- profiles: keyed by id
 create policy profiles_select on public.profiles for select to authenticated
   using (id = (select auth.uid()));
-create policy profiles_insert on public.profiles for insert to authenticated
-  with check (id = (select auth.uid()));
 create policy profiles_update on public.profiles for update to authenticated
   using (id = (select auth.uid())) with check (id = (select auth.uid()));
--- No delete policy (and no delete grant, below): deleting and re-inserting a
--- profile would reset is_demo to false. Accounts are deleted via auth.users,
--- which cascades.
+-- No insert or delete policy (and no such grants, above): the sign-up trigger
+-- creates the profile, and deleting and re-inserting one would reset is_demo
+-- to false. Accounts are deleted via auth.users, which cascades.
 
 -- Owner-only select/insert/update/delete on every fully user-writable table.
 do $$

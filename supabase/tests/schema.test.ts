@@ -13,14 +13,10 @@ beforeEach(async () => {
   db = await createTestDb();
 });
 
-/** auth user + profile. Upsert so it still works once a sign-up trigger creates the profile. */
+/** auth user; the handle_new_user trigger creates the profile, whose time zone we then set. */
 async function signUp(id: string, timezone = "Asia/Kolkata"): Promise<void> {
   await createAuthUser(db, { id, email: `${id}@test.local` });
-  await db.query(
-    `insert into public.profiles (id, timezone) values ($1, $2)
-     on conflict (id) do update set timezone = excluded.timezone`,
-    [id, timezone],
-  );
+  await db.query("update public.profiles set timezone = $2 where id = $1", [id, timezone]);
 }
 
 async function insertExpense(
@@ -104,11 +100,7 @@ describe("local_date", () => {
   it("rejects a profile with an unknown time zone", async () => {
     await createAuthUser(db, { id: A, email: "a@test.local" });
     await expect(
-      db.query(
-        `insert into public.profiles (id, timezone) values ($1, 'Mars/Olympus')
-         on conflict (id) do update set timezone = excluded.timezone`,
-        [A],
-      ),
+      db.query("update public.profiles set timezone = 'Mars/Olympus' where id = $1", [A]),
     ).rejects.toThrow(/time zone/);
   });
 });
@@ -172,6 +164,14 @@ describe("constraints", () => {
       );
     await insert();
     await expect(insert()).rejects.toThrow(/duplicate key/);
+  });
+
+  it("scopes the recurring-occurrence key to the user, so it can't reveal another user's rows", async () => {
+    const r = await db.query<{ def: string }>(
+      `select pg_get_constraintdef(oid) as def from pg_constraint
+       where conname = 'transactions_recurring_rule_local_date_key'`,
+    );
+    expect(r.rows).toEqual([{ def: "UNIQUE (user_id, recurring_rule_id, local_date)" }]);
   });
 
   it("maintains updated_at on update", async () => {
@@ -310,11 +310,52 @@ describe("row level security", () => {
     await expect(
       asUser(db, A, (tx) => tx.query("delete from public.profiles where id = $1", [A])),
     ).rejects.toThrow(/permission denied for table profiles/);
+    // Users can't insert profiles at all: handle_new_user creates them.
     await expect(
       asUser(db, A, (tx) => tx.query("insert into public.profiles (id) values ($1)", [A])),
-    ).rejects.toThrow(/duplicate key/);
+    ).rejects.toThrow(/permission denied for table profiles/);
     const r = await db.query<{ is_demo: boolean }>("select is_demo from public.profiles where id = $1", [A]);
     expect(r.rows).toEqual([{ is_demo: true }]);
+  });
+
+  it("user B probing A's recurring rule id gets a foreign key error, not a duplicate-key oracle", async () => {
+    const ruleA = await asUser(db, A, async (tx) => {
+      const r = await tx.query<{ id: string }>(
+        `insert into public.recurring_rules (user_id, template, frequency, anchor_date, next_date)
+         values ($1, '{}', 'monthly', '2026-01-31', '2026-01-31') returning id`,
+        [A],
+      );
+      const id = r.rows[0]!.id;
+      await tx.query(
+        `insert into public.transactions (user_id, type, amount, title, occurred_at, recurring_rule_id, source)
+         values ($1, 'expense', 649, 'Netflix', '2026-01-31T06:00:00Z', $2, 'recurring')`,
+        [A, id],
+      );
+      return id;
+    });
+    await expect(
+      asUser(db, B, (tx) =>
+        tx.query(
+          `insert into public.transactions (user_id, type, amount, title, occurred_at, recurring_rule_id)
+           values ($1, 'expense', 1, 'x', '2026-01-31T06:00:00Z', $2)`,
+          [B, ruleA],
+        ),
+      ),
+    ).rejects.toThrow(/foreign key/);
+  });
+
+  it("users and anon can't truncate any public table (TRUNCATE bypasses RLS)", async () => {
+    const r = await db.query<{ table_name: string; grantee: string }>(
+      `select table_name, grantee from information_schema.table_privileges
+       where table_schema = 'public' and privilege_type = 'TRUNCATE'
+         and grantee in ('authenticated', 'anon')`,
+    );
+    expect(r.rows).toEqual([]);
+    await asUser(db, A, (tx) => insertExpense(tx, A));
+    await expect(asUser(db, B, (tx) => tx.query("truncate public.transactions"))).rejects.toThrow(
+      /permission denied/,
+    );
+    expect(await count(db, "select * from public.transactions")).toBe(1);
   });
 
   it("ai_usage is read-only to users; notifications only allow marking read", async () => {

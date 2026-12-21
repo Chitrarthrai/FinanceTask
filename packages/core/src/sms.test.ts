@@ -108,3 +108,30 @@ describe("parseBankSms: non-transactions and edge cases", () => {
     expect(r).toMatchObject({ amount: 9900, merchant: null, confidence: "low" });
   });
 });
+
+describe("parseBankSms: review fixes", () => {
+  it("future or scheduled debits are null", () => {
+    expect(parseBankSms("Your EMI of Rs.5,000 will be debited from A/c XX1234 on 05-01-27 towards HOME LOAN.")).toBeNull();
+    expect(parseBankSms("Rs.999 is scheduled to be debited via auto-debit mandate on 05-01-27 from A/c XX1234")).toBeNull();
+    expect(parseBankSms("Rs.250 to be debited on 02-01-27 for Netflix. Auto-debit scheduled.")).toBeNull();
+    expect(parseBankSms("Rs.250 will be deducted from your A/c on 02-01-27")).toBeNull();
+    expect(parseBankSms("Your A/c XX1234 is due for debit of Rs.250 on 02-01-27")).toBeNull();
+  });
+
+  it("boilerplate 'to block' is never a merchant", () => {
+    const r = parseBankSms("Rs.500.00 debited from A/c XX1234 on 21-12-26 UPI Ref 600000000001. Not you? Call 18002586161 to block");
+    expect(r).toMatchObject({ type: "expense", amount: 50000, merchant: null, confidence: "low" });
+    const r2 = parseBankSms("Rs.500.00 debited from A/c XX1234 on 21-12-26. If not done by you, SMS BLOCK 1234 to 9999999999");
+    expect(r2?.merchant).toBeNull();
+  });
+
+  it("a time is never a merchant", () => {
+    const r = parseBankSms("Rs.500.00 debited from A/c XX1234 on 21-12-26 at 10:30 AM. Ref 1");
+    expect(r).toMatchObject({ merchant: null, confidence: "low" });
+  });
+
+  it("bare 'to' still accepts a name or VPA", () => {
+    expect(parseBankSms("Sent Rs.200 from A/c XX1234 to RAMESH on 21-12-26")?.merchant).toBe("RAMESH");
+    expect(parseBankSms("Paid Rs.200 to shop@okaxis on 21-12-26")?.merchant).toBe("shop@okaxis");
+  });
+});

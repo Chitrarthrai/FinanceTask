@@ -13,7 +13,7 @@ const EXPENSE_VERBS = /(?<![a-z])(debited|spent|sent|paid|withdrawn)(?![a-z])/gi
 const INCOME_VERBS = /(?<![a-z])(credited|received|refund)(?![a-z])/gi;
 
 const NEVER_PARSE =
-  /\botp\b|one[- ]time password|(?:do not|don't|never) share|\bpromo(?:tion)?\b|\bcashback offer\b|\boffer\b|\bapply now\b|\bcongratulations\b|\bwill be credited\b/i;
+  /\botp\b|one[- ]time password|(?:do not|don't|never) share|\bpromo(?:tion)?\b|\bcashback offer\b|\boffer\b|\bapply now\b|\bcongratulations\b|\bwill be (?:credited|debited|deducted|charged)\b|\bto be (?:credited|debited|deducted|charged)\b|\bis scheduled\b|\bscheduled (?:for|on)\b|\bauto[- ]?(?:debit|pay)\b|\bdue for debit\b|\bmandate\b/i;
 const DUE_REMINDER = /\b(?:is|are|was) due\b|\bdue (?:date|on|by)\b|\bamount due\b|\boverdue\b/i;
 
 const AMOUNT = /(?<![a-z])(?:rs\.?|inr|₹)\s*(\d[\d,]*(?:\.\d+)?)/gi;
@@ -77,22 +77,27 @@ function findAmount(text: string): Minor | null {
 
 const STOP = "(?=\\s+(?:on|vpa|via|ref|upi|avl|avail|available|bal|balance|txn|using|dated|info)\\b|[.,;](?:\\s|$)|$)";
 const NAME = "([^\\s;,][^;,]*?)";
-const BAD_MERCHANT = /^(?:a\/c|acct|account|your|xx|x{2,}|\*|no\b|the\b)/i;
+const BAD_MERCHANT =
+  /^(?:a\/c|acct|account|your|xx|x{2,}|\*|no\b|the\b|block\b|call\b|sms\b|you\b|me\b|us\b|bank\b)/i;
+const BOILERPLATE = /\b(?:not you|if not done by you|if this (?:was )?not|call\b|sms block|to block|dial\b|report\b)/i;
+const TIME_OR_NUMBER = /^[\d\s:.,/-]+(?:am|pm)?$/i;
 
 function cleanMerchant(raw: string): string | null {
   const s = raw.replace(/\s+/g, " ").replace(/[\s.,;:]+$/, "").trim();
-  if (!s || s.length > 60 || BAD_MERCHANT.test(s) || /^[\d\s*xX-]+$/.test(s)) return null;
+  if (!s || s.length > 60 || BAD_MERCHANT.test(s) || /^[\d\s*xX-]+$/.test(s) || TIME_OR_NUMBER.test(s)) return null;
   return s;
 }
 
-function findMerchant(text: string, type: "expense" | "income"): string | null {
+function findMerchant(fullText: string, type: "expense" | "income"): string | null {
+  const cut = fullText.search(BOILERPLATE);
+  const text = cut >= 0 ? fullText.slice(0, cut) : fullText;
   const patterns: RegExp[] =
     type === "expense"
       ? [
           new RegExp(`\\bcredited to\\s+${NAME}${STOP}`, "gi"),
           new RegExp(`;\\s*([^;,]+?)\\s+credited\\b`, "gi"),
           new RegExp(`\\bat\\s+${NAME}${STOP}`, "gi"),
-          new RegExp(`\\b(?:to|towards)\\s+${NAME}${STOP}`, "gi"),
+          new RegExp(`\\b(?:to|towards)\\s+(\\S+@\\S+?|[A-Z][^;,]*?)${STOP}`, "g"),
         ]
       : [new RegExp(`\\b(?:from|by)\\s+${NAME}${STOP}`, "gi")];
   for (const re of patterns) {

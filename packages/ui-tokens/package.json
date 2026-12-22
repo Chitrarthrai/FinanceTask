@@ -1,0 +1,21 @@
+{
+  "name": "@financetask/ui-tokens",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./tailwind.css": "./dist/tailwind.css",
+    "./nativewind": "./dist/nativewind.cjs",
+    "./tokens.json": "./tokens.json"
+  },
+  "files": ["dist", "tokens.json"],
+  "scripts": {
+    "build": "tsx build.ts",
+    "prepare": "tsx build.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "tsx": "^4.20.0"
+  }
+}

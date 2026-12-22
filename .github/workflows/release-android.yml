@@ -1,0 +1,95 @@
+name: release-android
+
+# A v* tag builds, signs and publishes. Pull requests that touch the release setup,
+# and manual runs, do the same build as a dry run and publish nothing.
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - .github/workflows/release-android.yml
+      - apps/mobile/app.config.ts
+      - apps/mobile/app.json
+      - apps/mobile/plugins/**
+      - scripts/version-code.ts
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+      pull-requests: read
+
+  build:
+    needs: check
+    # Forks have no signing secrets, so their pull requests skip this job.
+    if: >-
+      !failure() && !cancelled() &&
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.event_name == 'push' && github.ref_name || 'v2.0.0' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci
+      - name: Read the version from the tag
+        run: |
+          set -euo pipefail
+          code="$(npx tsx scripts/version-code.ts "$TAG")"
+          echo "APP_VERSION_CODE=$code" >> "$GITHUB_ENV"
+          echo "APP_VERSION=${TAG#v}" >> "$GITHUB_ENV"
+      - name: Generate the Android project
+        working-directory: apps/mobile
+        run: if [ ! -d android ]; then npx expo prebuild --platform android --no-install; fi
+      - name: Build the signed APKs
+        working-directory: apps/mobile/android
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ORG_GRADLE_PROJECT_MYAPP_UPLOAD_STORE_FILE: ${{ runner.temp }}/upload.jks
+          ORG_GRADLE_PROJECT_MYAPP_UPLOAD_STORE_PASSWORD: ${{ secrets.MYAPP_UPLOAD_STORE_PASSWORD }}
+          ORG_GRADLE_PROJECT_MYAPP_UPLOAD_KEY_ALIAS: ${{ secrets.MYAPP_UPLOAD_KEY_ALIAS }}
+          ORG_GRADLE_PROJECT_MYAPP_UPLOAD_KEY_PASSWORD: ${{ secrets.MYAPP_UPLOAD_KEY_PASSWORD }}
+          EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+          # Public by design (repository variables, not secrets); without them "Try the demo" is unavailable.
+          EXPO_PUBLIC_DEMO_EMAIL: ${{ vars.DEMO_EMAIL }}
+          EXPO_PUBLIC_DEMO_PASSWORD: ${{ vars.DEMO_PASSWORD }}
+        run: |
+          set -euo pipefail
+          trap 'rm -f "$ORG_GRADLE_PROJECT_MYAPP_UPLOAD_STORE_FILE"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$ORG_GRADLE_PROJECT_MYAPP_UPLOAD_STORE_FILE"
+          ./gradlew assembleRelease --no-daemon
+      - name: Check the signature and collect the APKs
+        run: |
+          set -euo pipefail
+          out=apps/mobile/android/app/build/outputs/apk/release
+          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)/apksigner"
+          mkdir -p dist-apk
+          for abi in universal arm64-v8a; do
+            apk="dist-apk/FinanceTask-$TAG-$abi.apk"
+            cp "$out/app-$abi-release.apk" "$apk"
+            certs="$("$apksigner" verify --print-certs "$apk")"
+            echo "$certs"
+            if grep -q "Android Debug" <<< "$certs"; then echo "::error::$apk is debug-signed"; exit 1; fi
+          done
+      - name: Publish the release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$TAG" dist-apk/*.apk --verify-tag --generate-notes --title "FinanceTask $TAG"

@@ -1,0 +1,3 @@
+# Generated files are compared byte for byte in tests; bash scripts must stay LF.
+packages/ui-tokens/dist/* text eol=lf
+*.sh text eol=lf

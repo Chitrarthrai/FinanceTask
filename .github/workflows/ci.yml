@@ -1,0 +1,75 @@
+name: ci
+
+on:
+  push:
+    branches: [main, v2]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - name: Date logic does not depend on the machine's time zone
+        run: npm test -w @financetask/core
+        env:
+          TZ: America/Los_Angeles
+
+  web-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+        working-directory: apps/web
+      - name: Start Supabase (applies the migrations)
+        run: npx --yes supabase@3.7.0 start -x studio,imgproxy,edge-runtime,logflare,vector,realtime
+      - name: Seed the demo account and run Playwright
+        env:
+          DEMO_PASSWORD: local-ci-demo-1 # throwaway account in this job's own database
+        run: |
+          set -euo pipefail
+          npx --yes supabase@3.7.0 status -o env > "$RUNNER_TEMP/supabase.env"
+          set -a; . "$RUNNER_TEMP/supabase.env"; set +a
+          SUPABASE_URL="$API_URL" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" npx tsx scripts/create-demo-user.ts
+          VITE_SUPABASE_URL="$API_URL" VITE_SUPABASE_ANON_KEY="$ANON_KEY" \
+          VITE_DEMO_EMAIL=demo@financetask.app VITE_DEMO_PASSWORD="$DEMO_PASSWORD" \
+            npm run e2e -w @financetask/web
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-results
+          path: apps/web/test-results
+          if-no-files-found: ignore
+
+  secrets:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: "false"

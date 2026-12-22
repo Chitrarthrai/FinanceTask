@@ -1,0 +1,19 @@
+{
+  "name": "@financetask/scripts",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@financetask/core": "*",
+    "@supabase/supabase-js": "^2.121.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "tsx": "^4.20.0",
+    "vitest": "^3.0.0"
+  }
+}

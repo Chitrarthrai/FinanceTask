@@ -1,0 +1,43 @@
+/** Integer minor units (paise for INR). */
+export type Minor = number;
+export type CurrencyCode = "INR" | "USD" | "EUR" | "GBP" | "JPY" | "AUD";
+
+const DECIMAL = /^([+-]?)(\d*)(?:\.(\d*))?$/;
+
+/**
+ * Converts a major-unit amount to minor units, rounding half away from zero
+ * to 2 decimal places. Works on the decimal string so 1.005 -> 101.
+ */
+export function toMinor(major: number | string): Minor {
+  let s: string;
+  if (typeof major === "number") {
+    if (!Number.isFinite(major)) throw new RangeError(`Invalid amount: ${major}`);
+    s = /e/i.test(String(major)) ? major.toFixed(20) : String(major);
+  } else {
+    s = major.trim();
+  }
+  const m = DECIMAL.exec(s);
+  if (!m || (m[2] === "" && (m[3] ?? "") === "")) {
+    throw new RangeError(`Invalid amount: ${String(major)}`);
+  }
+  const sign = m[1] === "-" ? -1 : 1;
+  const intPart = m[2] === "" ? "0" : m[2]!;
+  const frac = (m[3] ?? "").padEnd(3, "0");
+  let minor = Number(intPart) * 100 + Number(frac.slice(0, 2));
+  if (Number(frac[2]) >= 5) minor += 1;
+  if (!Number.isSafeInteger(minor)) throw new RangeError(`Amount out of range: ${String(major)}`);
+  return minor === 0 ? 0 : sign * minor;
+}
+
+export function fromMinor(m: Minor): number {
+  return m / 100;
+}
+
+export function formatMoney(m: Minor, currency: CurrencyCode, locale = "en-IN"): string {
+  return new Intl.NumberFormat(locale, {
+    style: "currency",
+    currency,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(fromMinor(m));
+}

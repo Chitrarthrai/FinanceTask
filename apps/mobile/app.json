@@ -1,0 +1,19 @@
+{
+  "expo": {
+    "name": "FinanceTask",
+    "slug": "financetask",
+    "scheme": "financetask",
+    "version": "2.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "splash": { "image": "./assets/splash-icon.png", "resizeMode": "contain", "backgroundColor": "#ffffff" },
+    "android": {
+      "package": "com.financetask.app",
+      "adaptiveIcon": { "foregroundImage": "./assets/adaptive-icon.png", "backgroundColor": "#ffffff" },
+      "edgeToEdgeEnabled": true
+    },
+    "plugins": ["expo-secure-store", "expo-local-authentication", "expo-system-ui", "./plugins/withAndroidRelease"]
+  }
+}

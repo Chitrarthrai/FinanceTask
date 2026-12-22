@@ -1,38 +1,52 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { signIn, useApiClient } from "@financetask/api";
+import { ApiError, requestPasswordReset, signIn, signUp, useApiClient } from "@financetask/api";
 import { useSearchParams } from "react-router-dom";
+import { errorText } from "../lib/format";
+import { Brand } from "../ui/Brand";
+import { Orb } from "../ui/Orb";
+import { Aurora } from "../ui/Shell";
 
-const field = "rounded-md border border-border bg-surface1 px-s3 py-s2 text-text";
+type Mode = "signin" | "signup" | "forgot";
+export const PASSWORD_HINT = "At least 8 characters, with letters and numbers";
+export const goodPassword = (p: string) => p.length >= 8 && /[a-z]/i.test(p) && /\d/.test(p);
+
+function message(e: unknown): string {
+  const code = e instanceof ApiError ? e.code : undefined;
+  if (code === "invalid_credentials") return "Wrong email or password.";
+  if (code === "email_not_confirmed") return "Confirm your email first: open the link we sent you.";
+  if (code?.startsWith("over_")) return "Too many tries. Wait a minute, then try again.";
+  return errorText(e, "Something went wrong. Check your connection and try again.");
+}
 
 export function Login({ demo }: { demo: { email?: string; password?: string } }) {
   const client = useApiClient();
   const [params] = useSearchParams();
+  const [mode, setMode] = useState<Mode>("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [sent, setSent] = useState<string | null>(null);
   const autoStarted = useRef(false);
 
-  // On success the auth listener in App redirects, so there is nothing to do here.
-  const submit = useCallback(
-    async (e: string, p: string) => {
-      setBusy(true);
-      setError(null);
-      try {
-        await signIn(client, e, p);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Couldn't sign in");
-      } finally {
-        setBusy(false);
-      }
-    },
-    [client],
-  );
+  const run = useCallback(async (action: () => Promise<void>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await action();
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      setBusy(false);
+    }
+  }, []);
 
+  // After a sign-in the auth listener in App redirects, so there is nothing more to do here.
   const tryDemo = useCallback(() => {
-    if (!demo.email || !demo.password) setError("The demo isn't available right now");
-    else void submit(demo.email, demo.password);
-  }, [demo.email, demo.password, submit]);
+    const { email: e, password: p } = demo;
+    if (!e || !p) setError("The demo isn't available right now.");
+    else void run(() => signIn(client, e, p));
+  }, [client, demo, run]);
 
   const wantsDemo = params.get("demo") === "1";
   useEffect(() => {
@@ -41,31 +55,75 @@ export function Login({ demo }: { demo: { email?: string; password?: string } })
     tryDemo();
   }, [wantsDemo, tryDemo]);
 
-  const onSubmit = (ev: FormEvent) => {
-    ev.preventDefault();
-    void submit(email, password);
+  const go = (m: Mode) => {
+    setMode(m);
+    setError(null);
+    setSent(null);
   };
 
+  const onSubmit = (ev: FormEvent) => {
+    ev.preventDefault();
+    if (mode === "signup" && !goodPassword(password)) return setError(`${PASSWORD_HINT}.`);
+    void run(async () => {
+      if (mode === "signin") return signIn(client, email, password);
+      if (mode === "forgot") {
+        await requestPasswordReset(client, email, `${window.location.origin}/reset-password`);
+        return setSent("If that address has an account, a reset link is on its way.");
+      }
+      if (!(await signUp(client, email, password, window.location.origin))) {
+        setSent("Almost there: open the link we emailed you to confirm your address.");
+      }
+    });
+  };
+
+  const submitLabel = { signin: ["Sign in", "Signing in…"], signup: ["Create account", "Creating…"], forgot: ["Send reset link", "Sending…"] }[mode];
   return (
-    <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center gap-s5 p-s5">
-      <h1 className="text-h1 font-bold">FinanceTask</h1>
-      <form onSubmit={onSubmit} className="flex flex-col gap-s4">
-        <label className="flex flex-col gap-s1 text-small">
-          Email
-          <input className={field} type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-        </label>
-        <label className="flex flex-col gap-s1 text-small">
-          Password
-          <input className={field} type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
-        </label>
-        {error && <p role="alert" className="text-small text-danger">{error}</p>}
-        <button type="submit" disabled={busy} className="min-h-11 rounded-md bg-primary text-onPrimary disabled:opacity-60">
-          {busy ? "Signing in…" : "Sign in"}
-        </button>
-        <button type="button" disabled={busy} onClick={tryDemo} className="min-h-11 rounded-md border border-border disabled:opacity-60">
-          Try the demo
-        </button>
-      </form>
-    </main>
+    <>
+      <Aurora />
+      <div className="mx-auto flex min-h-dvh max-w-6xl flex-col gap-8 px-4 py-7 lg:px-8">
+        <header className="flex items-center gap-3"><Brand /><span className="font-display text-h3 font-bold">FinanceTask</span></header>
+        <main className="grid flex-1 items-center gap-8 lg:grid-cols-[1.25fr_1fr] lg:gap-14">
+          <section className="flex flex-col gap-5">
+            <div className="glass hidden flex-col items-center gap-5 px-6 py-12 lg:flex">
+              <Orb state="normal" fill={0.5} size={200} />
+              <p className="font-display text-h2 font-semibold">Know what you can spend today</p>
+            </div>
+            <h1 className="font-display text-[32px] font-bold leading-tight tracking-tight lg:text-[44px]">One number, every morning.</h1>
+            <p className="max-w-md text-text2">Your salary minus bills and savings, split over the days left. Want to look first? The demo has a full month filled in.</p>
+            <button type="button" className="btn btn-outline self-start" disabled={busy} onClick={tryDemo}>Try the demo</button>
+          </section>
+
+          <section className="glass-raised flex flex-col gap-4 p-7" aria-label="Account">
+            {mode === "forgot" ? (
+              <h2 className="font-display text-h2 font-semibold">Reset your password</h2>
+            ) : (
+              <fieldset className="seg glass" style={{ borderRadius: 999 }}>
+                <legend className="sr-only">Sign in or create an account</legend>
+                {([["signin", "Sign in"], ["signup", "Create account"]] as const).map(([m, label]) => (
+                  <label key={m}><input type="radio" name="mode" className="sr-only" checked={mode === m} onChange={() => go(m)} />{label}</label>
+                ))}
+              </fieldset>
+            )}
+            {sent ? (
+              <p role="status" className="text-text2">{sent}</p>
+            ) : (
+              <form onSubmit={onSubmit} className="flex flex-col gap-4">
+                <label className="label">Email<input className="field" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+                {mode !== "forgot" && (
+                  <label className="label">
+                    Password
+                    <input className="field" type="password" autoComplete={mode === "signup" ? "new-password" : "current-password"} required value={password} aria-invalid={error !== null} aria-describedby={mode === "signup" ? "password-hint" : undefined} onChange={(e) => setPassword(e.target.value)} />
+                    {mode === "signup" && <span id="password-hint" className="text-caption text-muted">{PASSWORD_HINT}</span>}
+                  </label>
+                )}
+                {error && <p role="alert" className="text-[13px] text-danger">{error}</p>}
+                <button type="submit" className="btn" disabled={busy}>{submitLabel[busy ? 1 : 0]}</button>
+              </form>
+            )}
+            <button type="button" className="btn btn-text self-start" onClick={() => go(mode === "forgot" ? "signin" : "forgot")}>{mode === "forgot" ? "Back to sign in" : "Forgot password?"}</button>
+          </section>
+        </main>
+      </div>
+    </>
   );
 }

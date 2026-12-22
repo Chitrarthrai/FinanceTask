@@ -7,3 +7,4 @@ export * from "./recurrence";
 export * from "./sms";
 export * from "./timeline";
 export * from "./hero";
+export * from "./palette";

@@ -1,0 +1,81 @@
+import type { KeyboardEvent, PointerEvent } from "react";
+import { formatMoneyShort, type CurrencyCode, type LocalDate, type TimelineDay } from "@financetask/core";
+import { monthName, shortDate } from "../lib/format";
+
+const W = 620;
+const H = 130;
+const BASE = H - 18;
+
+/** The month as bars with the allowance line. A slider: drag, or use the arrow keys, to look back. */
+export function Timeline({ days, today, selected, onSelect, currency }: {
+  days: TimelineDay[];
+  today: LocalDate;
+  selected: LocalDate;
+  onSelect: (day: LocalDate) => void;
+  currency: CurrencyCode;
+}) {
+  const step = W / days.length;
+  const top = Math.max(1, ...days.map((d) => Math.max(d.spent ?? 0, d.allowance)));
+  const y = (v: number) => BASE - (v / top) * (BASE - 12);
+  const mid = (i: number) => (i + 0.5) * step;
+  const last = days.findIndex((d) => d.date === today);
+  const at = days.findIndex((d) => d.date === selected);
+  const day = days[at];
+  const closed = days.filter((d) => d.date < today && (d.spent ?? 0) <= d.allowance).length;
+  const money = (v: number) => formatMoneyShort(v, currency);
+  const pick = (i: number) => onSelect(days[Math.min(last, Math.max(0, i))].date);
+
+  const onPointer = (e: PointerEvent<SVGSVGElement>) => {
+    if (e.type === "pointermove" && e.buttons === 0) return;
+    if (e.type === "pointerdown") e.currentTarget.setPointerCapture?.(e.pointerId);
+    const box = e.currentTarget.getBoundingClientRect();
+    pick(Math.floor(((e.clientX - box.left) / box.width) * days.length));
+  };
+  const onKey = (e: KeyboardEvent) => {
+    const to = { ArrowLeft: at - 1, ArrowDown: at - 1, ArrowRight: at + 1, ArrowUp: at + 1, Home: 0, End: last }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    pick(to);
+  };
+
+  return (
+    <section className="glass flex min-w-0 flex-col gap-2.5 p-5" aria-labelledby="timeline-title">
+      <div className="flex min-h-8 items-center justify-between gap-3">
+        <h2 id="timeline-title" className="font-semibold">{monthName(today.slice(0, 7))} timeline</h2>
+        {selected === today ? (
+          <span className="text-caption text-text2">Drag to look back</span>
+        ) : (
+          <button type="button" className="link" onClick={() => onSelect(today)}>Back to today</button>
+        )}
+      </div>
+      <svg
+        viewBox={`0 0 ${W} ${H}`} className="block w-full cursor-ew-resize touch-pan-y overflow-visible rounded-md"
+        role="slider" tabIndex={0} aria-labelledby="timeline-title" aria-valuemin={1} aria-valuemax={last + 1} aria-valuenow={at + 1}
+        aria-valuetext={`${shortDate(day.date)}: spent ${money(day.spent ?? 0)}, allowance ${money(day.allowance)}`}
+        onPointerDown={onPointer} onPointerMove={onPointer} onKeyDown={onKey}
+      >
+        {days.map((d, i) => {
+          const h = d.spent === null ? 6 : Math.max(4, BASE - y(d.spent));
+          const over = d.spent !== null && d.spent > d.allowance;
+          const color = i === at ? "var(--color-primary)" : d.spent === null ? "var(--track)" : over ? "var(--color-warning)" : "color-mix(in srgb, var(--color-primary) 55%, transparent)";
+          return (
+            <g key={d.date}>
+              {d.date < today && !over && <circle cx={mid(i)} cy={BASE - h} r="7" fill="var(--color-success)" opacity=".35" />}
+              <rect x={i * step + step * 0.18} y={BASE - h} width={step * 0.64} height={h} rx="3" fill={color} />
+              {(i % 5 === 0 && i < days.length - 2) || i === days.length - 1 ? (
+                <text x={mid(i)} y={H} textAnchor="middle" fill="var(--color-muted)" fontSize="11">{i + 1}</text>
+              ) : null}
+            </g>
+          );
+        })}
+        <polyline points={days.map((d, i) => `${mid(i)},${y(d.allowance)}`).join(" ")} fill="none" stroke="var(--color-text2)" strokeWidth="1.6" strokeDasharray="4 4" />
+        <line x1={mid(at)} x2={mid(at)} y1="0" y2={BASE} stroke="var(--color-primary)" strokeWidth="2" />
+        <circle cx={mid(at)} cy="6" r="6" fill="var(--color-primary)" stroke="var(--color-bg)" strokeWidth="2" />
+      </svg>
+      <div className="amt flex flex-wrap justify-between gap-x-4 text-caption text-text2">
+        <span><b className="text-text">{shortDate(day.date)}</b> · spent {money(day.spent ?? 0)} · {closed} {closed === 1 ? "day" : "days"} closed under budget</span>
+        <span>allowance <b className="num text-text">{money(day.allowance)}</b></span>
+      </div>
+    </section>
+  );
+}

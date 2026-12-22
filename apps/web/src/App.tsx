@@ -1,17 +1,29 @@
 import { useSession } from "@financetask/api";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { demo } from "./lib/api";
-import { Dashboard } from "./routes/Dashboard";
+import { Home } from "./routes/Home";
 import { Login } from "./routes/Login";
+import { ResetPassword } from "./routes/ResetPassword";
+import { Settings } from "./routes/Settings";
+import { Transactions } from "./routes/Transactions";
 
 export function App() {
   const session = useSession();
-  if (session.status === "loading") return <p className="p-s5">Loading…</p>;
-  const signedIn = session.status === "signedIn";
+  if (session.status === "loading") return <p role="status" className="p-6">Loading…</p>;
+  if (session.status === "signedOut") {
+    return (
+      <Routes>
+        <Route path="/login" element={<Login demo={demo} />} />
+        <Route path="*" element={<Navigate to="/login" replace />} />
+      </Routes>
+    );
+  }
   return (
     <Routes>
-      <Route path="/login" element={signedIn ? <Navigate to="/" replace /> : <Login demo={demo} />} />
-      <Route path="/" element={signedIn ? <Dashboard /> : <Navigate to="/login" replace />} />
+      <Route path="/" element={<Home />} />
+      <Route path="/transactions" element={<Transactions />} />
+      <Route path="/settings" element={<Settings />} />
+      <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

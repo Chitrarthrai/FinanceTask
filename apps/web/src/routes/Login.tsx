@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { ApiError, requestPasswordReset, signIn, signUp, useApiClient } from "@financetask/api";
+import { goodPassword, PASSWORD_HINT } from "../lib/password";
 import { useSearchParams } from "react-router-dom";
 import { errorText } from "@financetask/core";
 import { Brand } from "../ui/Brand";
@@ -8,8 +9,6 @@ import { Aurora } from "../ui/Shell";
 import { Showcase } from "../ui/Showcase";
 
 type Mode = "signin" | "signup" | "forgot";
-export const PASSWORD_HINT = "At least 8 characters, with letters and numbers";
-export const goodPassword = (p: string) => p.length >= 8 && /[a-z]/i.test(p) && /\d/.test(p);
 
 function message(e: unknown): string {
   const code = e instanceof ApiError ? e.code : undefined;
@@ -64,7 +63,7 @@ export function Login({ demo }: { demo: { email?: string; password?: string } })
 
   const onSubmit = (ev: FormEvent) => {
     ev.preventDefault();
-    if (mode === "signup" && !goodPassword(password)) return setError(`${PASSWORD_HINT}.`);
+    if (mode === "signup" && !goodPassword(password, email)) return setError(`${PASSWORD_HINT}.`);
     void run(async () => {
       if (mode === "signin") return signIn(client, email, password);
       if (mode === "forgot") {

@@ -20,12 +20,14 @@ const dockLink = (l: (typeof PAGES)[number]) => (
 );
 
 /** Desktop rail, phone dock, and the page header. */
-export function Shell({ kicker, title, actions, home, onAdd, onNew, children }: {
+export function Shell({ kicker, title, actions, home, back, onAdd, onNew, children }: {
   kicker?: string;
   title: string;
   actions?: ReactNode;
   /** Home shows the number itself, so it doesn't get the "left today" pill. */
   home?: boolean;
+  /** Phone: the page this one was opened from. */
+  back?: { to: string; label: string };
   /** Phone: open the add sheet here. On desktop, adding always happens on the Money page. */
   onAdd: () => void;
   /** Desktop: the Money page puts the cursor straight into its add line. */
@@ -67,6 +69,7 @@ export function Shell({ kicker, title, actions, home, onAdd, onNew, children }: 
 
       <main id="main" className="flex flex-col gap-5 px-4 pb-32 pt-6 lg:pb-10 lg:pl-28 lg:pr-8">
         <header className="flex flex-wrap items-center gap-x-4 gap-y-3">
+          {back && <Link to={back.to} aria-label={back.label} className="round -mr-2"><Icon name="back" /></Link>}
           <div className="min-w-0 flex-1 lg:min-w-[220px] lg:flex-none">
             {kicker && <p className="text-[13px] text-text2">{kicker}</p>}
             <h1 className="font-display text-[24px] font-semibold tracking-tight lg:text-[26px]">{title}</h1>

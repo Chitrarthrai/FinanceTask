@@ -58,25 +58,25 @@ function Dashboard({ b }: { b: BudgetData }) {
     <div className="grid grid-cols-2 gap-4 lg:grid-cols-12 lg:gap-5">
       <section aria-label="Today" className="glass-raised col-span-2 flex overflow-x-clip flex-wrap items-center justify-center gap-x-7 gap-y-5 p-7 lg:col-span-6 lg:row-span-2">
         <Visual b={b} state={hero.state} fill={hero.fill} />
-        <div className="flex min-w-60 flex-1 flex-col items-center gap-2 lg:items-start">
+        <div className="flex min-w-60 flex-1 flex-col items-center gap-2 text-center lg:items-start lg:text-left">
           <p className="text-[15px] font-medium text-text2">{day === b.today ? hero.label : `${hero.label.replace("today", "that day")} · ${shortDate(day)}`}</p>
           <p className="num amt text-[clamp(40px,4.4vw,60px)] leading-tight tracking-tight" style={{ fontWeight: WEIGHT[hero.state], color: hero.state === "over" ? "var(--color-danger)" : undefined }} aria-live="polite">
             <Rolling text={hero.amount} testId="hero-remaining" />
           </p>
           <p className="amt text-small text-text2">{hero.detail}</p>
           {setup ? (
-            <Link to="/settings" className="btn mt-2">Finish setup</Link>
+            <Link to="/settings/budget" className="btn mt-2">Finish setup</Link>
           ) : (
             hero.tip && <p className={`glass amt mt-1 px-3 py-2 text-caption font-semibold ${TIP_TONE[hero.state]}`} style={{ borderRadius: 16 }}>{hero.state === "normal" || hero.state === "warm" ? `↗ ${hero.tip}` : hero.tip}</p>
           )}
           {!setup && (
-            <dl className="amt mt-3 flex flex-wrap gap-x-6 gap-y-3">
+            <dl className="mt-3 text-left flex flex-wrap gap-x-6 gap-y-3">
               {[
                 ["Days left", String(asOf.daysRemaining)],
                 ["Pocket left · start of today", short(Math.max(0, asOf.poolRemaining + asOf.spentToday))],
                 ["Pool", short(b.pool)],
               ].map(([k, v]) => (
-                <div key={k}><dt className="text-caption text-muted">{k}</dt><dd className="num text-h3 font-bold">{v}</dd></div>
+                <div key={k}><dt className="text-caption text-muted">{k}</dt><dd className={`num text-h3 font-bold ${k === "Days left" ? "" : "amt"}`}>{v}</dd></div>
               ))}
             </dl>
           )}

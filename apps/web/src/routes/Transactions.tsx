@@ -304,7 +304,7 @@ function MonthSummary({ b, past, month, income, count }: { b: BudgetData; past: 
           </>
         ))}
       </dl>
-      <p className="text-caption text-text2">{setup ? <>No budget yet. <Link className="link text-caption!" to="/settings">Set it up</Link></> : past ? "Compared with your budget as it is now." : `${b.daysRemaining} ${b.daysRemaining === 1 ? "day" : "days"} left · ${shortDate(b.today)}`}</p>
+      <p className="text-caption text-text2">{setup ? <>No budget yet. <Link className="link text-caption!" to="/settings/budget">Set it up</Link></> : past ? "Compared with your budget as it is now." : `${b.daysRemaining} ${b.daysRemaining === 1 ? "day" : "days"} left · ${shortDate(b.today)}`}</p>
       <p className="text-caption text-text2">Pick any row on the left to edit it here.</p>
     </div>
   );

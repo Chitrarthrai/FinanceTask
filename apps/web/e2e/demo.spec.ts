@@ -16,8 +16,13 @@ for (const width of [390, 1440]) {
     await page.emulateMedia({ colorScheme: "light" });
     await page.goto("/login?demo=1");
     await expect(page.getByTestId("hero-remaining")).toHaveText(/₹/);
-    await page.goto("/settings");
-    await expect(page.getByRole("heading", { name: "Security" })).toBeVisible();
+    for (const s of ["", "/budget", "/costs", "/prefs", "/devices"]) {
+      await page.goto(`/settings${s}`);
+      await expect(page.locator("main h1")).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    }
+    await page.goto("/settings/security");
+    await expect(page.getByRole("heading", { name: "Password" })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
     for (const path of ["/transactions", "/"]) {
       await page.goto(path);

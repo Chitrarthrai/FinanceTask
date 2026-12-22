@@ -139,7 +139,7 @@ export function TransactionPanel({ editing, draft, kept, inline, defaultDate, cu
         Amount
         <span className={`flex items-baseline gap-1 text-text ${inline ? "border-b-2 border-primary" : `rounded-[18px] border-2 bg-(--field) px-3.5 py-1 ${wrong?.amount ? "border-danger" : "border-primary"}`}`}>
           <span className={`num text-[26px] ${income ? "text-success" : "text-text2"}`} aria-hidden="true">{income ? "+" : ""}{symbolOf(currency)}</span>
-          <input autoFocus={!inline && !editing} inputMode="decimal" autoComplete="off" placeholder="0" className={`num w-full min-w-0 bg-transparent font-bold leading-tight outline-none ${inline ? "text-[38px]" : "text-[32px]"}`} value={v.amount} onChange={(e) => set({ amount: e.target.value })} aria-invalid={Boolean(wrong?.amount)} aria-describedby={wrong?.amount ? `${id}-amount` : undefined} />
+          <input autoFocus={!inline && !editing} inputMode="decimal" autoComplete="off" placeholder="0" className={`num amt w-full min-w-0 bg-transparent font-bold leading-tight outline-none ${inline ? "text-[38px]" : "text-[32px]"}`} value={v.amount} onChange={(e) => set({ amount: e.target.value })} aria-invalid={Boolean(wrong?.amount)} aria-describedby={wrong?.amount ? `${id}-amount` : undefined} />
         </span>
         {editing && minor !== editing.amount && <span className="amt text-caption text-warning">● Changed · was {formatMoney(editing.amount, currency)}</span>}
       </label>

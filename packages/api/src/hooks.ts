@@ -94,7 +94,11 @@ export function useSaveBudget() {
   const qc = useQueryClient();
   return useMutation<void, Error, BudgetSettingsInput>({
     mutationFn: async (input) => saveBudgetSettings(client, await currentUserId(client), input),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["budget"] }),
+    onSuccess: (_, input) => {
+      // Show the saved budget at once: a slow or failed refetch must not bring the old numbers back after "Saved".
+      qc.setQueriesData<BudgetData>({ queryKey: ["budget"] }, (d) => d && { ...d, ...computeBudget(input, d.spends, d.today), timeline: monthTimeline(input, d.spends, d.today), settings: input });
+      void qc.invalidateQueries({ queryKey: ["budget"] });
+    },
   });
 }
 

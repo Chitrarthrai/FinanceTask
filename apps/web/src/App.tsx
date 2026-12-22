@@ -1,5 +1,6 @@
 import { useSession } from "@financetask/api";
 import { Navigate, Route, Routes } from "react-router-dom";
+import { BudgetDraftProvider } from "./lib/budgetDraft";
 import { demo } from "./lib/api";
 import { Home } from "./routes/Home";
 import { Login } from "./routes/Login";
@@ -19,12 +20,14 @@ export function App() {
     );
   }
   return (
+    <BudgetDraftProvider>
     <Routes>
       <Route path="/" element={<Home />} />
       <Route path="/transactions" element={<Transactions />} />
-      <Route path="/settings" element={<Settings />} />
+      <Route path="/settings/:section?" element={<Settings />} />
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </BudgetDraftProvider>
   );
 }

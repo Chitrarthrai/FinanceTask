@@ -73,9 +73,9 @@ export function Timeline({ days, today, selected, onSelect, currency }: {
           <span key={d.date} className="num absolute -translate-x-1/2" style={{ left: `${((i + 0.5) / days.length) * 100}%` }}>{i + 1}</span>
         ) : null)}
       </div>
-      <div className="amt flex flex-wrap justify-between gap-x-4 text-caption text-text2">
-        <span><b className="text-text">{shortDate(day.date)}</b> · spent {money(day.spent ?? 0)} · {closed} {closed === 1 ? "day" : "days"} closed under budget</span>
-        <span>allowance <b className="num text-text">{money(day.allowance)}</b></span>
+      <div className="flex flex-wrap justify-between gap-x-4 text-caption text-text2">
+        <span><b className="text-text">{shortDate(day.date)}</b> · spent <span className="amt">{money(day.spent ?? 0)}</span> · {closed} {closed === 1 ? "day" : "days"} closed under budget</span>
+        <span>allowance <b className="num amt text-text">{money(day.allowance)}</b></span>
       </div>
     </section>
   );

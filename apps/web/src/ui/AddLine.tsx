@@ -103,7 +103,7 @@ export function AddLine({ start, categories, past, spent, defaultDate, hint, cur
       <div className="flex gap-2.5">
         <label className="field flex w-[150px]! flex-none items-center gap-0.5 px-3!" data-invalid={Boolean(wrong?.amount)}>
           <span className={`num text-[20px] ${income ? "text-success" : "text-text2"}`} aria-hidden="true">{income ? "+" : ""}{symbolOf(currency)}</span>
-          <input ref={amountRef} aria-label="Amount" inputMode="decimal" autoComplete="off" placeholder="0" className="num w-full min-w-0 bg-transparent text-[24px] font-bold outline-none" value={amount} onChange={(e) => setAmount(e.target.value)} aria-invalid={Boolean(wrong?.amount)} aria-describedby={wrong ? `${id}-wrong` : undefined} />
+          <input ref={amountRef} aria-label="Amount" inputMode="decimal" autoComplete="off" placeholder="0" className="num amt w-full min-w-0 bg-transparent text-[24px] font-bold outline-none" value={amount} onChange={(e) => setAmount(e.target.value)} aria-invalid={Boolean(wrong?.amount)} aria-describedby={wrong ? `${id}-wrong` : undefined} />
         </label>
         <input aria-label={income ? "Where from?" : "What was it?"} placeholder={income ? "Where from?  e.g. freelance, refund" : "What was it?  e.g. chai, auto, Zomato"} className="field min-w-0 flex-1" maxLength={120} autoComplete="off" value={title} onChange={(e) => setTitle(e.target.value)} aria-invalid={Boolean(wrong?.title)} aria-describedby={wrong ? `${id}-wrong` : undefined} />
       </div>

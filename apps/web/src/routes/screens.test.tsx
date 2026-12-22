@@ -1,10 +1,13 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { computeBudget, greeting, groupByDay, monthTimeline, parseAmount, timeOfDay, type BudgetSettings, type SpendEntry } from "@financetask/core";
 import type { Transaction } from "@financetask/api";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Home } from "./Home";
-import { parseBudget } from "./Settings";
+import { Settings } from "./Settings";
+import { BudgetDraftProvider } from "../lib/budgetDraft";
+import { parseBudget } from "../lib/budgetForm";
+import { goodPassword } from "../lib/password";
 import { Transactions } from "./Transactions";
 import { PrefsProvider } from "../lib/prefs";
 import { planets } from "../ui/galaxy";
@@ -13,7 +16,8 @@ import { toCsv } from "../lib/csv";
 const api = vi.hoisted(() => ({
   useBudget: vi.fn(), useProfile: vi.fn(), useTransactions: vi.fn(), useCategories: vi.fn(), useOpenTasks: vi.fn(),
   useCompleteTask: vi.fn(), useCreateTransaction: vi.fn(), useUpdateTransaction: vi.fn(), useDeleteTransaction: vi.fn(), useRestoreTransaction: vi.fn(),
-  useSetReceipt: vi.fn(), useSetRepeat: vi.fn(), useRepeats: vi.fn(), useApiClient: vi.fn(() => ({})),
+  useSetReceipt: vi.fn(), useSetRepeat: vi.fn(), useRepeats: vi.fn(), useApiClient: vi.fn(() => ({})), useSaveBudget: vi.fn(), useSaveProfile: vi.fn(),
+  signOutEverywhere: vi.fn(), exportRows: vi.fn(),
 }));
 vi.mock("@financetask/api", async (original) => ({ ...(await original<object>()), ...api }));
 
@@ -52,7 +56,7 @@ beforeEach(() => {
   ]));
   api.useRepeats.mockReturnValue(ok([]));
   api.useOpenTasks.mockReturnValue(ok([{ id: "k", title: "Pay electricity bill", status: "todo", priority: "high", dueAt: "2026-12-21T12:30:00Z" }]));
-  for (const h of [api.useCompleteTask, api.useCreateTransaction, api.useUpdateTransaction, api.useDeleteTransaction, api.useRestoreTransaction, api.useSetReceipt, api.useSetRepeat]) h.mockReturnValue(mutation());
+  for (const h of [api.useCompleteTask, api.useCreateTransaction, api.useUpdateTransaction, api.useDeleteTransaction, api.useRestoreTransaction, api.useSetReceipt, api.useSetRepeat, api.useSaveBudget, api.useSaveProfile]) h.mockReturnValue(mutation());
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); localStorage.clear(); });
 const show = (ui: React.ReactElement, at = "/transactions") => render(<PrefsProvider><MemoryRouter initialEntries={[at]}>{ui}</MemoryRouter></PrefsProvider>);
@@ -262,6 +266,85 @@ describe("Milky Way", () => {
   });
 });
 
+describe("Settings", () => {
+  const settings_ = (at: string) => show(<BudgetDraftProvider><Routes><Route path="/settings/:section?" element={<Settings />} /></Routes></BudgetDraftProvider>, at);
+  const go = (name: RegExp | string) => fireEvent.click(within(screen.getByRole("navigation", { name: "Settings sections" })).getByRole("link", { name }));
+
+  it("phones get a menu, and each section leads back to it", () => {
+    settings_("/settings");
+    go(/^Fixed costs/);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Fixed costs");
+    fireEvent.click(screen.getByRole("link", { name: "Back to Settings" }));
+    expect(screen.getByRole("link", { name: /^Data/ })).toBeTruthy();
+  });
+  it("shows what a new salary changes, keeps it across sections, and saves only on Save", async () => {
+    screenIs(true);
+    const save = mutation();
+    api.useSaveBudget.mockReturnValue(save);
+    settings_("/settings");
+    fireEvent.change(screen.getByLabelText(/^Salary/), { target: { value: "90,000" } });
+    expect(screen.getByText(/was ₹85,000.00/)).toBeTruthy();
+    expect(screen.getByText("₹40,300.00")).toBeTruthy();
+    go("Fixed costs");
+    fireEvent.click(screen.getByRole("button", { name: "Remove Rent" }));
+    expect(screen.getByText("Removed · counts until you save")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Add a fixed cost" }));
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Gym" } });
+    fireEvent.change(screen.getByLabelText(/^Amount/), { target: { value: "1500" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add Gym" }));
+    expect(save.mutateAsync).not.toHaveBeenCalled();
+    go(/^Budget/);
+    expect(screen.getByText("3 unsaved changes")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Save budget" }));
+    expect(await screen.findByText(/^Saved at/)).toBeTruthy();
+    expect(save.mutateAsync).toHaveBeenCalledWith({ ...settings, monthlySalary: 9000000, fixed: [{ name: "Gym", amount: 150000 }] });
+  });
+  it("keeps the edits when saving fails, and Discard brings the saved numbers back", async () => {
+    api.useSaveBudget.mockReturnValue(mutation(vi.fn(async () => { throw new Error("network down"); })));
+    settings_("/settings/budget");
+    const salary = () => screen.getByLabelText<HTMLInputElement>(/^Salary/);
+    fireEvent.change(salary(), { target: { value: "9x" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save budget" }));
+    expect(screen.getByRole("alert").textContent).toContain("Salary: enter an amount");
+    fireEvent.change(salary(), { target: { value: "90000" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save budget" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("network down");
+    expect(salary().value).toBe("90000");
+    fireEvent.click(screen.getByRole("button", { name: "Discard edits" }));
+    expect(salary().value).toBe("85000");
+    expect(screen.queryByText(/unsaved/)).toBeNull();
+  });
+  it("turns a savings percentage into the same amount", () => {
+    settings_("/settings/budget");
+    fireEvent.change(screen.getByLabelText("Savings unit"), { target: { value: "amount" } });
+    expect(screen.getByLabelText<HTMLInputElement>("Savings").value).toBe("17000");
+  });
+  it("shows before and after for a new currency, and changes it only once confirmed", () => {
+    const save = mutation();
+    api.useSaveProfile.mockReturnValue(save);
+    settings_("/settings/prefs");
+    fireEvent.change(screen.getByLabelText(/^Currency symbol/), { target: { value: "USD" } });
+    expect(screen.getByText("$85,000.00")).toBeTruthy();
+    expect(save.mutate).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Show amounts with $" }));
+    expect(save.mutate).toHaveBeenCalledWith(expect.objectContaining({ currency: "USD" }), expect.anything());
+  });
+  it("the demo can't change its password, export, or sign everyone out", () => {
+    settings_("/settings/security");
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Change password" }).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("link", { name: /^Signed-in devices/ }));
+    expect(screen.queryByRole("button", { name: "Sign out everywhere" })).toBeNull();
+    cleanup();
+    settings_("/settings/data");
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: /^All transactions/ }).disabled).toBe(true);
+  });
+  it("a new password needs 10 characters and can't be the email", () => {
+    expect(goodPassword("nine char", "a@b.co")).toBe(false);
+    expect(goodPassword("Aarav@mail.com", "aarav@mail.com")).toBe(false);
+    expect(goodPassword("a long phrase", "aarav@mail.com")).toBe(true);
+  });
+});
+
 describe("helpers", () => {
   it("toCsv quotes cells and defuses formulas, but leaves numbers alone", () => {
     expect(toCsv([{ a: '=1+1', b: 'say "hi"', c: -5, d: null }])).toBe('"a","b","c","d"\r\n"\'=1+1","say ""hi""","-5",""');
@@ -274,9 +357,9 @@ describe("helpers", () => {
     expect(groupByDay([tx({}), tx({ id: "p", amount: 999, reviewStatus: "pending" })])).toMatchObject([{ total: -7000, items: [{}, {}] }]);
   });
   it("parseBudget names the field that is wrong", () => {
-    const f = { salary: "85,000", fixed: [{ key: 1, name: "Rent", amount: "x" }], variable: [], mode: "percent" as const, savings: "20", emergency: "" };
+    const f = { salary: "85,000", fixed: [{ key: "1", name: "Rent", amount: "x" }], variable: [], mode: "percent" as const, savings: "20", emergency: "" };
     expect(() => parseBudget(f)).toThrow(/^Rent:/);
-    expect(parseBudget({ ...f, fixed: [{ key: 1, name: "", amount: "" }] })).toMatchObject({ monthlySalary: 8500000, fixed: [], emergencyFund: 0 });
+    expect(parseBudget({ ...f, fixed: [{ key: "1", name: "", amount: "" }] })).toMatchObject({ monthlySalary: 8500000, fixed: [], emergencyFund: 0 });
     expect(() => parseBudget({ ...f, fixed: [], savings: "120" })).toThrow(/0 to 100/);
   });
   it("greets by the profile's clock and tints the aurora by the hour", () => {

@@ -22,6 +22,13 @@ const PATHS = {
   undo: "M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3",
   history: "M12 7v5l3 2M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5",
   rotate: "M20 11a8 8 0 1 0-2.3 6M20 4v7h-7",
+  user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21a8 8 0 0 1 16 0",
+  calendar: "M3 5h18v16H3zM3 9h18M8 3v4M16 3v4",
+  bolt: "M13 2 4 14h7l-1 8 9-12h-7Z",
+  lock: "M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5z",
+  report: "M6 3h9l5 5v13H6zM14 3v6h6M9 14h8M9 18h5",
+  screen: "M3 5h18v11H3zM8 20h8M12 16v4",
+  spinner: "M21 12a9 9 0 1 1-6.2-8.6",
   zoom: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM20 20l-4-4M11 8v6M8 11h6",
 };
 

@@ -1,14 +1,16 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { timeOfDay } from "@financetask/core";
 
-export const THEMES = ["system", "light", "dark"] as const;
+export const THEMES = ["system", "light", "dark", "money"] as const;
 export const ACCENTS = ["ai", "matcha", "fuji", "sakura"] as const;
+export const VISUALS = ["full", "lite", "off"] as const;
 export interface Prefs {
   theme: (typeof THEMES)[number];
   accent: (typeof ACCENTS)[number];
+  visuals: (typeof VISUALS)[number];
   privacy: boolean;
 }
-const DEFAULTS: Prefs = { theme: "system", accent: "ai", privacy: false };
+const DEFAULTS: Prefs = { theme: "system", accent: "ai", visuals: "full", privacy: false };
 const KEY = "financetask.prefs";
 
 function load(): Prefs {
@@ -17,6 +19,7 @@ function load(): Prefs {
     return {
       theme: THEMES.find((t) => t === p.theme) ?? DEFAULTS.theme,
       accent: ACCENTS.find((a) => a === p.accent) ?? DEFAULTS.accent,
+      visuals: VISUALS.find((v) => v === p.visuals) ?? DEFAULTS.visuals,
       privacy: p.privacy === true,
     };
   } catch {
@@ -35,8 +38,9 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
     const root = document.documentElement;
     const system = window.matchMedia("(prefers-color-scheme: dark)");
     const apply = () => {
-      root.classList.toggle("dark", prefs.theme === "dark" || (prefs.theme === "system" && system.matches));
+      root.classList.toggle("dark", prefs.theme === "dark" || prefs.theme === "money" || (prefs.theme === "system" && system.matches));
       root.dataset.accent = prefs.accent;
+      root.dataset.visuals = prefs.visuals;
       root.dataset.privacy = prefs.privacy ? "on" : "off";
       root.dataset.tod = timeOfDay(new Date().getHours());
     };

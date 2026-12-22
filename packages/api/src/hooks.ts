@@ -22,6 +22,8 @@ import type { ApiClient } from "./client";
 import { ApiError } from "./errors";
 import type { Category, Profile, Task, Transaction } from "./mappers";
 import { fetchBudgetInputs, saveBudgetSettings } from "./queries/budget";
+import { saveProfile, uploadReceipt, type ProfileInput } from "./queries/account";
+import { createMonthlyRule } from "./queries/recurring";
 import { completeTask, fetchProfile, listCategories, listOpenTasks } from "./queries/home";
 import {
   createTransaction,
@@ -45,12 +47,13 @@ export function useApiClient(): ApiClient {
 
 const DEFAULT_TIME_ZONE = "Asia/Kolkata";
 
-async function currentUserId(client: ApiClient): Promise<string> {
+async function currentUser(client: ApiClient) {
   const { data, error } = await client.auth.getSession();
   if (error) throw new ApiError(error.message, { code: error.code, status: error.status });
   if (!data.session) throw new ApiError("Not signed in", { status: 401 });
-  return data.session.user.id;
+  return data.session.user;
 }
+const currentUserId = async (client: ApiClient) => (await currentUser(client)).id;
 
 export type BudgetData = BudgetResult & {
   currency: CurrencyCode;
@@ -96,7 +99,37 @@ export function useSaveBudget() {
 
 export function useProfile(): UseQueryResult<Profile> {
   const client = useApiClient();
-  return useQuery({ queryKey: ["profile"], queryFn: async () => fetchProfile(client, await currentUserId(client)) });
+  return useQuery({
+    queryKey: ["profile"],
+    queryFn: async () => {
+      const user = await currentUser(client);
+      return { ...(await fetchProfile(client, user.id)), email: user.email ?? null };
+    },
+  });
+}
+
+export function useSaveProfile() {
+  const client = useApiClient();
+  const qc = useQueryClient();
+  return useMutation<void, Error, ProfileInput>({
+    mutationFn: async (input) => saveProfile(client, await currentUserId(client), input),
+    // The time zone and currency change what every screen shows.
+    onSuccess: () => qc.invalidateQueries(),
+  });
+}
+
+export function useUploadReceipt() {
+  const client = useApiClient();
+  return useMutation<string, Error, File>({
+    mutationFn: async (file) => uploadReceipt(client, await currentUserId(client), file),
+  });
+}
+
+export function useRepeatMonthly() {
+  const client = useApiClient();
+  return useMutation<void, Error, { input: TransactionInput; date: LocalDate }>({
+    mutationFn: async ({ input, date }) => createMonthlyRule(client, await currentUserId(client), input, date),
+  });
 }
 
 export function useCategories(): UseQueryResult<Category[]> {

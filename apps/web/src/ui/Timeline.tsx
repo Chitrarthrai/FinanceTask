@@ -42,7 +42,7 @@ export function Timeline({ days, today, selected, onSelect, currency }: {
       <div className="flex min-h-8 items-center justify-between gap-3">
         <h2 id="timeline-title" className="font-semibold">{monthName(today.slice(0, 7))} timeline</h2>
         {selected === today ? (
-          <span className="text-caption text-text2">Drag to look back</span>
+          <span className="text-caption text-text2">Drag to scrub · arrow keys move a day</span>
         ) : (
           <button type="button" className="link" onClick={() => onSelect(today)}>Back to today</button>
         )}

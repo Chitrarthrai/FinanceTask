@@ -1,5 +1,6 @@
 import { useId } from "react";
 import type { HeroState } from "@financetask/core";
+import { usePrefs } from "../lib/prefs";
 
 const LIQUID: Record<HeroState, [string, string]> = {
   normal: ["var(--liquid-1)", "var(--liquid-2)"],
@@ -20,6 +21,7 @@ const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce
 /** The allowance orb: liquid level = what is left today. A flat ring under reduced motion. */
 export function Orb({ state, fill, size = 220 }: { state: HeroState; fill: number; size?: number }) {
   const id = useId();
+  const [{ visuals }] = usePrefs();
   const url = (name: string) => `url(#${name}${id})`;
   const percent = Math.round(fill * 100);
   const label = {
@@ -31,7 +33,7 @@ export function Orb({ state, fill, size = 220 }: { state: HeroState; fill: numbe
   }[state];
   const svg = { width: size, height: size, viewBox: "0 0 200 200", role: "img", "aria-label": label, className: "flex-none overflow-visible" };
 
-  if (reducedMotion()) {
+  if (visuals === "off" || reducedMotion()) {
     const around = 2 * Math.PI * 80;
     return (
       <svg {...svg}>

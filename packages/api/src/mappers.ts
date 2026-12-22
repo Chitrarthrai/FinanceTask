@@ -134,6 +134,7 @@ export interface Profile {
   timezone: string;
   currency: CurrencyCode;
   isDemo: boolean;
+  email: string | null;
 }
 
 export interface CategorySpend {

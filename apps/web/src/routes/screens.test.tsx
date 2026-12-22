@@ -6,10 +6,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Home } from "./Home";
 import { parseBudget } from "./Settings";
 import { Transactions } from "./Transactions";
+import { toCsv } from "../lib/csv";
 
 const api = vi.hoisted(() => ({
   useBudget: vi.fn(), useProfile: vi.fn(), useTransactions: vi.fn(), useCategories: vi.fn(), useOpenTasks: vi.fn(),
   useCompleteTask: vi.fn(), useCreateTransaction: vi.fn(), useUpdateTransaction: vi.fn(), useDeleteTransaction: vi.fn(), useRestoreTransaction: vi.fn(),
+  useUploadReceipt: vi.fn(), useRepeatMonthly: vi.fn(), useApiClient: vi.fn(() => ({})),
 }));
 vi.mock("@financetask/api", async (original) => ({ ...(await original<object>()), ...api }));
 
@@ -42,7 +44,7 @@ beforeEach(() => {
     { id: "pay", name: "Salary", kind: "income", color: "#10B981", icon: null, monthlyLimit: null },
   ]));
   api.useOpenTasks.mockReturnValue(ok([{ id: "k", title: "Pay electricity bill", status: "todo", priority: "high", dueAt: "2026-12-21T12:30:00Z" }]));
-  for (const h of [api.useCompleteTask, api.useCreateTransaction, api.useUpdateTransaction, api.useDeleteTransaction, api.useRestoreTransaction]) h.mockReturnValue(mutation());
+  for (const h of [api.useCompleteTask, api.useCreateTransaction, api.useUpdateTransaction, api.useDeleteTransaction, api.useRestoreTransaction, api.useUploadReceipt, api.useRepeatMonthly]) h.mockReturnValue(mutation());
 });
 afterEach(cleanup);
 const show = (ui: React.ReactElement) => render(<MemoryRouter>{ui}</MemoryRouter>);
@@ -51,7 +53,7 @@ describe("Home", () => {
   it("shows today's allowance, what tomorrow gets, and the near-limit category", () => {
     show(<Home />);
     expect(screen.getByTestId("hero-remaining").textContent).toBe("₹416.36");
-    expect(screen.getByText("Stop here and tomorrow rises to ₹878")).toBeTruthy();
+    expect(screen.getByText("↗ Stop here and tomorrow rises to ₹878")).toBeTruthy();
     expect(screen.getByText(/88% of ₹80 · near limit/)).toBeTruthy();
     expect(screen.getByText("Today · 6:00 PM")).toBeTruthy();
   });
@@ -117,7 +119,50 @@ describe("Transactions", () => {
   });
 });
 
+describe("Desktop", () => {
+  beforeEach(() => { window.matchMedia = ((q: string) => ({ matches: q.includes("min-width"), addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia; });
+  afterEach(() => { delete (window as Partial<Window>).matchMedia; });
+
+  it("shows one table, and opening a row fills the panel beside it", () => {
+    show(<Transactions />);
+    expect(screen.getAllByRole("columnheader").map((h) => h.textContent).slice(0, 5)).toEqual(["Title", "Category", "Source", "Paid with", "Amount"]);
+    fireEvent.click(screen.getByRole("button", { name: "Uber" }));
+    expect((screen.getByLabelText("Title") as HTMLInputElement).value).toBe("Uber");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+  it("⌘K reads “spent 250 on zomato” into the form without saving", () => {
+    const create = mutation();
+    api.useCreateTransaction.mockReturnValue(create);
+    show(<Transactions />);
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+    const bar = screen.getByRole("combobox", { name: "Ask or do anything" });
+    expect(document.activeElement).toBe(bar);
+    fireEvent.change(bar, { target: { value: "spent 250 on zomato" } });
+    fireEvent.keyDown(bar, { key: "Enter" });
+    expect((screen.getByLabelText(/^Amount/) as HTMLInputElement).value).toBe("250.00");
+    expect((screen.getByLabelText("Title") as HTMLInputElement).value).toBe("Zomato");
+    expect(create.mutateAsync).not.toHaveBeenCalled();
+  });
+  it("a failed monthly repeat can be retried without adding the expense twice", async () => {
+    const create = mutation(), repeat = mutation(vi.fn().mockRejectedValueOnce(new Error("x")).mockResolvedValue(undefined));
+    api.useCreateTransaction.mockReturnValue(create);
+    api.useRepeatMonthly.mockReturnValue(repeat);
+    show(<Transactions />);
+    fireEvent.change(screen.getByLabelText(/^Amount/), { target: { value: "10" } });
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Rent" } });
+    fireEvent.click(screen.getByRole("switch", { name: "Repeat monthly" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add expense" }));
+    await waitFor(() => expect(repeat.mutateAsync).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole("button", { name: "Add expense" }));
+    await waitFor(() => expect(repeat.mutateAsync).toHaveBeenCalledTimes(2));
+    expect(create.mutateAsync).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("helpers", () => {
+  it("toCsv quotes cells and defuses formulas, but leaves numbers alone", () => {
+    expect(toCsv([{ a: '=1+1', b: 'say "hi"', c: -5, d: null }])).toBe('"a","b","c","d"\r\n"\'=1+1","say ""hi""","-5",""');
+  });
   it("parseAmount takes only positive amounts with up to 2 decimals", () => {
     expect(["250", "1,250.50", "0.01"].map(parseAmount)).toEqual([25000, 125050, 1]);
     expect(["", "0", "-5", "1.234", "abc", "1e5"].map(parseAmount)).toEqual([null, null, null, null, null, null]);

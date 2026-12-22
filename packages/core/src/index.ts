@@ -10,3 +10,5 @@ export * from "./hero";
 export * from "./palette";
 export * from "./payment";
 export * from "./labels";
+export * from "./command";
+export * from "./mood";

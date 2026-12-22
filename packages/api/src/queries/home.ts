@@ -6,7 +6,7 @@ export async function listCategories(client: ApiClient): Promise<Category[]> {
   return unwrap(await client.from("categories").select("*").order("name", { ascending: true })).map(toCategory);
 }
 
-export async function fetchProfile(client: ApiClient, userId: string): Promise<Profile> {
+export async function fetchProfile(client: ApiClient, userId: string): Promise<Omit<Profile, "email">> {
   const res = await client.from("profiles").select("full_name, timezone, currency, is_demo").eq("id", userId).single();
   const p = unwrap(res);
   return { fullName: p.full_name, timezone: p.timezone, currency: toCurrency(p.currency), isDemo: p.is_demo };

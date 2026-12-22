@@ -3,8 +3,9 @@ import { ApiError, requestPasswordReset, signIn, signUp, useApiClient } from "@f
 import { useSearchParams } from "react-router-dom";
 import { errorText } from "@financetask/core";
 import { Brand } from "../ui/Brand";
-import { Orb } from "../ui/Orb";
+import { Icon } from "../ui/Icon";
 import { Aurora } from "../ui/Shell";
+import { Showcase } from "../ui/Showcase";
 
 type Mode = "signin" | "signup" | "forgot";
 export const PASSWORD_HINT = "At least 8 characters, with letters and numbers";
@@ -80,20 +81,17 @@ export function Login({ demo }: { demo: { email?: string; password?: string } })
   return (
     <>
       <Aurora />
-      <div className="mx-auto flex min-h-dvh max-w-6xl flex-col gap-8 px-4 py-7 lg:px-8">
+      <div className="mx-auto flex min-h-dvh max-w-[1208px] flex-col gap-8 px-4 py-7 lg:px-8">
         <header className="flex items-center gap-3"><Brand /><span className="font-display text-h3 font-bold">FinanceTask</span></header>
-        <main className="grid flex-1 items-center gap-8 lg:grid-cols-[1.25fr_1fr] lg:gap-14">
+        <main className="grid flex-1 items-center gap-8 lg:grid-cols-[628px_minmax(0,1fr)] lg:gap-14">
           <section className="flex flex-col gap-5">
-            <div className="glass hidden flex-col items-center gap-5 px-6 py-12 lg:flex">
-              <Orb state="normal" fill={0.5} size={200} />
-              <p className="font-display text-h2 font-semibold">Know what you can spend today</p>
-            </div>
-            <h1 className="font-display text-[32px] font-bold leading-tight tracking-tight lg:text-[44px]">One number, every morning.</h1>
-            <p className="max-w-md text-text2">Your salary minus bills and savings, split over the days left. Want to look first? The demo has a full month filled in.</p>
-            <button type="button" className="btn btn-outline self-start" disabled={busy} onClick={tryDemo}>Try the demo</button>
+            <div className="hidden lg:block"><Showcase /></div>
+            <h1 className="max-w-[520px] font-display text-[32px] font-bold leading-[1.08] tracking-tight lg:text-[44px]">{mode === "signup" ? "Pour your first month." : "Your glass is where you left it."}</h1>
+            <p className="max-w-[440px] leading-relaxed text-text2">{mode === "signup" ? "An email and a password. That's all." : "Sign in with email."} Want to look first? The demo account has Aarav's month filled in.</p>
+            <button type="button" className="btn btn-text self-start px-0!" disabled={busy} onClick={tryDemo}>Try the demo, no account →</button>
           </section>
 
-          <section className="glass-raised flex flex-col gap-4 p-7" aria-label="Account">
+          <section className="glass-overlay flex flex-col gap-4 p-7" style={{ borderRadius: 28 }} aria-label="Account">
             {mode === "forgot" ? (
               <h2 className="font-display text-h2 font-semibold">Reset your password</h2>
             ) : (
@@ -110,17 +108,17 @@ export function Login({ demo }: { demo: { email?: string; password?: string } })
               <form onSubmit={onSubmit} className="flex flex-col gap-4">
                 <label className="label">Email<input className="field" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
                 {mode !== "forgot" && (
-                  <label className="label">
-                    Password
-                    <input className="field" type="password" autoComplete={mode === "signup" ? "new-password" : "current-password"} required value={password} aria-invalid={error !== null} aria-describedby={mode === "signup" ? "password-hint" : undefined} onChange={(e) => setPassword(e.target.value)} />
+                  <div className="label">
+                    <span className="flex min-h-6 items-center justify-between"><label htmlFor="password">Password</label>{mode === "signin" && <button type="button" className="link no-underline!" onClick={() => go("forgot")}>Forgot password?</button>}</span>
+                    <input id="password" className="field" type="password" autoComplete={mode === "signup" ? "new-password" : "current-password"} required value={password} aria-invalid={error !== null} aria-describedby={mode === "signup" ? "password-hint" : undefined} onChange={(e) => setPassword(e.target.value)} />
                     {mode === "signup" && <span id="password-hint" className="text-caption text-muted">{PASSWORD_HINT}</span>}
-                  </label>
+                  </div>
                 )}
-                {error && <p role="alert" className="text-[13px] text-danger">{error}</p>}
+                {error && <p role="alert" className="flex items-center gap-1.5 text-caption text-danger"><Icon name="warn" size={16} />{error}</p>}
                 <button type="submit" className="btn" disabled={busy}>{submitLabel[busy ? 1 : 0]}</button>
               </form>
             )}
-            <button type="button" className="btn btn-text self-start" onClick={() => go(mode === "forgot" ? "signin" : "forgot")}>{mode === "forgot" ? "Back to sign in" : "Forgot password?"}</button>
+            {mode === "forgot" && <button type="button" className="btn btn-text self-start" onClick={() => go("signin")}>Back to sign in</button>}
           </section>
         </main>
       </div>

@@ -1,67 +1,85 @@
-import type { ReactNode } from "react";
-import { NavLink } from "react-router-dom";
+import { useEffect, type ReactNode } from "react";
+import { useBudget } from "@financetask/api";
+import { formatMoney, heroView, moodOf } from "@financetask/core";
+import { Link, NavLink } from "react-router-dom";
 import { usePrefs } from "../lib/prefs";
+import { useWide } from "../lib/useWide";
 import { Brand } from "./Brand";
+import { CommandBar } from "./CommandBar";
 import { Icon } from "./Icon";
+import { PAGES } from "./pages";
 
 export const Aurora = () => <div className="aurora" aria-hidden="true" />;
 
-const LINKS = [
-  { to: "/", label: "Home", icon: "home" },
-  { to: "/transactions", label: "Money", icon: "money" },
-  { to: "/settings", label: "Settings", icon: "settings" },
-] as const;
-
-const dockLink = (l: (typeof LINKS)[number]) => (
+const dockLink = (l: (typeof PAGES)[number]) => (
   <NavLink key={l.to} to={l.to} end={l.to === "/"} className={({ isActive }) => `flex h-[52px] w-[66px] flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-semibold ${isActive ? "bg-(--pill) text-text" : "text-muted"}`}>
     <Icon name={l.icon} size={22} />
-    {l.label}
+    {l.dock}
   </NavLink>
 );
 
 /** Desktop rail, phone dock, and the page header. */
-export function Shell({ kicker, title, actions, onAdd, children }: {
+export function Shell({ kicker, title, actions, home, onAdd, children }: {
   kicker?: string;
   title: string;
   actions?: ReactNode;
+  /** Home shows the number itself, so it doesn't get the "left today" pill. */
+  home?: boolean;
   onAdd: () => void;
   children: ReactNode;
 }) {
   const [prefs, setPrefs] = usePrefs();
+  const wide = useWide();
+  const b = useBudget().data;
+  const hero = b && heroView(b, b.currency);
+  const mood = prefs.theme === "money" && b && hero ? moodOf(hero.state, b.timeline, b.today) : undefined;
+
+  useEffect(() => {
+    if (mood) document.documentElement.dataset.mood = mood;
+    return () => { delete document.documentElement.dataset.mood; };
+  }, [mood]);
+
   return (
     <>
       <Aurora />
       <a href="#main" className="btn sr-only z-20 focus:not-sr-only focus:fixed focus:left-4 focus:top-4">Skip to content</a>
-      <nav aria-label="Main" className="glass-raised fixed bottom-6 left-4 top-6 z-10 hidden w-16 flex-col items-center gap-1 py-3 lg:flex">
-        <span className="mb-2.5"><Brand /></span>
-        {LINKS.map((l) => (
-          <NavLink key={l.to} to={l.to} end={l.to === "/"} title={l.label} aria-label={l.label} className={({ isActive }) => `grid size-11 place-items-center rounded-[14px] ${isActive ? "bg-(--pill) text-text" : "text-text2"}`}>
+      <nav aria-label="Main" className="glass-raised fixed bottom-6 left-4 top-6 z-10 hidden w-[66px] flex-col items-center gap-1 py-3 lg:flex">
+        <span className="mb-2.5 grid size-11 place-items-center"><Brand /></span>
+        {PAGES.map((l) => (
+          <NavLink key={l.to} to={l.to} end={l.to === "/"} aria-label={l.label} className={({ isActive }) => `rail relative grid size-11 place-items-center rounded-[14px] ${isActive ? "bg-(--pill) text-text" : "text-text2"}`}>
             <Icon name={l.icon} />
+            <span className="tip glass-overlay" aria-hidden="true">{l.label}</span>
           </NavLink>
         ))}
-        <button type="button" className="round mt-2 bg-primary text-primaryOn" aria-label="Add transaction" title="Add transaction" onClick={onAdd}><Icon name="plus" /></button>
       </nav>
 
-      <main id="main" className="mx-auto flex max-w-[1400px] flex-col gap-5 px-4 pb-32 pt-6 lg:pb-10 lg:pl-28 lg:pr-8">
-        <header className="flex flex-wrap items-center gap-3">
-          <div className="min-w-0 flex-1">
+      <main id="main" className="flex flex-col gap-5 px-4 pb-32 pt-6 lg:pb-10 lg:pl-28 lg:pr-8">
+        <header className="flex flex-wrap items-center gap-x-4 gap-y-3">
+          <div className="min-w-0 flex-1 lg:min-w-[220px] lg:flex-none">
             {kicker && <p className="text-[13px] text-text2">{kicker}</p>}
-            <h1 className="font-display text-h2 font-semibold lg:text-[26px]">{title}</h1>
+            <h1 className="font-display text-[24px] font-semibold tracking-tight lg:text-[26px]">{title}</h1>
           </div>
-          {actions}
+          {wide && <div className="flex flex-1 justify-center"><CommandBar /></div>}
+          {!home && b && hero && hero.state !== "setup" && (
+            <Link to="/" className="glass hidden h-9 items-center gap-2 whitespace-nowrap sm:flex px-3.5 text-[13px] font-semibold" style={{ borderRadius: 999 }}>
+              <span className="size-2.5 rounded-full bg-primary" style={{ boxShadow: "0 0 8px var(--color-primary)" }} aria-hidden="true" />
+              <span><span className="num amt">{b.remainingToday < 0 ? hero.amount.replace("−", "") : formatMoney(b.remainingToday, b.currency)}</span> {b.remainingToday < 0 ? "over today" : "left today"}</span>
+            </Link>
+          )}
           <button type="button" className="round glass" style={{ borderRadius: 999 }} aria-label="Hide amounts" aria-pressed={prefs.privacy} onClick={() => setPrefs({ privacy: !prefs.privacy })}>
             <Icon name={prefs.privacy ? "eyeOff" : "eye"} />
           </button>
+          {actions}
         </header>
         {children}
       </main>
 
       <nav aria-label="Main" className="glass-raised fixed inset-x-4 bottom-4 z-10 grid h-[68px] grid-cols-4 items-center justify-items-center px-1.5 lg:hidden" style={{ borderRadius: 34 }}>
-        {LINKS.slice(0, 2).map(dockLink)}
+        {PAGES.slice(0, 2).map(dockLink)}
         <button type="button" aria-label="Add transaction" onClick={onAdd} className="-mt-7 grid size-[60px] cursor-pointer place-items-center rounded-full text-white" style={{ background: "radial-gradient(circle at 34% 28%, #fff 0%, var(--color-primary) 38%, #0E1C27 100%)", boxShadow: "0 10px 24px rgb(0 0 0 / .4), 0 0 0 4px var(--color-bg)" }}>
           <Icon name="plus" size={24} />
         </button>
-        {LINKS.slice(2).map(dockLink)}
+        {PAGES.slice(2).map(dockLink)}
       </nav>
     </>
   );

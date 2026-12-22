@@ -2,17 +2,20 @@
 @import "@financetask/ui-tokens/tailwind.css";
 @import "@fontsource-variable/inter";
 @import "@fontsource-variable/space-grotesk";
+@import "@fontsource-variable/jetbrains-mono";
 
 :root {
+  color-scheme: light;
   --font-body: "Inter Variable", system-ui, sans-serif;
   --font-display: "Space Grotesk Variable", system-ui, sans-serif;
   --fill-raised: var(--color-surface1);
   --track: #e3dacb;
+  --info: #5b4b8a;
   --field: rgb(255 255 255 / 0.65);
   --scrim: rgb(31 27 22 / 0.36);
   --shade: 31 27 22;
   --shade-strength: 0.4;
-  --pill: color-mix(in srgb, var(--color-primary) 15%, var(--color-surface1));
+  --pill: #dce6f0;
   --aurora-opacity: 0.5;
   --liquid-1: #5e9cc7;
   --liquid-2: #1f4e79;
@@ -22,16 +25,24 @@
   color-scheme: dark;
   --fill-raised: var(--color-surface2);
   --track: #2e2a26;
+  --info: #b7a8e0;
   --field: rgb(18 17 16 / 0.55);
   --scrim: rgb(12 11 10 / 0.62);
   --shade: 0 0 0;
   --shade-strength: 1;
-  --pill: color-mix(in srgb, var(--color-primary) 16%, var(--color-surface1));
+  --pill: #1e2a35;
   --aurora-opacity: 0.62;
   --liquid-1: #9ccfe6;
   --liquid-2: #2f6f8f;
   --bowl: rgb(14 13 12 / 0.85);
 }
+
+[data-accent="matcha"] { --pill: #e1ebda; }
+[data-accent="fuji"] { --pill: #e8e3f3; }
+[data-accent="sakura"] { --pill: #f7e3e7; }
+.dark[data-accent="matcha"] { --pill: #222c1d; }
+.dark[data-accent="fuji"] { --pill: #29243a; }
+.dark[data-accent="sakura"] { --pill: #3a2328; }
 
 body {
   background: var(--color-bg);
@@ -48,6 +59,13 @@ body {
 [data-tod="day"] { --a1: var(--aurora-day-1); --a2: var(--aurora-day-2); --a3: var(--aurora-day-3); }
 [data-tod="dusk"] { --a1: var(--aurora-dusk-1); --a2: var(--aurora-dusk-2); --a3: var(--aurora-dusk-3); }
 [data-tod="night"] { --a1: var(--aurora-night-1); --a2: var(--aurora-night-2); --a3: var(--aurora-night-3); }
+/* Money theme: the same background, coloured by how today is going. */
+[data-mood] { --aurora-opacity: 0.74; }
+[data-mood="calm"] { --a1: #1f4e79; --a2: #3d7a6b; --a3: #86b6db; }
+[data-mood="streak"] { --a1: #3d7a6b; --a2: #9dc88a; --a3: #ebaab7; }
+[data-mood="warm"] { --a1: #e3a83a; --a2: #c68a12; --a3: #8b7bb5; }
+[data-mood="over"] { --a1: #c8553d; --a2: #a93a22; --a3: #5b4b8a; }
+[data-mood="exhausted"] { --a1: #5b4b8a; --a2: #e3b45c; --a3: #3a2328; }
 .aurora { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: -1; }
 .aurora::before {
   content: "";
@@ -110,20 +128,62 @@ body {
     border: 1px solid var(--color-borderStrong); color: var(--color-text2); font-size: 13px; font-weight: 600;
     white-space: nowrap; cursor: pointer; background: transparent;
   }
-  .chip[aria-pressed="true"], .chip:has(input:checked) { background: var(--pill); border-color: var(--color-primary); color: var(--color-text); }
+  .chip[aria-pressed="true"], .chip[data-on="true"], .chip:has(input:checked) { background: var(--pill); border-color: var(--color-primary); color: var(--color-text); }
   .chip:has(:focus-visible) { outline: 2px solid var(--color-primary); outline-offset: 2px; }
   .seg { display: flex; padding: 4px; gap: 2px; border-radius: 999px; }
   .seg label { flex: 1; min-height: 40px; display: grid; place-items: center; padding: 0 12px; border-radius: 999px; font-size: 14px; font-weight: 600; color: var(--color-text2); cursor: pointer; }
   .seg label:has(:checked) { background: var(--pill); color: var(--color-text); box-shadow: inset 0 0 0 1px var(--color-primary); }
   .seg label:has(:focus-visible) { outline: 2px solid var(--color-primary); }
   .bead { flex: none; border-radius: 999px; background: radial-gradient(circle at 32% 28%, #fff 0%, var(--c) 45%, var(--c) 100%); }
+  .swatch { height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 1px solid var(--color-borderStrong); border-radius: 16px; font-size: 12px; font-weight: 600; cursor: pointer; }
+  .swatch:has(:checked) { border: 2px solid var(--color-primary); }
+  .swatch:has(:focus-visible) { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+  .kbd { display: inline-flex; align-items: center; height: 28px; padding: 0 8px; border: 1px solid var(--color-borderStrong); border-radius: 8px; font: 500 12px "JetBrains Mono Variable", ui-monospace, monospace; color: var(--color-text2); }
+  .bead-pick .bead { width: 24px; height: 24px; transition: width var(--duration-fast), height var(--duration-fast); }
+  .bead-pick :checked + .bead { width: 32px; height: 32px; box-shadow: 0 0 0 2px var(--color-surface1), 0 0 0 4px var(--color-primary); }
+  .bead-pick :focus-visible + .bead { outline: 2px solid var(--color-text); outline-offset: 5px; }
   .tag { display: inline-flex; align-items: center; min-height: 22px; padding: 0 8px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; background: color-mix(in srgb, var(--tone, var(--color-text2)) 14%, transparent); color: var(--tone, var(--color-text2)); }
   .link { color: var(--color-primary); font-size: 13px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 }
 
+[role="combobox"]:focus-visible { outline: none; } /* its box shows the ring */
+.switch { appearance: none; flex: none; width: 46px; height: 28px; margin: 0; border-radius: 999px; background: var(--track); border: 1px solid var(--color-borderStrong); cursor: pointer; position: relative; transition: background var(--duration-fast); }
+.switch::after { content: ""; position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; border-radius: 999px; background: var(--color-text2); transition: transform var(--duration-fast) var(--ease-standard); }
+.switch:checked { background: var(--color-primary); border-color: var(--color-primary); }
+.switch:checked::after { background: var(--color-primaryOn); transform: translateX(18px); }
+.switch:disabled { opacity: 0.5; cursor: not-allowed; }
+.rail .tip { position: absolute; left: 54px; padding: 6px 10px; border-radius: 10px; white-space: nowrap; font-size: 12px; font-weight: 600; opacity: 0; transform: translateX(-4px); pointer-events: none; transition: opacity 0.12s, transform 0.12s; }
+.rail:hover .tip, .rail:focus-visible .tip { opacity: 1; transform: none; }
+
+/* Sign-in showcase: four slides, 24 s a lap. */
+.slide { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; opacity: 0; animation: slide 24s var(--ease-standard) infinite; }
+@keyframes slide { 0% { opacity: 0; transform: scale(0.92); } 4%, 23% { opacity: 1; transform: none; } 27%, 100% { opacity: 0; transform: scale(1.06); } }
+.slide-dot { width: 6px; height: 6px; border-radius: 9px; background: var(--color-borderStrong); animation: slide-dot 24s linear infinite; }
+@keyframes slide-dot { 0%, 25% { width: 22px; background: var(--color-primary); } 26%, 100% { width: 6px; background: var(--color-borderStrong); } }
+.chunk { animation: chunk 4s ease-in-out infinite; transform-box: fill-box; }
+@keyframes chunk { 50% { transform: translate(6px, -8px) rotate(14deg); } }
+.orbit { animation: orbit 60s linear infinite; transform-origin: 100px 100px; }
+@keyframes orbit { to { transform: rotate(360deg); } }
+
+/* Visuals: Lite keeps the look but nothing moves or blurs; Off also drops the background. */
+[data-visuals="lite"] :is(.aurora::before, .aurora, .wave-front, .wave-back, .glow),
+[data-visuals="lite"] .aurora::before { animation: none; }
+:is([data-visuals="lite"], [data-visuals="off"]) :is(.glass, .glass-raised, .glass-overlay) { backdrop-filter: none; background: var(--fill-raised); }
+[data-visuals="off"] .aurora { display: none; }
+[data-visuals="off"] :is(.digit > span, .level, .slide, .slide-dot, .chunk, .orbit) { animation: none; transition: none; }
+[data-visuals="off"] .slide:first-child { opacity: 1; }
+
 [data-privacy="on"] .amt { filter: blur(9px); user-select: none; }
 
 /* The form panel: a side panel on desktop, a sheet on phones. */
+aside.panel { padding: 20px; position: sticky; top: 24px; }
+@media (min-width: 1024px) {
+  .sheet-lg {
+    padding: 16px 20px; border-radius: var(--radius-lg); border: 1px solid var(--glass-base-edge);
+    background: color-mix(in srgb, var(--color-surface1) calc(var(--glass-base-opacity) * 100%), transparent);
+    box-shadow: 0 8px 24px rgb(var(--shade) / calc(0.35 * var(--shade-strength)));
+  }
+}
 dialog.panel { margin: 0; color: var(--color-text); padding: 20px; overflow-y: auto; }
 dialog.panel::backdrop { background: var(--scrim); }
 @media (min-width: 900px) {
@@ -147,4 +207,5 @@ dialog.panel::backdrop { background: var(--scrim); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
+  .slide:first-child { opacity: 1; }
 }

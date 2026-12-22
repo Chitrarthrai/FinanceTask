@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { pocketSpendByCategory, useBudget, useCategories, useCompleteTask, useOpenTasks, useProfile, useTransactions, type BudgetData } from "@financetask/api";
-import { computeBudget, dayTitle, dueLabel, formatMoneyShort, greeting, heroView, longDate, monthName, shortDate, type HeroState, type LocalDate } from "@financetask/core";
+import { computeBudget, dayTitle, dueLabel, formatMoneyShort, greeting, heroView, longDate, monthName, monthTitle, shortDate, type HeroState, type LocalDate } from "@financetask/core";
 import { Link } from "react-router-dom";
 import { categoryColor } from "../lib/format";
 import { Icon } from "../ui/Icon";
@@ -24,7 +24,9 @@ export function Home() {
   const hello = b ? greeting(new Date(), b.timezone) : "Welcome";
 
   return (
-    <Shell kicker={b && longDate(b.today)} title={first ? `${hello}, ${first}` : hello} onAdd={() => setAdding(true)}>
+    <Shell kicker={b && longDate(b.today)} title={first ? `${hello}, ${first}` : hello} home
+      actions={b && <Link to="/transactions" className="glass flex h-11 items-center px-4 text-[13px] font-semibold" style={{ borderRadius: 999 }}>{monthTitle(b.today.slice(0, 7))}</Link>}
+      onAdd={() => setAdding(true)}>
       {budget.isError && !b ? (
         <div role="alert" className="glass flex flex-col items-start gap-3 p-6">
           <p className="font-semibold">Couldn't load your budget</p>
@@ -47,11 +49,10 @@ function Dashboard({ b }: { b: BudgetData }) {
   const hero = heroView(asOf, b.currency);
   const short = (m: number) => formatMoneyShort(m, b.currency);
   const setup = hero.state === "setup";
-  const fixed = b.settings.fixed.reduce((t, l) => t + l.amount, 0);
 
   return (
     <div className="grid grid-cols-2 gap-4 lg:grid-cols-12 lg:gap-5">
-      <section aria-label="Today" className="glass-raised col-span-2 flex flex-wrap items-center justify-center gap-x-10 gap-y-4 p-7 lg:col-span-6 lg:row-span-2">
+      <section aria-label="Today" className="glass-raised col-span-2 flex flex-wrap items-center justify-center gap-x-7 gap-y-5 p-7 lg:col-span-6 lg:row-span-2">
         <Orb state={hero.state} fill={hero.fill} />
         <div className="flex min-w-60 flex-1 flex-col items-center gap-2 lg:items-start">
           <p className="text-[15px] font-medium text-text2">{day === b.today ? hero.label : `${hero.label.replace("today", "that day")} · ${shortDate(day)}`}</p>
@@ -62,13 +63,13 @@ function Dashboard({ b }: { b: BudgetData }) {
           {setup ? (
             <Link to="/settings" className="btn mt-2">Finish setup</Link>
           ) : (
-            hero.tip && <p className={`glass amt mt-1 px-3 py-2 text-caption font-semibold ${TIP_TONE[hero.state]}`} style={{ borderRadius: 16 }}>{hero.tip}</p>
+            hero.tip && <p className={`glass amt mt-1 px-3 py-2 text-caption font-semibold ${TIP_TONE[hero.state]}`} style={{ borderRadius: 16 }}>{hero.state === "normal" || hero.state === "warm" ? `↗ ${hero.tip}` : hero.tip}</p>
           )}
           {!setup && (
             <dl className="amt mt-3 flex flex-wrap gap-x-6 gap-y-3">
               {[
                 ["Days left", String(asOf.daysRemaining)],
-                ["Pocket money left", short(Math.max(0, asOf.poolRemaining))],
+                ["Pocket left · start of today", short(Math.max(0, asOf.poolRemaining + asOf.spentToday))],
                 ["Pool", short(b.pool)],
               ].map(([k, v]) => (
                 <div key={k}><dt className="text-caption text-muted">{k}</dt><dd className="num text-h3 font-bold">{v}</dd></div>
@@ -81,8 +82,8 @@ function Dashboard({ b }: { b: BudgetData }) {
       <div className="col-span-2 min-w-0 lg:col-span-6">
         <Timeline days={b.timeline} today={b.today} selected={day} onSelect={setDay} currency={b.currency} />
       </div>
-      <Tile label="Monthly salary" value={short(b.settings.monthlySalary)} note={`${short(fixed)} goes to fixed costs`} />
-      <Tile label="Emergency fund" value={short(b.emergencyRemaining)} note={b.emergencyUsed > 0 ? `${short(b.emergencyUsed)} used this month` : "Untouched"} />
+      <Income b={b} />
+      <Tile label="Emergency fund" value={short(b.emergencyRemaining)} note={b.emergencyUsed > 0 ? `${short(b.emergencyUsed)} used this month` : "Untouched · used only if pocket money runs out"} />
 
       <WhereItWent b={b} />
       <NextUp b={b} />
@@ -99,6 +100,15 @@ function Tile({ label, value, note }: { label: string; value: string; note: stri
       <p className="amt text-caption text-muted">{note}</p>
     </section>
   );
+}
+
+/** Money received this month, not the salary in the budget. */
+function Income({ b }: { b: BudgetData }) {
+  const transactions = useTransactions(b.today.slice(0, 7));
+  const income = transactions.data?.filter((t) => t.type === "income" && t.reviewStatus === "approved");
+  const main = income?.reduce<(typeof income)[number] | undefined>((a, t) => (a && a.amount >= t.amount ? a : t), undefined);
+  const note = transactions.isError ? "Couldn't load" : !income ? "Loading…" : main ? `${main.title} credited ${shortDate(main.localDate)}` : "Nothing received yet";
+  return <Tile label="Income this month" value={income ? formatMoneyShort(income.reduce((s, t) => s + t.amount, 0), b.currency) : "—"} note={note} />;
 }
 
 const card = "glass col-span-2 flex flex-col p-5 lg:col-span-4";
@@ -119,7 +129,7 @@ function WhereItWent({ b }: { b: BudgetData }) {
       {transactions.isError || categories.isError ? <Note>Couldn't load your spending.</Note> : !rows ? <Note>Loading…</Note> : rows.length === 0 ? <Note>No pocket money spent in {monthName(month)} yet.</Note> : (
         <ul className="mt-2 flex flex-col gap-2.5">
           {rows.slice(0, 8).map((r) => (
-            <li key={r.id ?? "none"} className="grid grid-cols-[104px_1fr_auto] items-center gap-3 text-[13px]">
+            <li key={r.id ?? "none"} className="grid grid-cols-[88px_1fr_auto] items-center gap-2.5 text-[13px]">
               <span className="truncate">{r.name}</span>
               <span className="h-2 overflow-hidden rounded-full bg-(--track)" aria-hidden="true">
                 <span className="block h-full rounded-full" style={{ width: `${(r.amount / rows[0].amount) * 100}%`, background: categoryColor(r.color) }} />
@@ -141,7 +151,7 @@ function WhereItWent({ b }: { b: BudgetData }) {
 }
 
 function NextUp({ b }: { b: BudgetData }) {
-  const tasks = useOpenTasks(4);
+  const tasks = useOpenTasks(3);
   const complete = useCompleteTask();
   return (
     <section className={card}>
@@ -170,7 +180,7 @@ function Recent({ b }: { b: BudgetData }) {
   const categories = useCategories();
   return (
     <section className={card}>
-      <Head title="Recent" to="/transactions" link="All transactions" />
+      <Head title="Recent" to="/transactions" link="Transactions" />
       {transactions.isError ? <Note>Couldn't load your transactions.</Note> : !transactions.data ? <Note>Loading…</Note> : transactions.data.length === 0 ? <Note>Nothing logged this month yet.</Note> : transactions.data.slice(0, 5).map((t) => (
         <TransactionRow key={t.id} t={t} category={categories.data?.find((c) => c.id === t.categoryId)} currency={b.currency} timeZone={b.timezone} when={t.localDate === b.today ? undefined : dayTitle(t.localDate, b.today).split(" · ")[0]} />
       ))}

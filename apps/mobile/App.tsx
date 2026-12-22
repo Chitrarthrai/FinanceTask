@@ -7,11 +7,11 @@ import { SpaceGrotesk_600SemiBold } from "@expo-google-fonts/space-grotesk/600Se
 import { SpaceGrotesk_700Bold } from "@expo-google-fonts/space-grotesk/700Bold";
 import { ApiProvider, useSession } from "@financetask/api";
 import { cssVariables } from "@financetask/ui-tokens/nativewind";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { focusManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useFonts } from "expo-font";
 import { StatusBar } from "expo-status-bar";
 import { vars } from "nativewind";
-import { ActivityIndicator, useColorScheme, View } from "react-native";
+import { ActivityIndicator, AppState, useColorScheme, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { api, demo } from "./src/lib/api";
 import { LoginScreen } from "./src/screens/LoginScreen";
@@ -19,6 +19,8 @@ import { MainScreen } from "./src/screens/MainScreen";
 import { Aurora } from "./src/ui/Aurora";
 
 const queryClient = new QueryClient();
+// Reopening the app refetches, so yesterday's allowance is never shown as today's.
+AppState.addEventListener("change", (state) => focusManager.setFocused(state === "active"));
 const themes = { light: vars(cssVariables[":root"]), dark: vars(cssVariables[".dark"]) };
 
 function Root() {

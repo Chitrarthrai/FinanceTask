@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
 import { useBudget, useCategories, useDeleteTransaction, useRestoreTransaction, useTransactions, type Transaction } from "@financetask/api";
-import { formatMoney, fromMinor } from "@financetask/core";
+import { dayTitle, errorText, formatMoney, fromMinor, groupByDay, monthTitle, paymentLabel, shiftMonth } from "@financetask/core";
 import { useSearchParams } from "react-router-dom";
-import { dayTitle, errorText, monthTitle, shiftMonth } from "../lib/format";
 import { Icon } from "../ui/Icon";
 import { Shell } from "../ui/Shell";
 import { TransactionPanel } from "../ui/TransactionPanel";
@@ -10,19 +9,6 @@ import { TransactionRow } from "../ui/TransactionRow";
 
 const UNDO_MS = 10_000;
 const SOURCES = [["manual", "Manual"], ["recurring", "Recurring"], ["ai", "AI"], ["shared_sms", "Shared SMS"]] as const;
-
-/** Newest day first. The total counts approved rows only, as the budget does. */
-export function groupByDay(list: Transaction[]): { date: string; items: Transaction[]; total: number }[] {
-  const days = new Map<string, Transaction[]>();
-  for (const t of list) days.set(t.localDate, [...(days.get(t.localDate) ?? []), t]);
-  return [...days]
-    .sort(([a], [b]) => b.localeCompare(a))
-    .map(([date, items]) => ({
-      date,
-      items,
-      total: items.reduce((s, t) => s + (t.reviewStatus === "approved" ? (t.type === "income" ? t.amount : -t.amount) : 0), 0),
-    }));
-}
 
 export function Transactions() {
   const budget = useBudget();
@@ -56,7 +42,7 @@ export function Transactions() {
       (type === "all" || t.type === type) &&
       (!category || (category === "none" ? t.categoryId === null : t.categoryId === category)) &&
       (!source || t.source === source) &&
-      (!q || [t.title, t.notes, t.paymentMethod, String(fromMinor(t.amount))].some((s) => s?.toLowerCase().includes(q))),
+      (!q || [t.title, t.notes, paymentLabel(t.paymentMethod), String(fromMinor(t.amount))].some((s) => s?.toLowerCase().includes(q))),
   );
   const filtered = Boolean(q || category || source || type !== "all");
   const clear = () => { setSearch(""); setType("all"); setCategory(""); setSource(""); };
@@ -106,7 +92,7 @@ export function Transactions() {
         {(["all", "expense", "income"] as const).map((t) => (
           <button key={t} type="button" className="chip" aria-pressed={type === t} onClick={() => setType(t)}>{t === "all" ? "All" : t === "expense" ? "Expense" : "Income"}</button>
         ))}
-        <select aria-label="Category" className="chip" aria-pressed={undefined} value={category} onChange={(e) => setCategory(e.target.value)}>
+        <select aria-label="Category" className="chip" value={category} onChange={(e) => setCategory(e.target.value)}>
           <option value="">Any category</option>
           {categories.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           <option value="none">No category</option>
@@ -132,7 +118,7 @@ export function Transactions() {
           {filtered ? <button type="button" className="btn btn-outline" onClick={clear}>Clear filters</button> : <button type="button" className="btn" onClick={() => setPanel("new")}>Add an expense</button>}
         </div>
       ) : (
-        <div className="grid items-start gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
           {groupByDay(shown).map((d) => (
             <section key={d.date} className="glass px-5 pb-1.5 pt-3" aria-label={dayTitle(d.date, b.today)}>
               <div className="flex min-h-9 items-center justify-between">

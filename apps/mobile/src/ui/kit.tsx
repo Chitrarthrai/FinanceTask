@@ -1,0 +1,93 @@
+import type { ReactNode } from "react";
+import { ActivityIndicator, Pressable, Text, TextInput, View, type PressableProps, type TextInputProps, type TextProps, type ViewProps } from "react-native";
+import Svg, { Path } from "react-native-svg";
+import { useColor } from "./theme";
+
+/** Each weight is its own font file, so weight is a prop, not a class. */
+const FONT = {
+  regular: "Inter_400Regular",
+  medium: "Inter_500Medium",
+  semibold: "Inter_600SemiBold",
+  display: "SpaceGrotesk_600SemiBold",
+  number: "SpaceGrotesk_700Bold",
+  numberLight: "SpaceGrotesk_400Regular",
+} as const;
+
+export function T({ font = "regular", className = "text-text", style, ...rest }: TextProps & { font?: keyof typeof FONT }) {
+  return <Text {...rest} className={className} style={[{ fontFamily: FONT[font] }, font.startsWith("number") && { fontVariant: ["tabular-nums"] }, style]} />;
+}
+
+/** Cards are translucent but not blurred: blur is costly on Android. */
+export const Card = ({ className = "", ...rest }: ViewProps) => (
+  <View {...rest} className={`rounded-lg border border-border bg-surface1/80 p-s5 ${className}`} />
+);
+
+export function Button({ label, kind = "primary", busy, ...rest }: PressableProps & { label: string; kind?: "primary" | "outline" | "text" | "danger"; busy?: boolean }) {
+  const box = { primary: "bg-primary", outline: "border border-borderStrong", text: "", danger: "bg-danger/15" }[kind];
+  const text = { primary: "text-primaryOn", outline: "text-text", text: "text-primary", danger: "text-danger" }[kind];
+  return (
+    <Pressable accessibilityRole="button" accessibilityState={{ busy, disabled: Boolean(rest.disabled) }} {...rest} className={`min-h-[48px] items-center justify-center rounded-md px-s4 active:opacity-80 disabled:opacity-60 ${box}`}>
+      <T font="semibold" className={text}>{label}</T>
+    </Pressable>
+  );
+}
+
+export function Field({ label, error, ...rest }: TextInputProps & { label: string; error?: string | null }) {
+  const color = useColor();
+  return (
+    <View className="gap-s1">
+      <T font="medium" className="text-small text-text2">{label}</T>
+      <TextInput accessibilityLabel={label} placeholderTextColor={color("muted")} {...rest} className={`min-h-[52px] rounded-md border bg-bg/60 px-s4 text-body text-text ${error ? "border-danger" : "border-borderStrong"}`} style={{ fontFamily: FONT.regular }} />
+      {error ? <T accessibilityRole="alert" className="text-small text-danger">{error}</T> : null}
+    </View>
+  );
+}
+
+/** One choice out of a few. */
+export function Choice<V extends string>({ options, value, onChange }: { options: { value: V; label: string; dot?: string }[]; value: V; onChange: (v: V) => void }) {
+  return (
+    <View accessibilityRole="radiogroup" className="flex-row flex-wrap gap-s2">
+      {options.map((o) => (
+        <Pressable key={o.value} accessibilityRole="radio" accessibilityState={{ checked: o.value === value }} onPress={() => onChange(o.value)} className={`min-h-[44px] flex-row items-center gap-s2 rounded-full border px-s4 ${o.value === value ? "border-primary bg-primary/15" : "border-borderStrong"}`}>
+          {o.dot ? <View className="h-3 w-3 rounded-full" style={{ backgroundColor: o.dot }} /> : null}
+          <T font="semibold" className={`text-small ${o.value === value ? "text-text" : "text-text2"}`}>{o.label}</T>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+/** Loading, failed (with retry) or the content. */
+export function Loaded<D>({ query, what, children }: { query: { data?: D; error: Error | null; refetch: () => unknown }; what: string; children: (data: D) => ReactNode }) {
+  if (query.data !== undefined) return <>{children(query.data)}</>;
+  if (!query.error) return <ActivityIndicator accessibilityLabel={`Loading ${what}`} className="py-s5" />;
+  return (
+    <View className="gap-s3">
+      <T accessibilityRole="alert">{`Couldn't load ${what}. ${query.error.message}`}</T>
+      <Button kind="outline" label="Try again" onPress={() => void query.refetch()} />
+    </View>
+  );
+}
+
+const PATHS = {
+  home: "M3 11 12 4l9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1Z",
+  money: "M3 7h18v12H3zM3 11h18M16 15h2",
+  plus: "M12 5v14M5 12h14",
+  back: "M15 6l-6 6 6 6",
+  next: "M9 6l6 6-6 6",
+  close: "M6 6l12 12M18 6 6 18",
+};
+export const Icon = ({ name, color, size = 22 }: { name: keyof typeof PATHS; color: string; size?: number }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">
+    <Path d={PATHS[name]} />
+  </Svg>
+);
+
+export function IconButton({ icon, label, ...rest }: PressableProps & { icon: keyof typeof PATHS; label: string }) {
+  const color = useColor();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: Boolean(rest.disabled) }} {...rest} className="h-[44px] w-[44px] items-center justify-center rounded-full active:bg-primary/15 disabled:opacity-40">
+      <Icon name={icon} color={color("text")} />
+    </Pressable>
+  );
+}

@@ -1,0 +1,73 @@
+import { useEffect, useState } from "react";
+import { useCategories, useDeleteTransaction, useRestoreTransaction, useTransactions, type BudgetData, type Transaction } from "@financetask/api";
+import { dayTitle, formatMoney, groupByDay, monthTitle, shiftMonth } from "@financetask/core";
+import { FlatList, View } from "react-native";
+import { Button, Card, IconButton, Loaded, T } from "../ui/kit";
+import { TransactionRow } from "../ui/TransactionRow";
+import { TransactionSheet } from "../ui/TransactionSheet";
+
+export function MoneyScreen({ b }: { b: BudgetData }) {
+  const thisMonth = b.today.slice(0, 7);
+  const [month, setMonth] = useState(thisMonth);
+  const list = useTransactions(month);
+  const categories = useCategories();
+  const remove = useDeleteTransaction();
+  const restore = useRestoreTransaction();
+  const [editing, setEditing] = useState<Transaction | null>(null);
+  const [undo, setUndo] = useState<Transaction | null>(null);
+
+  useEffect(() => {
+    if (!undo) return;
+    const timer = setTimeout(() => setUndo(null), 10_000);
+    return () => clearTimeout(timer);
+  }, [undo]);
+
+  const onDelete = (t: Transaction) => {
+    setEditing(null);
+    restore.reset();
+    remove.mutate({ id: t.id, month: t.localDate.slice(0, 7) }, { onSuccess: () => setUndo(t) });
+  };
+
+  return (
+    <View className="flex-1">
+      <View className="gap-s3 p-s4 pb-s2">
+        <View>
+          <T className="text-small text-text2">{`${formatMoney(Math.max(0, b.remainingToday), b.currency)} left today`}</T>
+          <T font="display" accessibilityRole="header" className="text-h2 text-text">Transactions</T>
+        </View>
+        <View className="flex-row items-center justify-between rounded-full border border-border bg-surface1/80">
+          <IconButton icon="back" label="Previous month" onPress={() => setMonth(shiftMonth(month, -1))} />
+          <T font="semibold" accessibilityLiveRegion="polite">{monthTitle(month)}</T>
+          <IconButton icon="next" label="Next month" disabled={month >= thisMonth} onPress={() => setMonth(shiftMonth(month, 1))} />
+        </View>
+        {remove.isError && <T accessibilityRole="alert" className="text-small text-danger">{`Couldn't delete it. ${remove.error.message}`}</T>}
+      </View>
+      <Loaded query={list} what="your transactions">
+        {(data) => (
+          <FlatList
+            data={groupByDay(data.filter((t) => t.reviewStatus !== "rejected"))}
+            keyExtractor={(d) => d.date}
+            contentContainerStyle={{ padding: 16, paddingBottom: 130, gap: 12 }}
+            ListEmptyComponent={<T className="py-s6 text-center text-text2">{`Nothing in ${monthTitle(month)} yet. Tap + to add one.`}</T>}
+            renderItem={({ item: d }) => (
+              <Card className="py-s3">
+                <View className="min-h-[36px] flex-row items-center justify-between">
+                  <T font="semibold" accessibilityRole="header" className="text-small text-text">{dayTitle(d.date, b.today)}</T>
+                  <T font="numberLight" className="text-small text-text2">{`${d.total > 0 ? "+" : d.total < 0 ? "−" : ""}${formatMoney(Math.abs(d.total), b.currency)}`}</T>
+                </View>
+                {d.items.map((t) => <TransactionRow key={t.id} t={t} category={categories.data?.find((c) => c.id === t.categoryId)} currency={b.currency} timeZone={b.timezone} onPress={() => setEditing(t)} />)}
+              </Card>
+            )}
+          />
+        )}
+      </Loaded>
+      {undo && (
+        <View accessibilityLiveRegion="polite" className="absolute inset-x-4 bottom-[104px] flex-row items-center justify-between gap-s2 rounded-lg border border-border bg-surface2 pl-s4">
+          <T numberOfLines={1} className="flex-1 text-small text-text">{restore.isError ? "Couldn't restore it" : `Deleted “${undo.title}”`}</T>
+          <Button kind="text" label={restore.isError ? "Try again" : "Undo"} disabled={restore.isPending} onPress={() => restore.mutate(undo.id, { onSuccess: () => setUndo(null) })} />
+        </View>
+      )}
+      {editing && <TransactionSheet key={editing.id} editing={editing} b={b} onClose={() => setEditing(null)} onDelete={onDelete} />}
+    </View>
+  );
+}

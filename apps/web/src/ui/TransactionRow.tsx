@@ -1,11 +1,8 @@
 import type { Category, Transaction } from "@financetask/api";
-import { formatMoney, type CurrencyCode } from "@financetask/core";
-import { categoryColor, clock } from "../lib/format";
+import { clock, paymentLabel, signedMoney, type CurrencyCode } from "@financetask/core";
+import { categoryColor } from "../lib/format";
 
 const SOURCE = { manual: null, recurring: "Repeats", ai: "AI", shared_sms: "SMS" } as const;
-
-export const signed = (t: Pick<Transaction, "type" | "amount">, currency: CurrencyCode) =>
-  `${t.type === "income" ? "+" : "−"}${formatMoney(t.amount, currency)}`;
 
 export function TransactionRow({ t, category, currency, timeZone, when, onOpen }: {
   t: Transaction;
@@ -16,7 +13,7 @@ export function TransactionRow({ t, category, currency, timeZone, when, onOpen }
   onOpen?: () => void;
 }) {
   const saving = t.id.startsWith("temp-");
-  const meta = [category?.name ?? "No category", t.paymentMethod, when ?? clock(t.occurredAt, timeZone)].filter(Boolean).join(" · ");
+  const meta = [category?.name ?? "No category", paymentLabel(t.paymentMethod), when ?? clock(t.occurredAt, timeZone)].filter(Boolean).join(" · ");
   const body = (
     <>
       <span className="bead size-8" style={{ "--c": categoryColor(category?.color ?? null) } as React.CSSProperties} aria-hidden="true" />
@@ -29,7 +26,7 @@ export function TransactionRow({ t, category, currency, timeZone, when, onOpen }
           {saving && <span className="tag">Saving…</span>}
         </span>
       </span>
-      <span className={`num amt whitespace-nowrap font-semibold ${t.type === "income" ? "text-success" : ""}`}>{signed(t, currency)}</span>
+      <span className={`num amt whitespace-nowrap font-semibold ${t.type === "income" ? "text-success" : ""}`}>{signedMoney(t, currency)}</span>
     </>
   );
   const row = "flex min-h-[56px] w-full items-center gap-3 border-t border-border py-1.5 text-left";

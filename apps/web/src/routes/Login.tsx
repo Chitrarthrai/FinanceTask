@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { ApiError, requestPasswordReset, signIn, signUp, useApiClient } from "@financetask/api";
 import { useSearchParams } from "react-router-dom";
-import { errorText } from "../lib/format";
+import { errorText } from "@financetask/core";
 import { Brand } from "../ui/Brand";
 import { Orb } from "../ui/Orb";
 import { Aurora } from "../ui/Shell";

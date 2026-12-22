@@ -1,18 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useCategories, useCreateTransaction, useUpdateTransaction, type Category, type Transaction } from "@financetask/api";
-import { fromLocalDateTime, fromMinor, toLocalDate, toLocalTime, toMinor, type CurrencyCode } from "@financetask/core";
-import { categoryColor, errorText } from "../lib/format";
+import { errorText, fromLocalDateTime, fromMinor, PAYMENT_METHODS, parseAmount, paymentLabel, toLocalDate, toLocalTime, type CurrencyCode } from "@financetask/core";
+import { categoryColor } from "../lib/format";
 import { Icon } from "./Icon";
-
-const METHODS = ["UPI", "Cash", "Card", "Bank transfer"];
-
-/** Rupees as typed ("1,250.50") to paise; null when it isn't a positive amount with at most 2 decimals. */
-export function parseAmount(text: string): number | null {
-  const plain = text.replace(/[,\s]/g, "");
-  if (!/^\d{1,10}(\.\d{1,2})?$/.test(plain)) return null;
-  const minor = toMinor(plain);
-  return minor > 0 ? minor : null;
-}
 
 const forType = (categories: Category[], type: Transaction["type"]) =>
   categories.filter((c) => (c.kind === "income") === (type === "income"));
@@ -37,7 +27,7 @@ export function TransactionPanel({ editing, currency, timeZone, onClose, onDelet
   const [categoryId, setCategoryId] = useState(editing?.categoryId ?? null);
   const [date, setDate] = useState(() => toLocalDate(opened, timeZone));
   const [time, setTime] = useState(() => toLocalTime(opened, timeZone));
-  const [method, setMethod] = useState(editing?.paymentMethod ?? "UPI");
+  const [method, setMethod] = useState(editing?.paymentMethod ?? (editing ? "" : "upi"));
   const [notes, setNotes] = useState(editing?.notes ?? "");
   const [tried, setTried] = useState(false);
 
@@ -134,7 +124,7 @@ export function TransactionPanel({ editing, currency, timeZone, onClose, onDelet
         <label className="label">
           {type === "income" ? "Received by" : "Paid with"}
           <select className="field" value={method} onChange={(e) => setMethod(e.target.value)}>
-            {[...new Set([...METHODS, method])].filter(Boolean).map((m) => <option key={m}>{m}</option>)}
+            {[...new Set([...PAYMENT_METHODS, method])].filter(Boolean).map((m) => <option key={m} value={m}>{paymentLabel(m)}</option>)}
             <option value="">Not set</option>
           </select>
         </label>

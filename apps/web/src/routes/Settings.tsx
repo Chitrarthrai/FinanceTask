@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { signOut, useApiClient, useBudget, useProfile, useSaveBudget, type BudgetData } from "@financetask/api";
-import { computeBudget, formatMoneyShort, fromMinor, toMinor, type BudgetSettings } from "@financetask/core";
-import { errorText } from "../lib/format";
+import { computeBudget, errorText, formatMoneyShort, fromMinor, toMinor, type BudgetSettings } from "@financetask/core";
 import { ACCENTS, THEMES, usePrefs } from "../lib/prefs";
 import { Icon } from "../ui/Icon";
 import { Shell } from "../ui/Shell";

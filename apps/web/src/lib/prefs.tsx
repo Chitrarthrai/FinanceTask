@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { timeOfDay } from "@financetask/core";
 
 export const THEMES = ["system", "light", "dark"] as const;
 export const ACCENTS = ["ai", "matcha", "fuji", "sakura"] as const;
@@ -21,13 +22,6 @@ function load(): Prefs {
   } catch {
     return DEFAULTS; // blocked or corrupt storage: these are only display choices
   }
-}
-
-export function timeOfDay(hour: number): "dawn" | "day" | "dusk" | "night" {
-  if (hour >= 5 && hour < 9) return "dawn";
-  if (hour >= 9 && hour < 17) return "day";
-  if (hour >= 17 && hour < 21) return "dusk";
-  return "night";
 }
 
 const Context = createContext<[Prefs, (change: Partial<Prefs>) => void]>([DEFAULTS, () => {}]);

@@ -8,3 +8,5 @@ export * from "./sms";
 export * from "./timeline";
 export * from "./hero";
 export * from "./palette";
+export * from "./payment";
+export * from "./labels";

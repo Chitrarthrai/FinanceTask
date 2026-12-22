@@ -46,3 +46,14 @@ export function formatMoney(m: Minor, currency: CurrencyCode, locale = "en-IN"):
 export function formatMoneyShort(m: Minor, currency: CurrencyCode, locale = "en-IN"): string {
   return formatMoney(m, currency, locale).replace(/\.00(?=\D*$)/, "");
 }
+
+/** An amount as typed ("1,250.50") to minor units; null unless it is positive with at most 2 decimals. */
+export function parseAmount(text: string): Minor | null {
+  const plain = text.replace(/[,\s]/g, "");
+  if (!/^\d{1,10}(\.\d{1,2})?$/.test(plain)) return null;
+  const minor = toMinor(plain);
+  return minor > 0 ? minor : null;
+}
+
+export const signedMoney = (t: { type: "expense" | "income"; amount: Minor }, currency: CurrencyCode): string =>
+  `${t.type === "income" ? "+" : "−"}${formatMoney(t.amount, currency)}`;

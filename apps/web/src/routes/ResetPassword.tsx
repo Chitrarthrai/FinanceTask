@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { updatePassword, useApiClient } from "@financetask/api";
 import { useNavigate } from "react-router-dom";
-import { errorText } from "../lib/format";
+import { errorText } from "@financetask/core";
 import { Aurora } from "../ui/Shell";
 import { goodPassword, PASSWORD_HINT } from "./Login";
 

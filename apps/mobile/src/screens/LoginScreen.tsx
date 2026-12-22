@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { signIn, useApiClient } from "@financetask/api";
-import { Pressable, Text, TextInput, View } from "react-native";
-
-const field = "min-h-[44px] rounded-md border border-border bg-surface1 px-s3 text-text";
+import { ScrollView, View } from "react-native";
+import { Button, Card, Field, T } from "../ui/kit";
+import { Orb } from "../ui/Orb";
 
 export function LoginScreen({ demo }: { demo: { email?: string; password?: string } }) {
   const client = useApiClient();
@@ -30,17 +30,19 @@ export function LoginScreen({ demo }: { demo: { email?: string; password?: strin
   };
 
   return (
-    <View className="flex-1 justify-center gap-s4 p-s5">
-      <Text accessibilityRole="header" className="text-h1 font-bold text-text">FinanceTask</Text>
-      <TextInput className={field} accessibilityLabel="Email" placeholder="Email" autoCapitalize="none" autoComplete="email" keyboardType="email-address" value={email} onChangeText={setEmail} />
-      <TextInput className={field} accessibilityLabel="Password" placeholder="Password" secureTextEntry autoCapitalize="none" autoComplete="current-password" value={password} onChangeText={setPassword} />
-      {error && <Text accessibilityRole="alert" className="text-danger">{error}</Text>}
-      <Pressable accessibilityRole="button" disabled={busy || !email || !password} onPress={() => void submit(email, password)} className="min-h-[44px] items-center justify-center rounded-md bg-primary disabled:opacity-60">
-        <Text className="text-primaryOn">{busy ? "Signing in…" : "Sign in"}</Text>
-      </Pressable>
-      <Pressable accessibilityRole="button" disabled={busy} onPress={tryDemo} className="min-h-[44px] items-center justify-center rounded-md border border-border disabled:opacity-60">
-        <Text className="text-text">Try the demo</Text>
-      </Pressable>
-    </View>
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, justifyContent: "center", padding: 20, gap: 20 }}>
+      <View className="items-center gap-s3">
+        <Orb state="normal" fill={0.5} size={150} />
+        <T font="display" accessibilityRole="header" className="text-h1 text-text">FinanceTask</T>
+        <T className="text-center text-text2">Know what you can spend today.</T>
+      </View>
+      <Card className="gap-s4">
+        <Field label="Email" autoCapitalize="none" autoComplete="email" keyboardType="email-address" value={email} onChangeText={setEmail} />
+        <Field label="Password" secureTextEntry autoCapitalize="none" autoComplete="current-password" value={password} onChangeText={setPassword} />
+        {error && <T accessibilityRole="alert" className="text-small text-danger">{error}</T>}
+        <Button label={busy ? "Signing in…" : "Sign in"} busy={busy} disabled={busy || !email || !password} onPress={() => void submit(email, password)} />
+        <Button kind="outline" label="Try the demo" disabled={busy} onPress={tryDemo} />
+      </Card>
+    </ScrollView>
   );
 }

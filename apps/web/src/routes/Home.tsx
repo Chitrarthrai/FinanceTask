@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { pocketSpendByCategory, useBudget, useCategories, useCompleteTask, useOpenTasks, useProfile, useTransactions, type BudgetData } from "@financetask/api";
-import { computeBudget, formatMoneyShort, heroView, toLocalDate, type HeroState, type LocalDate } from "@financetask/core";
+import { computeBudget, dayTitle, dueLabel, formatMoneyShort, greeting, heroView, longDate, monthName, shortDate, type HeroState, type LocalDate } from "@financetask/core";
 import { Link } from "react-router-dom";
-import { categoryColor, dayTitle, dueLabel, longDate, monthName, shortDate } from "../lib/format";
+import { categoryColor } from "../lib/format";
 import { Icon } from "../ui/Icon";
 import { Orb } from "../ui/Orb";
 import { Rolling } from "../ui/Rolling";
@@ -14,13 +14,6 @@ import { TransactionRow } from "../ui/TransactionRow";
 const WEIGHT: Record<HeroState, number> = { normal: 700, warm: 500, over: 400, exhausted: 300, setup: 300 };
 const TIP_TONE: Record<HeroState, string> = { normal: "text-success", warm: "text-success", over: "text-danger", exhausted: "text-warning", setup: "text-text2" };
 const PRIORITY = { low: "var(--color-success)", medium: "var(--color-text2)", high: "var(--color-warning)", urgent: "var(--color-danger)" };
-
-export function greeting(now: Date, timeZone: string): string {
-  const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", hourCycle: "h23" }).format(now));
-  if (hour < 5) return "Good night";
-  if (hour < 12) return "Good morning";
-  return hour < 17 ? "Good afternoon" : "Good evening";
-}
 
 export function Home() {
   const budget = useBudget();
@@ -179,7 +172,7 @@ function Recent({ b }: { b: BudgetData }) {
     <section className={card}>
       <Head title="Recent" to="/transactions" link="All transactions" />
       {transactions.isError ? <Note>Couldn't load your transactions.</Note> : !transactions.data ? <Note>Loading…</Note> : transactions.data.length === 0 ? <Note>Nothing logged this month yet.</Note> : transactions.data.slice(0, 5).map((t) => (
-        <TransactionRow key={t.id} t={t} category={categories.data?.find((c) => c.id === t.categoryId)} currency={b.currency} timeZone={b.timezone} when={toLocalDate(new Date(t.occurredAt), b.timezone) === b.today ? undefined : dayTitle(t.localDate, b.today).split(" · ")[0]} />
+        <TransactionRow key={t.id} t={t} category={categories.data?.find((c) => c.id === t.categoryId)} currency={b.currency} timeZone={b.timezone} when={t.localDate === b.today ? undefined : dayTitle(t.localDate, b.today).split(" · ")[0]} />
       ))}
     </section>
   );

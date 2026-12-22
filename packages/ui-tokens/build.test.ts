@@ -21,7 +21,8 @@ const fixture: Tokens = {
 describe("tailwind css", () => {
   const css = buildTailwindCss(fixture);
   it("emits light colors in @theme", () => {
-    expect(css).toContain("@theme");
+    // static: tokens used only through var() at run time must not be tree-shaken
+    expect(css).toContain("@theme static {");
     expect(css).toContain("--color-primary: #0284C7");
     expect(css).toContain("--color-category-2: #222222");
   });

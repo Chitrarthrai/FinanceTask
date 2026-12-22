@@ -1,10 +1,9 @@
 import type { KeyboardEvent, PointerEvent } from "react";
-import { formatMoneyShort, type CurrencyCode, type LocalDate, type TimelineDay } from "@financetask/core";
-import { monthName, shortDate } from "../lib/format";
+import { formatMoneyShort, monthName, shortDate, type CurrencyCode, type LocalDate, type TimelineDay } from "@financetask/core";
 
 const W = 620;
-const H = 130;
-const BASE = H - 18;
+const H = 112;
+const BASE = H;
 
 /** The month as bars with the allowance line. A slider: drag, or use the arrow keys, to look back. */
 export function Timeline({ days, today, selected, onSelect, currency }: {
@@ -62,9 +61,6 @@ export function Timeline({ days, today, selected, onSelect, currency }: {
             <g key={d.date}>
               {d.date < today && !over && <circle cx={mid(i)} cy={BASE - h} r="7" fill="var(--color-success)" opacity=".35" />}
               <rect x={i * step + step * 0.18} y={BASE - h} width={step * 0.64} height={h} rx="3" fill={color} />
-              {(i % 5 === 0 && i < days.length - 2) || i === days.length - 1 ? (
-                <text x={mid(i)} y={H} textAnchor="middle" fill="var(--color-muted)" fontSize="11">{i + 1}</text>
-              ) : null}
             </g>
           );
         })}
@@ -72,6 +68,11 @@ export function Timeline({ days, today, selected, onSelect, currency }: {
         <line x1={mid(at)} x2={mid(at)} y1="0" y2={BASE} stroke="var(--color-primary)" strokeWidth="2" />
         <circle cx={mid(at)} cy="6" r="6" fill="var(--color-primary)" stroke="var(--color-bg)" strokeWidth="2" />
       </svg>
+      <div className="relative h-4 text-[11px] text-muted" aria-hidden="true">
+        {days.map((d, i) => (i % 5 === 0 && i < days.length - 2) || i === days.length - 1 ? (
+          <span key={d.date} className="num absolute -translate-x-1/2" style={{ left: `${((i + 0.5) / days.length) * 100}%` }}>{i + 1}</span>
+        ) : null)}
+      </div>
       <div className="amt flex flex-wrap justify-between gap-x-4 text-caption text-text2">
         <span><b className="text-text">{shortDate(day.date)}</b> · spent {money(day.spent ?? 0)} · {closed} {closed === 1 ? "day" : "days"} closed under budget</span>
         <span>allowance <b className="num text-text">{money(day.allowance)}</b></span>

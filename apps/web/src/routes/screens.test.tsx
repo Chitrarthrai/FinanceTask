@@ -1,13 +1,11 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { computeBudget, monthTimeline, type BudgetSettings, type SpendEntry } from "@financetask/core";
+import { computeBudget, greeting, groupByDay, monthTimeline, parseAmount, timeOfDay, type BudgetSettings, type SpendEntry } from "@financetask/core";
 import type { Transaction } from "@financetask/api";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { greeting, Home } from "./Home";
+import { Home } from "./Home";
 import { parseBudget } from "./Settings";
-import { groupByDay, Transactions } from "./Transactions";
-import { parseAmount } from "../ui/TransactionPanel";
-import { timeOfDay } from "../lib/prefs";
+import { Transactions } from "./Transactions";
 
 const api = vi.hoisted(() => ({
   useBudget: vi.fn(), useProfile: vi.fn(), useTransactions: vi.fn(), useCategories: vi.fn(), useOpenTasks: vi.fn(),

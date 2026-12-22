@@ -20,6 +20,14 @@
   --liquid-1: #5e9cc7;
   --liquid-2: #1f4e79;
   --bowl: rgb(31 27 22 / 0.18);
+  --focus: #1f1b16;
+  --past-bg: #ece7f5;
+  --past: #5b4b8a;
+  --star: #4a4238;
+  --star-dim: #8c8170;
+  --band: rgb(91 75 138 / 0.1);
+  --arm: rgb(91 75 138 / 0.12);
+  --core: rgb(198 138 18 / 0.18);
 }
 .dark {
   color-scheme: dark;
@@ -35,6 +43,14 @@
   --liquid-1: #9ccfe6;
   --liquid-2: #2f6f8f;
   --bowl: rgb(14 13 12 / 0.85);
+  --focus: #f2e3b3;
+  --past-bg: rgb(183 168 224 / 0.14);
+  --past: #b7a8e0;
+  --star: #eee7dc;
+  --star-dim: #eee7dc;
+  --band: rgb(183 168 224 / 0.16);
+  --arm: rgb(183 168 224 / 0.22);
+  --core: rgb(227 180 92 / 0.3);
 }
 
 [data-accent="matcha"] { --pill: #e1ebda; }
@@ -50,8 +66,15 @@ body {
   font-family: var(--font-body);
 }
 :focus-visible {
-  outline: 2px solid var(--color-primary);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
+}
+
+/* A row that scrolls sideways and fades where it continues. */
+@utility strip {
+  overflow-x: auto;
+  scrollbar-width: none;
+  mask: linear-gradient(90deg, #000 88%, transparent);
 }
 
 /* Aurora: tinted by the local time of day. */
@@ -119,7 +142,7 @@ body {
     width: 100%; min-height: 52px; padding: 0 14px; border-radius: 16px; font-size: 16px;
     border: 1px solid var(--color-borderStrong); background: var(--field); color: var(--color-text);
   }
-  .field:focus { outline: 2px solid var(--color-primary); outline-offset: -1px; }
+  .field:focus, .field:focus-within { outline: 2px solid var(--color-primary); outline-offset: -1px; }
   .field[aria-invalid="true"] { border-color: var(--color-danger); box-shadow: inset 0 0 0 1px var(--color-danger); }
   textarea.field { padding: 12px 14px; line-height: 1.5; }
   .label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500; color: var(--color-text2); min-width: 0; }
@@ -129,19 +152,24 @@ body {
     white-space: nowrap; cursor: pointer; background: transparent;
   }
   .chip[aria-pressed="true"], .chip[data-on="true"], .chip:has(input:checked) { background: var(--pill); border-color: var(--color-primary); color: var(--color-text); }
-  .chip:has(:focus-visible) { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+  .chip:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
   .seg { display: flex; padding: 4px; gap: 2px; border-radius: 999px; }
   .seg label { flex: 1; min-height: 40px; display: grid; place-items: center; padding: 0 12px; border-radius: 999px; font-size: 14px; font-weight: 600; color: var(--color-text2); cursor: pointer; }
   .seg label:has(:checked) { background: var(--pill); color: var(--color-text); box-shadow: inset 0 0 0 1px var(--color-primary); }
-  .seg label:has(:focus-visible) { outline: 2px solid var(--color-primary); }
+  .seg label:has(:focus-visible) { outline: 2px solid var(--focus); }
   .bead { flex: none; border-radius: 999px; background: radial-gradient(circle at 32% 28%, #fff 0%, var(--c) 45%, var(--c) 100%); }
   .swatch { height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 1px solid var(--color-borderStrong); border-radius: 16px; font-size: 12px; font-weight: 600; cursor: pointer; }
   .swatch:has(:checked) { border: 2px solid var(--color-primary); }
-  .swatch:has(:focus-visible) { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+  .swatch:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
   .kbd { display: inline-flex; align-items: center; height: 28px; padding: 0 8px; border: 1px solid var(--color-borderStrong); border-radius: 8px; font: 500 12px "JetBrains Mono Variable", ui-monospace, monospace; color: var(--color-text2); }
-  .bead-pick .bead { width: 24px; height: 24px; transition: width var(--duration-fast), height var(--duration-fast); }
-  .bead-pick :checked + .bead { width: 32px; height: 32px; box-shadow: 0 0 0 2px var(--color-surface1), 0 0 0 4px var(--color-primary); }
-  .bead-pick :focus-visible + .bead { outline: 2px solid var(--color-text); outline-offset: 5px; }
+  .cp {
+    position: relative; display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px; min-width: 0; border-radius: 999px;
+    border: 1px solid var(--color-borderStrong); color: var(--color-text); font-size: 14px; font-weight: 500; white-space: nowrap; cursor: pointer; background: transparent;
+  }
+  .cp[data-on="true"], .cp[aria-pressed="true"], .cp[aria-expanded="true"] { background: var(--pill); border-color: var(--color-primary); font-weight: 600; box-shadow: inset 0 0 0 1px var(--color-primary); }
+  .cp:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .cp > :is(input, select) { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; cursor: pointer; }
+  .cp.square { height: 48px; border-radius: 16px; }
   .tag { display: inline-flex; align-items: center; min-height: 22px; padding: 0 8px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; background: color-mix(in srgb, var(--tone, var(--color-text2)) 14%, transparent); color: var(--tone, var(--color-text2)); }
   .link { color: var(--color-primary); font-size: 13px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 }
@@ -165,6 +193,50 @@ body {
 .orbit { animation: orbit 60s linear infinite; transform-origin: 100px 100px; }
 @keyframes orbit { to { transform: rotate(360deg); } }
 
+/* Milky Way: a tilted plane that turns. --pitch and --turn follow the drag; --lean tips it toward you on hover. */
+@property --tilt { syntax: "<angle>"; inherits: true; initial-value: 64deg; }
+.milky { position: relative; flex: none; max-width: 100%; perspective: 1400px; perspective-origin: 50% 40%; touch-action: pan-y; cursor: grab; user-select: none; }
+.milky:active { cursor: grabbing; }
+.milky-sky { position: absolute; inset: -6% 0; overflow: hidden; }
+.milky-band { position: absolute; left: -10%; right: -10%; top: 38%; height: 26%; background: radial-gradient(50% 50% at 50% 50%, var(--band), transparent 70%); transform: rotate(-14deg); filter: blur(10px); }
+.star { position: absolute; left: 0; top: 0; width: 1px; height: 1px; border-radius: 9px; animation: twinkle 5s ease-in-out infinite; }
+@keyframes twinkle { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+.milky-plane { position: absolute; left: 50%; top: 50%; width: 0; height: 0; --lean: 0deg; --tilt: calc(var(--pitch) - var(--lean)); transform: rotateX(var(--tilt)) rotateZ(var(--turn)); transition: --tilt 0.4s var(--ease-standard); animation: milky-bob 7s ease-in-out infinite; }
+.milky-plane, .milky-plane :is(div) { transform-style: preserve-3d; }
+@media (hover: hover) { .milky:hover .milky-plane { --lean: 14deg; } }
+.milky:active .milky-plane { transition: none; }
+@keyframes milky-bob { 0%, 100% { transform: rotateX(var(--tilt)) rotateZ(var(--turn)); } 50% { transform: rotateX(calc(var(--tilt) + 5deg)) rotateZ(calc(var(--turn) + 4deg)) translateZ(16px); } }
+.milky[data-jig="true"] .milky-plane { animation: milky-jig 0.6s cubic-bezier(0.3, 1.6, 0.5, 1); }
+@keyframes milky-jig { 0%, 100% { transform: rotateX(var(--tilt)) rotateZ(var(--turn)); } 25% { transform: rotateX(calc(var(--tilt) - 10deg)) rotateZ(calc(var(--turn) - 6deg)) translateZ(30px); } 55% { transform: rotateX(calc(var(--tilt) + 6deg)) rotateZ(calc(var(--turn) + 4deg)); } }
+.milky-turn { position: absolute; animation: milky-turn var(--d) linear infinite; }
+.milky-turn.back { animation-direction: reverse; }
+@keyframes milky-turn { to { transform: rotateZ(360deg); } }
+/* Turned back to face the viewer. */
+.milky-face { position: absolute; transform: rotateZ(calc(-1 * var(--turn))) rotateX(calc(-1 * var(--tilt))) scale(calc(1 / 3)); }
+.milky-glow { position: absolute; border-radius: 50%; background: radial-gradient(closest-side, var(--core), transparent); }
+.milky-arms { position: absolute; border-radius: 50%; filter: blur(6px); background: repeating-conic-gradient(var(--arm) 0%, transparent 12%, transparent 25%); mask: radial-gradient(closest-side, transparent 22%, #000 40%, #000 70%, transparent 100%); }
+.milky-ring { position: absolute; border-radius: 50%; border: 1px solid var(--color-borderStrong); opacity: 0.5; pointer-events: none; }
+.milky-trail { position: absolute; border-radius: 50%; opacity: 0.85; pointer-events: none; mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 3px)); }
+.planet { position: absolute; border-radius: 999px; cursor: pointer; background: radial-gradient(closest-side, color-mix(in srgb, var(--c) 60%, transparent) 40%, transparent); transition: transform 0.38s var(--ease-standard); }
+.planet i { display: block; width: 100%; height: 100%; border-radius: 999px; background: radial-gradient(circle at 32% 28%, #fff 0%, var(--c) 36%, var(--c) 68%, #000 150%); box-shadow: 0 0 0 6px var(--edge); }
+.planet:focus-visible { outline: none; }
+.planet:focus-visible i { outline: 6px solid var(--focus); outline-offset: 8px; }
+.planet[aria-expanded="true"] { transform: scale(1.3); }
+.planet-name { position: absolute; left: -150px; width: 300px; text-align: center; font-size: 33px; font-weight: 600; white-space: nowrap; text-shadow: 0 3px 18px var(--color-bg); pointer-events: none; }
+/* Holds still while you aim at a planet or read its card. */
+.milky:is([data-open="true"], :has(.planet:is(:hover, :focus-visible))) :is(.milky-turn, .milky-plane) { animation-play-state: paused; }
+.milky[data-still="true"] :is(.milky-plane, .milky-turn, .star) { animation: none; }
+
+/* Money: the row just added, the undo countdown, an upload with no known progress. */
+.pop { animation: pop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1); }
+@keyframes pop { from { transform: scale(0.96); background: var(--pill); } }
+.undo-left { transform-origin: left; animation: undo-left 6s linear forwards; }
+@keyframes undo-left { to { transform: scaleX(0); } }
+.undo:is(:hover, :focus-within) .undo-left { animation-play-state: paused; }
+.working { width: 40%; animation: working 1.4s ease-in-out infinite; }
+@keyframes working { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+[data-visuals="off"] :is(.pop, .working) { animation: none; }
+
 /* Visuals: Lite keeps the look but nothing moves or blurs; Off also drops the background. */
 [data-visuals="lite"] :is(.aurora::before, .aurora, .wave-front, .wave-back, .glow),
 [data-visuals="lite"] .aurora::before { animation: none; }
@@ -186,6 +258,9 @@ aside.panel { padding: 20px; position: sticky; top: 24px; }
 }
 dialog.panel { margin: 0; color: var(--color-text); padding: 20px; overflow-y: auto; }
 dialog.panel::backdrop { background: var(--scrim); }
+dialog.viewer { margin: auto; width: min(680px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 20px; overflow-y: auto; color: var(--color-text); }
+dialog.viewer[open] { display: flex; flex-direction: column; gap: 14px; }
+dialog.viewer::backdrop { background: var(--scrim); }
 @media (min-width: 900px) {
   dialog.panel { inset: 24px 24px 24px auto; width: 420px; max-height: calc(100dvh - 48px); }
 }

@@ -68,7 +68,7 @@ describe("pocketSpendByCategory", () => {
   const cat = (id: string, kind: CategoryKind): Category => ({ id, name: id, kind, color: null, icon: null, monthlyLimit: 600000 });
   const tx = (categoryId: string | null, amount: number, over: Partial<Transaction> = {}): Transaction => ({
     id: "x", type: "expense", amount, title: "t", categoryId, occurredAt: "", localDate: "2026-12-01", source: "manual",
-    reviewStatus: "approved", paymentMethod: null, notes: null, receiptPath: null, ...over,
+    reviewStatus: "approved", paymentMethod: null, notes: null, receiptPath: null, recurringRuleId: null, ...over,
   });
   it("sums pocket spend, largest first, leaving out fixed costs, income and pending rows", () => {
     const out = pocketSpendByCategory(

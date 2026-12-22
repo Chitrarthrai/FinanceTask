@@ -1,6 +1,6 @@
 import { useId } from "react";
 import type { HeroState } from "@financetask/core";
-import { usePrefs } from "../lib/prefs";
+import { reducedMotion, usePrefs } from "../lib/prefs";
 
 const LIQUID: Record<HeroState, [string, string]> = {
   normal: ["var(--liquid-1)", "var(--liquid-2)"],
@@ -16,7 +16,6 @@ const TONE: Record<HeroState, string> = {
   exhausted: "var(--color-warning)",
   setup: "var(--color-muted)",
 };
-const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
 /** The allowance orb: liquid level = what is left today. A flat ring under reduced motion. */
 export function Orb({ state, fill, size = 220 }: { state: HeroState; fill: number; size?: number }) {

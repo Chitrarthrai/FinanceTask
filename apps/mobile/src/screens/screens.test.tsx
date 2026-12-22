@@ -27,7 +27,7 @@ const ok = (data: unknown) => ({ data, error: null, isError: false, refetch: jes
 const mutation = () => ({
   mutateAsync: jest.fn(async () => undefined), mutate: jest.fn((_: unknown, o?: { onSuccess?: () => void }) => o?.onSuccess?.()), reset: jest.fn(), isPending: false, isError: false, error: null,
 });
-const tx = { id: "t1", type: "expense", amount: 7000, title: "Chai", categoryId: "food", occurredAt: "2026-12-21T05:50:00Z", localDate: "2026-12-21", source: "manual", reviewStatus: "approved", paymentMethod: "cash", notes: null, receiptPath: null };
+const tx = { id: "t1", type: "expense", amount: 7000, title: "Chai", categoryId: "food", occurredAt: "2026-12-21T05:50:00Z", localDate: "2026-12-21", source: "manual", reviewStatus: "approved", paymentMethod: "cash", notes: null, receiptPath: null, recurringRuleId: null };
 
 beforeEach(() => {
   mockApi.useBudget = jest.fn(() => budget());

@@ -22,8 +22,9 @@ import type { ApiClient } from "./client";
 import { ApiError } from "./errors";
 import type { Category, Profile, Task, Transaction } from "./mappers";
 import { fetchBudgetInputs, saveBudgetSettings } from "./queries/budget";
-import { saveProfile, uploadReceipt, type ProfileInput } from "./queries/account";
-import { createMonthlyRule } from "./queries/recurring";
+import { saveProfile, type ProfileInput } from "./queries/account";
+import { replaceReceipt } from "./queries/receipts";
+import { listRepeats, startMonthly, stopRepeat, type Repeat } from "./queries/recurring";
 import { completeTask, fetchProfile, listCategories, listOpenTasks } from "./queries/home";
 import {
   createTransaction,
@@ -118,17 +119,34 @@ export function useSaveProfile() {
   });
 }
 
-export function useUploadReceipt() {
+type ReceiptOwner = Pick<Transaction, "id" | "receiptPath">;
+
+/** Attaches, replaces (`file`) or removes (`null`) a receipt. Resolves false when only the old file couldn't be deleted. */
+export function useSetReceipt() {
   const client = useApiClient();
-  return useMutation<string, Error, File>({
-    mutationFn: async (file) => uploadReceipt(client, await currentUserId(client), file),
+  const qc = useQueryClient();
+  return useMutation<boolean, Error, { tx: ReceiptOwner; file: File | null; signal?: AbortSignal }>({
+    mutationFn: async ({ tx, file, signal }) => replaceReceipt(client, await currentUserId(client), tx, file, signal),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["transactions"] }),
   });
 }
 
-export function useRepeatMonthly() {
+export function useRepeats(): UseQueryResult<Repeat[]> {
   const client = useApiClient();
-  return useMutation<void, Error, { input: TransactionInput; date: LocalDate }>({
-    mutationFn: async ({ input, date }) => createMonthlyRule(client, await currentUserId(client), input, date),
+  return useQuery({ queryKey: ["repeats"], queryFn: () => listRepeats(client) });
+}
+
+/** Starts (or restarts) a transaction's monthly repeat; `on: false` pauses it. Safe to retry. */
+export function useSetRepeat() {
+  const client = useApiClient();
+  const qc = useQueryClient();
+  type Vars = { tx: Pick<Transaction, "id" | "recurringRuleId">; input: TransactionInput; date: LocalDate; today: LocalDate; on: boolean };
+  return useMutation<void, Error, Vars>({
+    mutationFn: async ({ tx, input, date, today, on }) => {
+      if (on) await startMonthly(client, await currentUserId(client), tx, input, date, today);
+      else if (tx.recurringRuleId) await stopRepeat(client, tx.recurringRuleId);
+    },
+    onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: ["repeats"] }), qc.invalidateQueries({ queryKey: ["transactions"] })]),
   });
 }
 
@@ -193,6 +211,7 @@ export function useCreateTransaction(opts: { timeZone?: string } = {}) {
         paymentMethod: input.paymentMethod ?? null,
         notes: input.notes ?? null,
         receiptPath: input.receiptPath ?? null,
+        recurringRuleId: null,
       };
       qc.setQueryData<Transaction[]>(["transactions", month], [temp, ...prev]);
       return { month, prev };

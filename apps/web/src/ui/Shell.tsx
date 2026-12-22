@@ -1,8 +1,9 @@
 import { useEffect, type ReactNode } from "react";
 import { useBudget } from "@financetask/api";
 import { formatMoney, heroView, moodOf } from "@financetask/core";
-import { Link, NavLink } from "react-router-dom";
+import { Link, NavLink, useNavigate } from "react-router-dom";
 import { usePrefs } from "../lib/prefs";
+import { useKeys } from "../lib/useKeys";
 import { useWide } from "../lib/useWide";
 import { Brand } from "./Brand";
 import { CommandBar } from "./CommandBar";
@@ -19,13 +20,16 @@ const dockLink = (l: (typeof PAGES)[number]) => (
 );
 
 /** Desktop rail, phone dock, and the page header. */
-export function Shell({ kicker, title, actions, home, onAdd, children }: {
+export function Shell({ kicker, title, actions, home, onAdd, onNew, children }: {
   kicker?: string;
   title: string;
   actions?: ReactNode;
   /** Home shows the number itself, so it doesn't get the "left today" pill. */
   home?: boolean;
+  /** Phone: open the add sheet here. On desktop, adding always happens on the Money page. */
   onAdd: () => void;
+  /** Desktop: the Money page puts the cursor straight into its add line. */
+  onNew?: (type: "expense" | "income") => void;
   children: ReactNode;
 }) {
   const [prefs, setPrefs] = usePrefs();
@@ -33,6 +37,10 @@ export function Shell({ kicker, title, actions, home, onAdd, children }: {
   const b = useBudget().data;
   const hero = b && heroView(b, b.currency);
   const mood = prefs.theme === "money" && b && hero ? moodOf(hero.state, b.timeline, b.today) : undefined;
+
+  const navigate = useNavigate();
+  const add = onNew ?? ((type: "expense" | "income") => navigate("/transactions", { state: { add: type } }));
+  useKeys({ n: wide ? () => add("expense") : undefined, i: wide ? () => add("income") : undefined });
 
   useEffect(() => {
     if (mood) document.documentElement.dataset.mood = mood;
@@ -45,6 +53,10 @@ export function Shell({ kicker, title, actions, home, onAdd, children }: {
       <a href="#main" className="btn sr-only z-20 focus:not-sr-only focus:fixed focus:left-4 focus:top-4">Skip to content</a>
       <nav aria-label="Main" className="glass-raised fixed bottom-6 left-4 top-6 z-10 hidden w-[66px] flex-col items-center gap-1 py-3 lg:flex">
         <span className="mb-2.5 grid size-11 place-items-center"><Brand /></span>
+        <button type="button" aria-label="New expense" onClick={() => add("expense")} className="rail relative mb-2 grid size-11 cursor-pointer place-items-center rounded-[14px] bg-primary text-primaryOn">
+          <Icon name="plus" />
+          <span className="tip glass-overlay text-text" aria-hidden="true">New expense · N</span>
+        </button>
         {PAGES.map((l) => (
           <NavLink key={l.to} to={l.to} end={l.to === "/"} aria-label={l.label} className={({ isActive }) => `rail relative grid size-11 place-items-center rounded-[14px] ${isActive ? "bg-(--pill) text-text" : "text-text2"}`}>
             <Icon name={l.icon} />
@@ -61,9 +73,11 @@ export function Shell({ kicker, title, actions, home, onAdd, children }: {
           </div>
           {wide && <div className="flex flex-1 justify-center"><CommandBar /></div>}
           {!home && b && hero && hero.state !== "setup" && (
-            <Link to="/" className="glass hidden h-9 items-center gap-2 whitespace-nowrap sm:flex px-3.5 text-[13px] font-semibold" style={{ borderRadius: 999 }}>
+            <Link to="/" className="group whitespace-nowrap text-[13px] font-semibold max-sm:order-first max-sm:flex max-sm:basis-full max-sm:justify-center">
+              <span className="glass flex h-9 items-center gap-2 px-3.5" style={{ borderRadius: 999 }}>
               <span className="size-2.5 rounded-full bg-primary" style={{ boxShadow: "0 0 8px var(--color-primary)" }} aria-hidden="true" />
               <span><span className="num amt">{b.remainingToday < 0 ? hero.amount.replace("−", "") : formatMoney(b.remainingToday, b.currency)}</span> {b.remainingToday < 0 ? "over today" : "left today"}</span>
+              </span>
             </Link>
           )}
           <button type="button" className="round glass" style={{ borderRadius: 999 }} aria-label="Hide amounts" aria-pressed={prefs.privacy} onClick={() => setPrefs({ privacy: !prefs.privacy })}>

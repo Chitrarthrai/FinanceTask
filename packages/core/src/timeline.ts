@@ -19,3 +19,13 @@ export function monthTimeline(settings: BudgetSettings, spends: SpendEntry[], to
     return { date, spent: b.spentToday, allowance: b.dailyAllowance };
   });
 }
+
+/** Days so far that ended within the allowance they started with. */
+export const daysUnderBudget = (timeline: TimelineDay[]): number =>
+  timeline.filter((d) => d.spent !== null && d.spent <= d.allowance).length;
+
+/** The spends with one matching entry taken out, to show the effect of a delete before the server answers. */
+export function withoutSpend(spends: SpendEntry[], gone: SpendEntry): SpendEntry[] {
+  const at = spends.findIndex((s) => s.localDate === gone.localDate && s.amount === gone.amount && s.countsAgainstPocket === gone.countsAgainstPocket);
+  return at < 0 ? spends : [...spends.slice(0, at), ...spends.slice(at + 1)];
+}

@@ -25,7 +25,7 @@ function setup(fake: ReturnType<typeof makeFakeClient>) {
 const existing: Transaction = {
   id: "old", type: "expense", amount: 100, title: "Old", categoryId: null,
   occurredAt: "2026-12-01T10:00:00+05:30", localDate: "2026-12-01", source: "manual",
-  reviewStatus: "approved", paymentMethod: null, notes: null, receiptPath: null,
+  reviewStatus: "approved", paymentMethod: null, notes: null, receiptPath: null, recurringRuleId: null,
 };
 
 describe("optimistic mutations", () => {

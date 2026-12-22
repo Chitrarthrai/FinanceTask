@@ -24,6 +24,8 @@ export interface Transaction {
   paymentMethod: string | null;
   notes: string | null;
   receiptPath: string | null;
+  /** The repeat this row belongs to. It may be paused; see `Repeat.active`. */
+  recurringRuleId: string | null;
 }
 
 export type TransactionRow = Database["public"]["Tables"]["transactions"]["Row"];
@@ -46,6 +48,7 @@ export function toTransaction(row: TransactionRow): Transaction {
     paymentMethod: row.payment_method,
     notes: row.notes,
     receiptPath: row.receipt_path,
+    recurringRuleId: row.recurring_rule_id,
   };
 }
 

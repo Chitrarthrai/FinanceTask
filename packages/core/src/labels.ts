@@ -14,7 +14,7 @@ export const addDays = (d: LocalDate, n: number) =>
   new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
 export function dayTitle(d: LocalDate, today: LocalDate): string {
-  const day = fmt(d, { weekday: "short", day: "numeric", month: "short" });
+  const day = fmt(d, { weekday: "short", day: "numeric", month: "short" }).replace(",", "");
   if (d === today) return `Today · ${day}`;
   if (d === addDays(today, -1)) return `Yesterday · ${day}`;
   if (d === addDays(today, 1)) return `Tomorrow · ${day}`;

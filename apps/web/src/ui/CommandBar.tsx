@@ -1,11 +1,9 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { useBudget, useTransactions } from "@financetask/api";
-import { formatMoney, parseQuickAdd, shortDate, signedMoney, type Minor } from "@financetask/core";
+import { formatMoney, parseQuickAdd, shortDate, signedMoney } from "@financetask/core";
 import { useNavigate } from "react-router-dom";
 import { Icon } from "./Icon";
 import { PAGES } from "./pages";
-
-export interface Draft { amount: Minor; title: string }
 
 /** Jump to a page, find a transaction, or start an expense. Adding only opens the form; nothing is saved from here. */
 export function CommandBar() {

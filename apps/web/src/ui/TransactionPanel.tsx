@@ -1,190 +1,220 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { receiptUrl, RECEIPT_TYPES, useApiClient, useCategories, useCreateTransaction, useRepeatMonthly, useUpdateTransaction, useUploadReceipt, type Category, type Transaction } from "@financetask/api";
-import { errorText, fromLocalDateTime, fromMinor, PAYMENT_METHODS, parseAmount, paymentLabel, toLocalDate, toLocalTime, type CurrencyCode } from "@financetask/core";
-import { categoryColor } from "../lib/format";
+import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useCategories, useCreateTransaction, useRepeats, useSetRepeat, useTransactions, useUpdateTransaction, type Transaction } from "@financetask/api";
+import { clock, errorText, formatMoney, fromMinor, guessCategory, nextOccurrence, parseAmount, PAYMENT_METHODS, paymentLabel, shortDate, toLocalDate, toLocalTime, type CurrencyCode, type LocalDate } from "@financetask/core";
+import { dayName, forType, ordinal, symbolOf, toInput, type Draft, type Fields } from "./entry";
 import { Icon } from "./Icon";
+import { CategoryChips, PickSelect, PickTime, TypeSwitch } from "./Pick";
+import { ReceiptSlot } from "./Receipt";
+import { RepeatFailed, type FailedRepeat } from "./RepeatFailed";
 
-const forType = (categories: Category[], type: Transaction["type"]) =>
-  categories.filter((c) => (c.kind === "income") === (type === "income"));
+export type EditValues = Omit<Fields, "categoryId"> & { categoryId: string | null | undefined; monthly: boolean | undefined };
 
-/** Add or edit a transaction. A page panel when `inline`, otherwise a dialog that opens on mount. */
-export function TransactionPanel({ editing, draft, inline, savedAt, currency, timeZone, onClose, onSaved, onDelete }: {
+const FROM = { manual: null, shared_sms: ["sms", "From a shared SMS"], ai: ["ai", "Added by AI"], recurring: ["repeat", "Added by its repeat"] } as const;
+
+/** Edit a transaction (beside the list when `inline`, otherwise a sheet), or add one on a phone. */
+export function TransactionPanel({ editing, draft, kept, inline, defaultDate, currency, timeZone, onClose, onSaved, onKeep, onDelete, onViewReceipt }: {
   editing?: Transaction;
-  draft?: { amount: number; title: string };
+  draft?: Draft;
+  /** Unsaved changes from the last time this row was open. */
+  kept?: EditValues;
   inline?: boolean;
-  savedAt?: string;
+  defaultDate?: LocalDate;
   currency: CurrencyCode;
   timeZone: string;
   onClose: () => void;
-  onSaved?: () => void;
+  onSaved?: (t: Transaction) => void;
+  /** Called with the unsaved changes, or null when there are none. */
+  onKeep?: (v: EditValues | null) => void;
   onDelete?: (t: Transaction) => void;
+  onViewReceipt?: (t: Transaction) => void;
 }) {
+  const id = useId();
+  const today = toLocalDate(new Date(), timeZone);
   const dialog = useRef<HTMLDialogElement>(null);
   const categories = useCategories();
+  const repeats = useRepeats();
+  const recent = useTransactions(today.slice(0, 7));
   const create = useCreateTransaction({ timeZone });
   const update = useUpdateTransaction();
-  const upload = useUploadReceipt();
-  const repeatRule = useRepeatMonthly();
-  const client = useApiClient();
-  const fileInput = useRef<HTMLInputElement>(null);
-  // What already reached the server, so "try again" never does it twice.
-  const done = useRef({ receipt: undefined as string | undefined, created: false });
-  const [opened] = useState(() => (editing ? new Date(editing.occurredAt) : new Date()));
+  const repeat = useSetRepeat();
+  const [opened] = useState(() => new Date());
 
-  const [type, setType] = useState(editing?.type ?? "expense");
-  const [amount, setAmount] = useState(editing ? fromMinor(editing.amount).toFixed(2) : draft ? fromMinor(draft.amount).toFixed(2) : "");
-  const [title, setTitle] = useState(editing?.title ?? draft?.title ?? "");
-  const [categoryId, setCategoryId] = useState(editing?.categoryId ?? null);
-  const [date, setDate] = useState(() => toLocalDate(opened, timeZone));
-  const [time, setTime] = useState(() => toLocalTime(opened, timeZone));
-  const [method, setMethod] = useState(editing?.paymentMethod ?? (editing ? "" : "upi"));
-  const [notes, setNotes] = useState(editing?.notes ?? "");
-  const [file, setFile] = useState<File | null>(null);
-  const [monthly, setMonthly] = useState(false);
-  const [receiptError, setReceiptError] = useState<string | null>(null);
+  const at = editing ? new Date(editing.occurredAt) : opened;
+  const rule = repeats.data?.find((r) => r.id === editing?.recurringRuleId && r.active);
+  // `undefined` means "not touched": the category follows the guess, the repeat follows the rule.
+  const base: EditValues = {
+    type: editing?.type ?? "expense",
+    amount: editing ? fromMinor(editing.amount).toFixed(2) : draft ? fromMinor(draft.amount).toFixed(2) : "",
+    title: editing?.title ?? draft?.title ?? "",
+    categoryId: editing ? editing.categoryId : undefined,
+    date: editing ? toLocalDate(at, timeZone) : (defaultDate ?? toLocalDate(at, timeZone)),
+    time: toLocalTime(at, timeZone),
+    method: editing ? (editing.paymentMethod ?? "") : "upi",
+    notes: editing?.notes ?? "",
+    monthly: undefined,
+  };
+  const [changes, setChanges] = useState<Partial<EditValues>>(() => (kept ? kept : {}));
+  const v = { ...base, ...changes };
   const [tried, setTried] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [failed, setFailed] = useState<FailedRepeat | null>(null);
+
+  const same = (a: EditValues, b: EditValues) =>
+    a.type === b.type && (a.amount === b.amount || (parseAmount(a.amount) !== null && parseAmount(a.amount) === parseAmount(b.amount))) && a.title.trim() === b.title.trim() &&
+    a.categoryId === b.categoryId && a.date === b.date && a.time === b.time && a.method === b.method && a.notes.trim() === b.notes.trim() && (a.monthly ?? Boolean(rule)) === Boolean(rule);
+  const dirty = Boolean(editing) && !same(v, base);
+  const set = (c: Partial<EditValues>) => {
+    const next = { ...changes, ...c };
+    setChanges(next);
+    setSaved(false);
+    const full = { ...base, ...next };
+    if (editing) onKeep?.(same(full, base) ? null : full);
+  };
 
   useEffect(() => dialog.current?.showModal(), []);
 
-  const openReceipt = async () => {
-    setReceiptError(null);
-    const tab = window.open("", "_blank"); // opened in the click, or the browser blocks it
-    try {
-      const url = await receiptUrl(client, editing!.receiptPath!);
-      if (tab) {
-        tab.opener = null;
-        tab.location.href = url;
-      }
-    } catch (e) {
-      tab?.close();
-      setReceiptError(errorText(e, "Couldn't open the receipt"));
-    }
-  };
-
-  const minor = parseAmount(amount);
-  const busy = create.isPending || update.isPending || upload.isPending || repeatRule.isPending;
-  const failure = upload.error ?? create.error ?? update.error;
-  const amountError = tried && minor === null;
-  const titleError = tried && !title.trim();
-  const symbol = new Intl.NumberFormat("en-IN", { style: "currency", currency }).formatToParts(0).find((p) => p.type === "currency")?.value;
+  const options = forType(categories.data ?? [], v.type);
+  const categoryId = v.categoryId === undefined ? guessCategory(v.title, v.type, recent.data ?? [], options) : v.categoryId;
+  const category = options.find((c) => c.id === categoryId);
+  const monthly = v.monthly ?? Boolean(rule);
+  const next = nextOccurrence({ frequency: "monthly", anchorDate: v.date }, v.date > today ? v.date : today);
+  const checked = toInput({ ...v, categoryId }, today, timeZone, editing);
+  const wrong = tried && !("input" in checked) ? checked : null;
+  const busy = create.isPending || update.isPending || repeat.isPending;
+  const minor = parseAmount(v.amount);
+  const income = v.type === "income";
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (busy) return;
     setTried(true);
-    if (minor === null || !title.trim() || !date || !time) return;
-    // An untouched date and time keep their original seconds.
-    const untouched = editing && date === toLocalDate(opened, timeZone) && time === toLocalTime(opened, timeZone);
-    const input = {
-      type,
-      amount: minor,
-      title,
-      categoryId,
-      occurredAt: untouched ? opened.toISOString() : fromLocalDateTime(date, time, timeZone),
-      paymentMethod: method || undefined,
-      notes: notes.trim() || undefined,
-    };
+    if (!("input" in checked)) return;
+    const { input } = checked;
+    const date = v.date;
+    let tx: Transaction;
     try {
-      if (file && !done.current.receipt) done.current.receipt = await upload.mutateAsync(file);
-      const full = { ...input, receiptPath: done.current.receipt };
-      if (editing) await update.mutateAsync({ id: editing.id, input: full });
-      else if (!done.current.created) {
-        await create.mutateAsync(full);
-        done.current.created = true;
-      }
-      if (monthly && !editing) await repeatRule.mutateAsync({ input, date });
-      if (onSaved) onSaved();
-      else onClose();
+      tx = editing ? await update.mutateAsync({ id: editing.id, input }) : await create.mutateAsync(input);
     } catch {
-      // shown below from the mutation's error; the form keeps what was typed
+      return; // shown below; the form keeps what was typed
     }
+    if (monthly !== Boolean(rule)) {
+      try {
+        await repeat.mutateAsync({ tx, input, date, today, on: monthly });
+      } catch {
+        if (!editing) return setFailed({ tx, input, date });
+        // The rest is saved; only the repeat stays as an unsaved change.
+        setChanges({ monthly });
+        onSaved?.(tx);
+        return;
+      }
+    }
+    setChanges({});
+    setTried(false);
+    setSaved(true);
+    onKeep?.(null);
+    onSaved?.(tx);
+    if (!editing) onClose();
+  };
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) (e.currentTarget as HTMLFormElement).requestSubmit();
+    else if (e.key === "Escape" && inline) onClose();
   };
 
-  const noun = type === "income" ? "income" : "expense";
-  const beads = forType(categories.data ?? [], type);
-  const chosen = beads.find((c) => c.id === categoryId);
-  const form = (
-      <form onSubmit={submit} noValidate className="flex flex-col gap-3.5">
-        <div className="flex min-h-8 items-center justify-between gap-2">
-          <h2 id="panel-title" className="font-semibold">{editing ? "Edit transaction" : `New ${noun}`}</h2>
-          {savedAt && !busy && <span role="status" className="ml-auto text-caption text-success">✓ Saved · {savedAt}</span>}
-          {busy && <span role="status" className="ml-auto text-caption text-text2">◌ Saving…</span>}
-          {(!inline || editing) && <button type="button" className="round -my-1.5 -mr-2" aria-label="Close" onClick={onClose} disabled={busy}><Icon name="close" /></button>}
-        </div>
+  const noun = income ? "income" : "expense";
+  const from = editing && FROM[editing.source];
+  const status = busy ? "Saving…" : dirty ? "Edited · not saved" : saved ? "✓ Saved" : "";
+  const form = failed ? <RepeatFailed failed={failed} today={today} currency={currency} onDone={onClose} /> : (
+    <form onSubmit={submit} onKeyDown={onKeyDown} noValidate className="flex flex-col gap-3.5">
+      <div className="flex min-h-8 items-center gap-2">
+        <h2 id={`${id}-title`} className="mr-auto font-semibold">{editing ? "Edit transaction" : `New ${noun}`}</h2>
+        <span role="status" className={`text-caption ${status.startsWith("✓") ? "text-success" : "text-text2"}`}>{status}</span>
+        {!editing && <span className="text-caption text-text2">{dayName(v.date, today)} · {clock(at.toISOString(), timeZone)}</span>}
+        <button type="button" className="round -my-1.5 -mr-2" aria-label="Close" onClick={onClose} disabled={busy}><Icon name="close" /></button>
+      </div>
+      {from && <p className="flex items-center gap-2 rounded-[14px] bg-(--pill) px-3 py-2.5 text-caption"><span className="text-primary"><Icon name={from[0]} size={18} /></span>{from[1]}</p>}
 
-        <label className="label">
-          Amount
-          <span className="flex items-baseline gap-1 text-text">
-            <span className="num text-[28px] text-text2" aria-hidden="true">{symbol}</span>
-            <input autoFocus={!inline} inputMode="decimal" autoComplete="off" placeholder="0.00" className="num w-full min-w-0 border-b-2 border-primary bg-transparent text-[40px] font-bold leading-tight outline-none" value={amount} onChange={(e) => setAmount(e.target.value)} aria-invalid={amountError} aria-describedby={amountError ? "amount-error" : undefined} />
-          </span>
-        </label>
-        {amountError && <p id="amount-error" className="text-[13px] text-danger">Enter an amount above 0, with up to 2 decimals</p>}
+      <TypeSwitch name={`${id}-type`} value={v.type} onChange={(type) => set({ type, categoryId: editing ? null : undefined })} />
 
-        <fieldset className="seg glass" style={{ borderRadius: 999 }}>
-          <legend className="sr-only">Type</legend>
-          {(["expense", "income"] as const).map((t) => (
-            <label key={t}>
-              <input type="radio" name="type" className="sr-only" checked={type === t} onChange={() => { setType(t); setCategoryId(null); }} />
-              {t === "expense" ? "Expense" : "Income"}
-            </label>
-          ))}
-        </fieldset>
+      <label className="label">
+        Amount
+        <span className={`flex items-baseline gap-1 text-text ${inline ? "border-b-2 border-primary" : `rounded-[18px] border-2 bg-(--field) px-3.5 py-1 ${wrong?.amount ? "border-danger" : "border-primary"}`}`}>
+          <span className={`num text-[26px] ${income ? "text-success" : "text-text2"}`} aria-hidden="true">{income ? "+" : ""}{symbolOf(currency)}</span>
+          <input autoFocus={!inline && !editing} inputMode="decimal" autoComplete="off" placeholder="0" className={`num w-full min-w-0 bg-transparent font-bold leading-tight outline-none ${inline ? "text-[38px]" : "text-[32px]"}`} value={v.amount} onChange={(e) => set({ amount: e.target.value })} aria-invalid={Boolean(wrong?.amount)} aria-describedby={wrong?.amount ? `${id}-amount` : undefined} />
+        </span>
+        {editing && minor !== editing.amount && <span className="amt text-caption text-warning">● Changed · was {formatMoney(editing.amount, currency)}</span>}
+      </label>
+      {wrong?.amount && <p id={`${id}-amount`} role="alert" className="flex items-center gap-1.5 text-[13px] text-danger"><Icon name="warn" size={16} />{wrong.amount}</p>}
 
-        <fieldset>
-          <legend className="mb-1 text-[13px] font-medium text-text2">Category · <span className="text-text" aria-live="polite">{chosen?.name ?? "none"}</span></legend>
-          {categories.isError && <p className="text-[13px] text-danger">Couldn't load categories. You can still save without one.</p>}
-          <div className={`-mx-2 flex flex-wrap items-center ${beads.length > 6 ? "justify-between" : ""}`}>
-            {beads.map((c) => (
-              <label key={c.id} title={c.name} className="bead-pick grid size-11 cursor-pointer place-items-center">
-                {/* Clicking the chosen one again clears it. */}
-                <input type="checkbox" className="sr-only" aria-label={c.name} checked={categoryId === c.id} onChange={() => setCategoryId(categoryId === c.id ? null : c.id)} />
-                <span className="bead" style={{ "--c": categoryColor(c.color) } as React.CSSProperties} aria-hidden="true" />
-              </label>
-            ))}
+      <label className="label">
+        Title
+        <input className="field" maxLength={120} placeholder={editing ? undefined : income ? "e.g. freelance, refund" : "e.g. chai, auto, Zomato"} value={v.title} onChange={(e) => set({ title: e.target.value })} aria-invalid={Boolean(wrong?.title)} aria-describedby={wrong?.title ? `${id}-what` : undefined} />
+      </label>
+      {wrong?.title && <p id={`${id}-what`} role="alert" className="text-[13px] text-danger">{wrong.title}</p>}
+
+      <fieldset className="min-w-0">
+        <legend className="mb-1.5 text-[13px] font-medium text-text2">Category</legend>
+        {categories.isError && <p className="text-[13px] text-danger">Couldn't load categories. You can still save without one.</p>}
+        <CategoryChips name={`${id}-cat`} options={options} value={categoryId} onChange={(c) => set({ categoryId: c })} className={inline ? "flex-wrap" : "strip -mx-4 px-4 py-1"} />
+      </fieldset>
+
+      {inline ? (
+        <>
+          <div className="grid grid-cols-2 gap-2.5">
+            <label className="label">Date<input type="date" required className="field" max={editing && editing.localDate > today ? undefined : today} value={v.date} onChange={(e) => e.target.value && set({ date: e.target.value })} /></label>
+            <label className="label">Time<input type="time" required className="field" value={v.time} onChange={(e) => e.target.value && set({ time: e.target.value })} /></label>
           </div>
-        </fieldset>
-
-        <label className="label">
-          Title
-          <input className="field" maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} aria-invalid={titleError} aria-describedby={titleError ? "title-error" : undefined} />
-        </label>
-        {titleError && <p id="title-error" className="text-[13px] text-danger">Give it a short title</p>}
-
-        <div className="grid grid-cols-2 gap-2.5">
-          <label className="label">Date<input type="date" required className="field" value={date} onChange={(e) => setDate(e.target.value)} /></label>
-          <label className="label">Time<input type="time" required className="field" value={time} onChange={(e) => setTime(e.target.value)} /></label>
+          <label className="label">
+            {income ? "Received by" : "Paid with"}
+            <select className="field" value={v.method} onChange={(e) => set({ method: e.target.value })}><Methods now={v.method} /></select>
+          </label>
+        </>
+      ) : (
+        <div className="grid grid-cols-3 gap-2">
+          <PickTime type="date" label="Date" className="justify-center" text={dayName(v.date, today)} value={v.date} max={today} onChange={(date) => set({ date })} />
+          <PickTime type="time" label="Time" className="justify-center" text={clock(`1970-01-01T${v.time}:00Z`, "UTC")} value={v.time} onChange={(time) => set({ time })} />
+          <PickSelect label={income ? "Received by" : "Paid with"} plain className="justify-center" text={paymentLabel(v.method || null) ?? "Not set"} value={v.method} onChange={(method) => set({ method })}><Methods now={v.method} /></PickSelect>
         </div>
+      )}
+      {wrong?.date && <p role="alert" className="text-[13px] text-danger">{wrong.date}</p>}
 
+      {editing && onViewReceipt && <ReceiptSlot tx={editing} onView={() => onViewReceipt(editing)} />}
+
+      <div className="flex flex-col gap-1.5">
         <label className="label">
-          {type === "income" ? "Received by" : "Paid with"}
-          <select className="field" value={method} onChange={(e) => setMethod(e.target.value)}>
-            {[...new Set([...PAYMENT_METHODS, method])].filter(Boolean).map((m) => <option key={m} value={m}>{paymentLabel(m)}</option>)}
-            <option value="">Not set</option>
+          Repeat
+          <select className="field" value={monthly ? "monthly" : ""} onChange={(e) => set({ monthly: e.target.value === "monthly" })}>
+            <option value="">Doesn't repeat</option>
+            <option value="monthly">{rule && rule.frequency !== "monthly" ? `Every ${rule.frequency === "daily" ? "day" : "week"}` : `Every month on the ${ordinal(v.date)}`}</option>
           </select>
         </label>
-        <div className="flex flex-wrap items-center gap-2">
-          <input ref={fileInput} type="file" className="sr-only" tabIndex={-1} aria-label="Receipt file" accept={RECEIPT_TYPES.join(",")} onChange={(e) => { setFile(e.target.files?.[0] ?? null); done.current.receipt = undefined; upload.reset(); }} />
-          <button type="button" className="chip max-w-56" onClick={() => fileInput.current?.click()}><span className="truncate">{file ? file.name : editing?.receiptPath ? "Replace receipt" : "Upload receipt"}</span></button>
-          {editing?.receiptPath && <button type="button" className="chip" onClick={() => void openReceipt()}>View receipt</button>}
-        </div>
-        {receiptError && <p role="alert" className="text-[13px] text-danger">{receiptError}</p>}
-        {!editing && (
-          <label className="flex min-h-7 items-center justify-between text-[13px]">Repeat monthly<input type="checkbox" role="switch" className="switch" checked={monthly} onChange={(e) => setMonthly(e.target.checked)} /></label>
-        )}
-        <label className="label">Notes<textarea className="field" rows={2} maxLength={500} placeholder="Optional" value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
+        {monthly && <span className="text-caption text-text2">Next on {shortDate(rule?.nextDate ?? next)}.{rule ? " Changes here don't change what the repeat adds." : ""}</span>}
+      </div>
+      {editing && <label className="label">Notes<textarea className="field" rows={2} maxLength={500} placeholder="Optional" value={v.notes} onChange={(e) => set({ notes: e.target.value })} /></label>}
 
-        {repeatRule.isError && <p role="alert" className="text-[13px] text-danger">It's saved, but the monthly repeat isn't. {repeatRule.error.message}</p>}
-        {failure && <p role="alert" className="text-[13px] text-danger">Not saved. {errorText(failure, "Check your connection and try again.")}</p>}
-        <div className="flex gap-2">
-          <button type="submit" className="btn flex-1" disabled={busy}>{busy ? "Saving…" : editing ? "Save" : `Add ${noun}`}</button>
-          {editing && onDelete && <button type="button" className="btn btn-danger" disabled={busy} onClick={() => onDelete(editing)}>Delete</button>}
-        </div>
-      </form>
+      {repeat.isError && dirty && <p role="alert" className="text-[13px] text-danger">Everything else is saved, but the repeat didn't change. {repeat.error.message}</p>}
+      {(create.error ?? update.error) && <p role="alert" className="text-[13px] text-danger">Not saved. {errorText(create.error ?? update.error, "Check your connection and try again.")}</p>}
+      <div className="flex gap-2">
+        <button type="submit" className="btn min-w-0 flex-1" disabled={busy}>
+          {busy ? "Saving…" : editing ? <>Save changes{inline && <kbd className="kbd h-[22px]! border-current! px-1.5! text-current!" aria-hidden="true">⌘↵</kbd>}</> : minor ? <span className="amt truncate">Add {formatMoney(minor, currency)}{monthly ? " · monthly" : category ? ` to ${category.name}` : ""}</span> : `Add ${noun}`}
+        </button>
+        {editing && onDelete && <button type="button" className="btn btn-outline text-danger!" disabled={busy} onClick={() => onDelete(editing)}>Delete</button>}
+      </div>
+      {editing && inline && <p className="text-caption text-text2">Delete works straight away, with a 6-second Undo. Esc closes and keeps an unsaved edit as a draft on this row.{rule && " Deleting this one doesn't stop its repeat: set Repeat to “Doesn't repeat” first."}</p>}
+    </form>
   );
-  if (inline) return <aside className="panel glass-overlay" aria-labelledby="panel-title">{form}</aside>;
+  if (inline) return <aside className="panel glass-overlay" aria-labelledby={`${id}-title`}>{form}</aside>;
   return (
-    <dialog ref={dialog} className="panel glass-overlay" aria-labelledby="panel-title" onClose={onClose} onCancel={(e) => busy && e.preventDefault()}>
+    <dialog ref={dialog} className="panel glass-overlay" aria-labelledby={`${id}-title`} onClose={onClose} onCancel={(e) => busy && e.preventDefault()}>
       {form}
     </dialog>
+  );
+}
+
+function Methods({ now }: { now: string }) {
+  return (
+    <>
+      {[...new Set([...PAYMENT_METHODS, now])].filter(Boolean).map((m) => <option key={m} value={m}>{paymentLabel(m)}</option>)}
+      <option value="">Not set</option>
+    </>
   );
 }

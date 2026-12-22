@@ -12,6 +12,17 @@ const PATHS = {
   warn: "M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z",
   check: "M5 12l5 5 9-10",
   up: "M7 17 17 7M9 7h8v8",
+  down: "m6 9 6 6 6-6",
+  repeat: "M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3",
+  sms: "M4 5h16v11H8l-4 4Z",
+  ai: "M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2Z",
+  receipt: "M6 3h12v18l-3-2-3 2-3-2-3 2ZM9 8h6M9 12h6",
+  download: "M12 4v12M7 11l5 5 5-5M4 20h16",
+  upload: "M12 16V4M7 9l5-5 5 5M4 20h16",
+  undo: "M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3",
+  history: "M12 7v5l3 2M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5",
+  rotate: "M20 11a8 8 0 1 0-2.3 6M20 4v7h-7",
+  zoom: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM20 20l-4-4M11 8v6M8 11h6",
 };
 
 export function Icon({ name, size = 20 }: { name: keyof typeof PATHS; size?: number }) {

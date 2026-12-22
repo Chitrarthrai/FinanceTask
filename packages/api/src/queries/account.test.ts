@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ApiClient } from "../client";
-import { changePassword, exportRows, uploadReceipt } from "./account";
-import { createMonthlyRule } from "./recurring";
+import { changePassword, exportRows } from "./account";
+import { replaceReceipt, uploadReceipt } from "./receipts";
+import { startMonthly } from "./recurring";
 
 describe("changePassword", () => {
   const client = (wrong: boolean) => {
@@ -44,9 +45,54 @@ it("uploadReceipt refuses the wrong type and size, and stores in the user's fold
   expect(await uploadReceipt(client, "u1", new File(["x"], "a.png", { type: "image/png" }))).toMatch(/^u1\/[\w-]+\.png$/);
 });
 
-it("a monthly rule starts the month after, so the saved one isn't posted twice", async () => {
-  const insert = vi.fn(() => ({ select: async () => ({ data: [{ id: "r" }], error: null, status: 201 }) }));
-  await createMonthlyRule({ from: () => ({ insert }) } as unknown as ApiClient, "u1",
-    { type: "expense", amount: 2200000, title: "Rent", categoryId: null, occurredAt: "2026-01-31T06:30:00Z" }, "2026-01-31");
-  expect(insert).toHaveBeenCalledWith(expect.objectContaining({ anchor_date: "2026-01-31", next_date: "2026-02-28", template: expect.objectContaining({ amount: 22000 }) }));
+describe("replaceReceipt", () => {
+  const png = new File(["x"], "a.png", { type: "image/png" });
+  const setup = (rowError = false, removeError = false) => {
+    const remove = vi.fn<(paths: string[]) => Promise<object>>(async () => ({ error: removeError ? { message: "x" } : null }));
+    const update = vi.fn<(patch: object) => object>(() => ({ eq: () => ({ select: async () => (rowError ? { data: null, error: { message: "offline", code: "x" }, status: 500 } : { data: [{ id: "t" }], error: null, status: 200 }) }) }));
+    const client = { storage: { from: () => ({ upload: async () => ({ error: null }), remove }) }, from: () => ({ update }) } as unknown as ApiClient;
+    return { client, remove, update };
+  };
+  const tx = { id: "t", receiptPath: "u1/old.png" };
+
+  it("deletes the old file only after the row points at the new one", async () => {
+    const f = setup();
+    expect(await replaceReceipt(f.client, "u1", tx, png)).toBe(true);
+    expect(f.update).toHaveBeenCalledWith({ receipt_path: expect.stringMatching(/^u1\//) });
+    expect(f.remove.mock.calls).toEqual([[["u1/old.png"]]]);
+  });
+  it("keeps the old receipt and cleans up the new file when the row can't be saved, or on cancel", async () => {
+    const failed = setup(true);
+    await expect(replaceReceipt(failed.client, "u1", tx, png)).rejects.toThrow("offline");
+    const cancelled = setup();
+    await expect(replaceReceipt(cancelled.client, "u1", tx, png, AbortSignal.abort())).rejects.toThrow("Cancelled");
+    expect(cancelled.update).not.toHaveBeenCalled();
+    for (const f of [failed, cancelled]) expect(f.remove.mock.calls.flat(2)).not.toContain("u1/old.png");
+  });
+  it("removes, and says when the file itself was left behind", async () => {
+    const f = setup(false, true);
+    expect(await replaceReceipt(f.client, "u1", tx, null)).toBe(false);
+    expect(f.update).toHaveBeenCalledWith({ receipt_path: null });
+  });
+});
+
+describe("startMonthly", () => {
+  const input = { type: "expense" as const, amount: 2200000, title: "Rent", categoryId: null, occurredAt: "2026-01-31T06:30:00Z" };
+  const setup = () => {
+    const done = { select: async () => ({ data: [{ id: "t" }], error: null, status: 200 }) };
+    const upsert = vi.fn<(row: object) => object>(() => done), update = vi.fn<(patch: object) => object>(() => ({ eq: () => done }));
+    return { client: { from: () => ({ upsert, update }) } as unknown as ApiClient, upsert, update };
+  };
+  it("starts the month after, and uses the transaction's id so a retry can't make a second rule", async () => {
+    const f = setup();
+    await startMonthly(f.client, "u1", { id: "t", recurringRuleId: null }, input, "2026-01-31", "2026-01-31");
+    expect(f.upsert).toHaveBeenCalledWith(expect.objectContaining({ id: "t", anchor_date: "2026-01-31", next_date: "2026-02-28", active: true, template: expect.objectContaining({ amount: 22000 }) }));
+    expect(f.update).toHaveBeenCalledWith({ recurring_rule_id: "t" });
+  });
+  it("never back-fills months that have already passed", async () => {
+    const f = setup();
+    await startMonthly(f.client, "u1", { id: "t", recurringRuleId: "r" }, input, "2026-01-31", "2026-04-10");
+    expect(f.upsert).toHaveBeenCalledWith(expect.objectContaining({ id: "r", next_date: "2026-04-30" }));
+    expect(f.update).not.toHaveBeenCalled();
+  });
 });

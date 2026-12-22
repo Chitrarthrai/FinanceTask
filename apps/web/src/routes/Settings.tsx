@@ -3,7 +3,7 @@ import { changePassword, exportRows, signOut, signOutEverywhere, useApiClient, u
 import { computeBudget, errorText, formatMoneyShort, fromMinor, monthName, toMinor, type BudgetSettings, type CurrencyCode } from "@financetask/core";
 import { useNavigate } from "react-router-dom";
 import { download, toCsv } from "../lib/csv";
-import { ACCENTS, THEMES, usePrefs, VISUALS } from "../lib/prefs";
+import { ACCENTS, HEROES, THEMES, usePrefs, VISUALS } from "../lib/prefs";
 import { Icon } from "../ui/Icon";
 import { Shell } from "../ui/Shell";
 import { goodPassword, PASSWORD_HINT } from "./Login";
@@ -140,6 +140,7 @@ function Preferences({ p }: { p?: Profile }) {
           ))}
         </div>
       </fieldset>
+      <Choice name="hero" legend="Home hero" options={HEROES} labels={{ orb: "Orb", galaxy: "Milky Way", alternate: "Alternate" }} value={prefs.hero} onChange={(hero) => setPrefs({ hero })} hint="Milky Way: your categories orbit today's money. Alternate shows a different one each day." />
       <Choice name="visuals" legend="Visuals" options={VISUALS} labels={{ full: "Full", lite: "Lite", off: "Off" }} value={prefs.visuals} onChange={(visuals) => setPrefs({ visuals })} hint="Lite: still aurora, static orb, no blur. Off: a plain background and a flat ring. Reduce motion on your device always wins." />
       <label className="flex min-h-11 items-center justify-between gap-3">
         <span><span className="block text-[13px]">Privacy mode</span><span className="block text-caption text-text2">Blur every amount</span></span>

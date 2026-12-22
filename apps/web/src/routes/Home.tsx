@@ -1,9 +1,12 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { pocketSpendByCategory, useBudget, useCategories, useCompleteTask, useOpenTasks, useProfile, useTransactions, type BudgetData } from "@financetask/api";
 import { computeBudget, dayTitle, dueLabel, formatMoneyShort, greeting, heroView, longDate, monthName, monthTitle, shortDate, type HeroState, type LocalDate } from "@financetask/core";
 import { Link } from "react-router-dom";
 import { categoryColor } from "../lib/format";
+import { usePrefs } from "../lib/prefs";
+import { useWide } from "../lib/useWide";
 import { Icon } from "../ui/Icon";
+import { MilkyWay } from "../ui/MilkyWay";
 import { Orb } from "../ui/Orb";
 import { Rolling } from "../ui/Rolling";
 import { Shell } from "../ui/Shell";
@@ -19,13 +22,14 @@ export function Home() {
   const budget = useBudget();
   const profile = useProfile();
   const [adding, setAdding] = useState(false);
+  const wide = useWide();
   const b = budget.data;
   const first = profile.data?.fullName?.trim().split(/\s+/)[0];
   const hello = b ? greeting(new Date(), b.timezone) : "Welcome";
 
   return (
     <Shell kicker={b && longDate(b.today)} title={first ? `${hello}, ${first}` : hello} home
-      actions={b && <Link to="/transactions" className="glass flex h-11 items-center px-4 text-[13px] font-semibold" style={{ borderRadius: 999 }}>{monthTitle(b.today.slice(0, 7))}</Link>}
+      actions={wide && b && <Link to="/transactions" className="glass flex h-11 items-center px-4 text-[13px] font-semibold" style={{ borderRadius: 999 }}>{monthTitle(b.today.slice(0, 7))}</Link>}
       onAdd={() => setAdding(true)}>
       {budget.isError && !b ? (
         <div role="alert" className="glass flex flex-col items-start gap-3 p-6">
@@ -52,8 +56,8 @@ function Dashboard({ b }: { b: BudgetData }) {
 
   return (
     <div className="grid grid-cols-2 gap-4 lg:grid-cols-12 lg:gap-5">
-      <section aria-label="Today" className="glass-raised col-span-2 flex flex-wrap items-center justify-center gap-x-7 gap-y-5 p-7 lg:col-span-6 lg:row-span-2">
-        <Orb state={hero.state} fill={hero.fill} />
+      <section aria-label="Today" className="glass-raised col-span-2 flex overflow-x-clip flex-wrap items-center justify-center gap-x-7 gap-y-5 p-7 lg:col-span-6 lg:row-span-2">
+        <Visual b={b} state={hero.state} fill={hero.fill} />
         <div className="flex min-w-60 flex-1 flex-col items-center gap-2 lg:items-start">
           <p className="text-[15px] font-medium text-text2">{day === b.today ? hero.label : `${hero.label.replace("today", "that day")} · ${shortDate(day)}`}</p>
           <p className="num amt text-[clamp(40px,4.4vw,60px)] leading-tight tracking-tight" style={{ fontWeight: WEIGHT[hero.state], color: hero.state === "over" ? "var(--color-danger)" : undefined }} aria-live="polite">
@@ -79,7 +83,7 @@ function Dashboard({ b }: { b: BudgetData }) {
         </div>
       </section>
 
-      <div className="col-span-2 min-w-0 lg:col-span-6">
+      <div className="col-span-2 grid min-w-0 lg:col-span-6">
         <Timeline days={b.timeline} today={b.today} selected={day} onSelect={setDay} currency={b.currency} />
       </div>
       <Income b={b} />
@@ -88,6 +92,34 @@ function Dashboard({ b }: { b: BudgetData }) {
       <WhereItWent b={b} />
       <NextUp b={b} />
       <Recent b={b} />
+    </div>
+  );
+}
+
+/** The orb or the Milky Way, with the switch between them. */
+function Visual({ b, state, fill }: { b: BudgetData; state: HeroState; fill: number }) {
+  const [{ hero }, setPrefs] = usePrefs();
+  const wide = useWide();
+  const month = b.today.slice(0, 7);
+  const transactions = useTransactions(month);
+  const categories = useCategories();
+  const rows = useMemo(() => (transactions.data && categories.data ? pocketSpendByCategory(transactions.data, categories.data) : []), [transactions.data, categories.data]);
+  const colors = useMemo(() => new Map(categories.data?.map((c) => [c.id, c.color])), [categories.data]);
+  if (state === "setup") return <Orb state={state} fill={fill} />;
+  const shown = hero === "alternate" ? (Math.floor(Date.parse(b.today) / 86_400_000) % 2 ? "galaxy" : "orb") : hero;
+  return (
+    <div className={`relative flex flex-col items-center gap-2.5 ${shown === "galaxy" ? "w-full" : ""}`}>
+      <fieldset className="seg glass w-[200px]" style={{ borderRadius: 999 }}>
+        <legend className="sr-only">Hero view</legend>
+        {([["orb", "Orb"], ["galaxy", "Milky Way"]] as const).map(([v, l]) => (
+          <label key={v} className="min-h-8! px-1! text-caption!"><input type="radio" name="hero" className="sr-only" checked={shown === v} onChange={() => setPrefs({ hero: v })} />{l}</label>
+        ))}
+      </fieldset>
+      {shown === "orb" ? <Orb state={state} fill={fill} size={wide ? 240 : 220} /> : transactions.isError || categories.isError ? (
+        <p role="alert" className="py-10 text-center text-[13px] text-text2">Couldn't load the month, so the Milky Way is empty. Your allowance below is right.</p>
+      ) : !transactions.data || !categories.data ? <div role="status" className="grid h-[260px] place-items-center text-[13px] text-text2">Loading…</div> : (
+        <MilkyWay rows={rows} transactions={transactions.data} colors={colors} state={state} fill={fill} dayOfMonth={Number(b.today.slice(8))} currency={b.currency} width={wide ? 320 : 300} height={wide ? 260 : 250} />
+      )}
     </div>
   );
 }

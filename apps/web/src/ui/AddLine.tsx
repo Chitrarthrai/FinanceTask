@@ -1,0 +1,157 @@
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useCreateTransaction, useSetRepeat, type Category, type Transaction } from "@financetask/api";
+import { errorText, formatMoney, formatMoneyShort, fromMinor, guessCategory, nextOccurrence, PAYMENT_METHODS, paymentLabel, toLocalDate, toLocalTime, type CurrencyCode, type LocalDate } from "@financetask/core";
+import { categoryColor } from "../lib/format";
+import { dayName, forType, ordinal, symbolOf, toInput, type Draft, type EntryType } from "./entry";
+import { Icon } from "./Icon";
+import { CategoryChips, PickSelect, PickTime, TypeSwitch } from "./Pick";
+import type { FailedRepeat } from "./RepeatFailed";
+
+export interface Start { type: EntryType; draft?: Draft }
+
+/** Desktop: add from the top of the page without opening anything. Amount, what it was, Enter. */
+export function AddLine({ start, categories, past, spent, defaultDate, hint, currency, timeZone, onAdded, onRepeatFailed }: {
+  /** A new object focuses the amount, and fills in the draft if there is one. */
+  start: Start | null;
+  categories: Category[];
+  /** Newest first: where the category guess comes from. */
+  past: Transaction[];
+  /** Spent this month, by category. */
+  spent: Map<string | null, number>;
+  /** Where new rows go when it isn't today: the last day of a past month. */
+  defaultDate?: LocalDate;
+  hint: string;
+  currency: CurrencyCode;
+  timeZone: string;
+  onAdded: (t: Transaction) => void;
+  onRepeatFailed: (f: FailedRepeat) => void;
+}) {
+  const id = useId();
+  const create = useCreateTransaction({ timeZone });
+  const repeat = useSetRepeat();
+  const amountRef = useRef<HTMLInputElement>(null);
+  const [type, setType] = useState<EntryType>("expense");
+  const [amount, setAmount] = useState("");
+  const [title, setTitle] = useState("");
+  const [picked, setPicked] = useState<string | null>(); // undefined: follow the guess
+  const [pickedDate, setDate] = useState(defaultDate);
+  const [method, setMethod] = useState("upi");
+  const [monthly, setMonthly] = useState(false);
+  const [panel, setPanel] = useState<"category" | "repeat" | null>(null);
+  const [tried, setTried] = useState(false);
+  const [added, setAdded] = useState("");
+
+  const [seen, setSeen] = useState<Start | null>(null);
+  if (start !== seen) {
+    setSeen(start);
+    if (start) {
+      if (start.type !== type) { setType(start.type); setPicked(undefined); }
+      if (start.draft) { setAmount(fromMinor(start.draft.amount).toFixed(2)); setTitle(start.draft.title); setPicked(undefined); setAdded(""); }
+    }
+  }
+  useEffect(() => { if (start) amountRef.current?.focus(); }, [start]);
+
+  // Read from the clock each time: a page left open past midnight must not file things under yesterday.
+  const today = toLocalDate(new Date(), timeZone);
+  const date = pickedDate ?? today;
+  const options = forType(categories, type);
+  const guess = guessCategory(title, type, past, categories);
+  const categoryId = picked === undefined ? guess : picked;
+  const category = options.find((c) => c.id === categoryId);
+  const busy = create.isPending || repeat.isPending;
+  const income = type === "income";
+  const started = Boolean(amount || title);
+  const checked = toInput({ type, amount, title, categoryId, date, time: toLocalTime(new Date(), timeZone), method, notes: "" }, today, timeZone);
+  const wrong = tried && !("input" in checked) ? checked : null;
+  const next = nextOccurrence({ frequency: "monthly", anchorDate: date }, today);
+
+  const clear = () => { setAmount(""); setTitle(""); setPicked(undefined); setMonthly(false); setPanel(null); setTried(false); create.reset(); };
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    setTried(true);
+    setAdded("");
+    if (!("input" in checked)) return;
+    const { input } = checked;
+    let tx: Transaction;
+    try {
+      tx = await create.mutateAsync(input);
+    } catch {
+      return; // shown below; what was typed stays
+    }
+    onAdded(tx);
+    clear();
+    setAdded(`Added ${tx.title} · ${formatMoney(tx.amount, currency)}`);
+    amountRef.current?.focus();
+    if (!monthly) return;
+    try {
+      await repeat.mutateAsync({ tx, input, date, today, on: true });
+    } catch {
+      onRepeatFailed({ tx, input, date });
+    }
+  };
+
+  return (
+    <form
+      onSubmit={submit} noValidate aria-label="Add a transaction" className={`glass-raised flex flex-col gap-2.5 px-4 py-3.5 ${started ? "border-primary!" : ""}`}
+      onKeyDown={(e) => {
+        if (e.key !== "Escape") return;
+        if (panel) setPanel(null);
+        else { clear(); setAdded(""); }
+      }}
+    >
+      <div className="flex gap-2.5">
+        <label className="field flex w-[150px]! flex-none items-center gap-0.5 px-3!" data-invalid={Boolean(wrong?.amount)}>
+          <span className={`num text-[20px] ${income ? "text-success" : "text-text2"}`} aria-hidden="true">{income ? "+" : ""}{symbolOf(currency)}</span>
+          <input ref={amountRef} aria-label="Amount" inputMode="decimal" autoComplete="off" placeholder="0" className="num w-full min-w-0 bg-transparent text-[24px] font-bold outline-none" value={amount} onChange={(e) => setAmount(e.target.value)} aria-invalid={Boolean(wrong?.amount)} aria-describedby={wrong ? `${id}-wrong` : undefined} />
+        </label>
+        <input aria-label={income ? "Where from?" : "What was it?"} placeholder={income ? "Where from?  e.g. freelance, refund" : "What was it?  e.g. chai, auto, Zomato"} className="field min-w-0 flex-1" maxLength={120} autoComplete="off" value={title} onChange={(e) => setTitle(e.target.value)} aria-invalid={Boolean(wrong?.title)} aria-describedby={wrong ? `${id}-wrong` : undefined} />
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <TypeSwitch name={`${id}-type`} value={type} onChange={(t) => { setType(t); setPicked(undefined); }} className="w-[190px]" />
+        <button type="button" className="cp square" aria-expanded={panel === "category"} aria-label={`Category: ${category?.name ?? "none"}`} onClick={() => setPanel(panel === "category" ? null : "category")}>
+          <span className="bead size-4" style={{ "--c": category ? categoryColor(category.color) : "var(--color-muted)" } as React.CSSProperties} aria-hidden="true" />
+          {category && <Icon name="check" size={14} />}{category?.name ?? "Category"}<Icon name="down" size={14} />
+        </button>
+        <PickTime type="date" label="Date" className="square" text={dayName(date, today)} value={date} max={today} onChange={setDate} />
+        <PickSelect label={income ? "Received by" : "Paid with"} plain className="square" text={paymentLabel(method || null) ?? "Not set"} value={method} onChange={setMethod}>
+          {PAYMENT_METHODS.map((m) => <option key={m} value={m}>{paymentLabel(m)}</option>)}
+          <option value="">Not set</option>
+        </PickSelect>
+        <button type="button" className="cp square" aria-expanded={panel === "repeat"} data-on={monthly} onClick={() => setPanel(panel === "repeat" ? null : "repeat")}><Icon name="repeat" size={16} />{monthly ? "Every month" : "Doesn't repeat"}</button>
+        <button type="submit" className="btn ml-auto" disabled={busy}>{busy ? "Adding…" : income ? "Add income" : "Add expense"}<kbd className="kbd h-[22px]! border-current! px-1.5! text-current!" aria-hidden="true">↵</kbd></button>
+      </div>
+
+      {panel === "category" && (
+        <fieldset className="glass-overlay flex flex-col gap-2.5 rounded-[20px]! p-3.5">
+          <legend className="sr-only">Category</legend>
+          <div className="flex items-center justify-between gap-3"><b className="text-small font-semibold" aria-hidden="true">Category</b><span className="truncate text-caption text-text2">{guess && picked === undefined ? `Suggested from “${title.trim()}” · ` : ""}← → to move</span></div>
+          <CategoryChips name={`${id}-cat`} options={options} value={categoryId} onChange={setPicked}
+            note={(c) => c.monthlyLimit === null ? null : (([left]) => left >= 0 ? `${formatMoneyShort(left, currency)} left` : `${formatMoneyShort(-left, currency)} over`)([c.monthlyLimit - (spent.get(c.id) ?? 0)])} />
+        </fieldset>
+      )}
+      {panel === "repeat" && (
+        <fieldset className="glass-overlay flex flex-col gap-2 rounded-[20px]! p-3.5">
+          <legend className="sr-only">Repeat this {type}</legend>
+          <b className="text-small font-semibold" aria-hidden="true">Repeat this {type}</b>
+          {[["Doesn't repeat", "Just this once"], ["Every month", `On the ${ordinal(date)} · next ${dayName(next, today)}`]].map(([name, detail], i) => (
+            <label key={name} className="cp h-[52px]! rounded-[14px]!" data-on={monthly === (i === 1)}>
+              <input type="radio" name={`${id}-repeat`} aria-label={`${name}. ${detail}`} checked={monthly === (i === 1)} onChange={() => setMonthly(i === 1)} />
+              {monthly === (i === 1) && <Icon name="check" size={16} />}
+              <span className="flex flex-col leading-tight"><span>{name}</span><span className="text-caption font-normal text-text2">{detail}</span></span>
+            </label>
+          ))}
+        </fieldset>
+      )}
+
+      {wrong && <p id={`${id}-wrong`} role="alert" className="flex items-center gap-1.5 text-[13px] text-danger"><Icon name="warn" size={16} />{wrong.amount ?? wrong.title ?? wrong.date}</p>}
+      {create.isError && <p role="alert" className="text-[13px] text-danger">Not saved. {errorText(create.error, "Check your connection and try again.")}</p>}
+      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-caption text-text2">
+        {added && !started ? <span role="status" className="font-semibold text-success">✓ <span className="amt">{added}</span></span> : null}
+        {[["N", "new expense"], ["I", "new income"], ["↵", "adds"], ["Esc", "clears"]].map(([k, l]) => <span key={k} className="flex items-center gap-1.5"><kbd className="kbd h-[22px]! px-1.5! text-[11px]!">{k}</kbd>{l}</span>)}
+        <span>{hint}</span>
+      </div>
+    </form>
+  );
+}

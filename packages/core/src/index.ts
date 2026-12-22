@@ -12,3 +12,4 @@ export * from "./payment";
 export * from "./labels";
 export * from "./command";
 export * from "./mood";
+export * from "./guess";

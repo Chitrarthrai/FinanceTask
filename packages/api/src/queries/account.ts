@@ -45,23 +45,3 @@ export async function exportRows(client: ApiClient, table: "transactions" | "tas
     if (rows.length < PAGE) return all;
   }
 }
-
-export const RECEIPT_TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic", "application/pdf"];
-export const RECEIPT_MAX_BYTES = 5 * 1024 * 1024;
-
-/** Uploads to the user's own folder and returns the stored path. */
-export async function uploadReceipt(client: ApiClient, userId: string, file: File): Promise<string> {
-  if (!RECEIPT_TYPES.includes(file.type)) throw new ApiError("Use a photo (JPG, PNG, WebP, HEIC) or a PDF");
-  if (file.size > RECEIPT_MAX_BYTES) throw new ApiError("The receipt is over 5 MB");
-  const path = `${userId}/${crypto.randomUUID()}.${file.type.split("/")[1]}`;
-  const { error } = await client.storage.from("receipts").upload(path, file, { contentType: file.type });
-  if (error) throw new ApiError(error.message);
-  return path;
-}
-
-/** A link that works for one minute. */
-export async function receiptUrl(client: ApiClient, path: string): Promise<string> {
-  const { data, error } = await client.storage.from("receipts").createSignedUrl(path, 60);
-  if (error) throw new ApiError(error.message);
-  return data.signedUrl;
-}

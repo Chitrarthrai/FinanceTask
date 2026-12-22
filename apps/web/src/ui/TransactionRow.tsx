@@ -1,37 +1,51 @@
 import type { Category, Transaction } from "@financetask/api";
 import { clock, paymentLabel, signedMoney, type CurrencyCode } from "@financetask/core";
 import { categoryColor } from "../lib/format";
+import { Icon } from "./Icon";
 
-const SOURCE = { manual: null, recurring: "Repeats", ai: "AI", shared_sms: "SMS" } as const;
+const Tag = ({ icon, tone, children }: { icon?: Parameters<typeof Icon>[0]["name"]; tone: string; children: string }) => (
+  <span className="tag h-6 flex-none gap-1" style={{ "--tone": tone } as React.CSSProperties}>{icon && <Icon name={icon} size={12} />}{children}</span>
+);
 
-export function TransactionRow({ t, category, currency, timeZone, when, onOpen }: {
+export function TransactionRow({ t, category, currency, timeZone, when, repeats, flag, selected, fresh, onOpen }: {
   t: Transaction;
   category?: Category;
   currency: CurrencyCode;
   timeZone: string;
   when?: string;
+  /** How often it repeats, for example "Monthly". */
+  repeats?: string;
+  flag?: "draft" | "repeat-off";
+  selected?: boolean;
+  /** Just added: it pops in. */
+  fresh?: boolean;
   onOpen?: () => void;
 }) {
   const saving = t.id.startsWith("temp-");
   const meta = [category?.name ?? "No category", paymentLabel(t.paymentMethod), when ?? clock(t.occurredAt, timeZone)].filter(Boolean).join(" · ");
   const body = (
     <>
-      <span className="bead size-8" style={{ "--c": categoryColor(category?.color ?? null) } as React.CSSProperties} aria-hidden="true" />
+      <span className="bead size-7" style={{ "--c": categoryColor(category?.color ?? null) } as React.CSSProperties} aria-hidden="true" />
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-small font-medium">{t.title}</span>
-        <span className="flex items-center gap-2 text-caption text-muted">
-          <span className="truncate">{meta}</span>
-          {SOURCE[t.source] && <span className="tag">{SOURCE[t.source]}</span>}
-          {t.reviewStatus === "pending" && <span className="tag" style={{ "--tone": "var(--color-warning)" } as React.CSSProperties}>To review</span>}
-          {saving && <span className="tag">Saving…</span>}
-        </span>
+        <span className="truncate text-small font-semibold">{t.title}</span>
+        <span className="truncate text-caption text-text2">{meta}</span>
       </span>
-      <span className={`num amt whitespace-nowrap font-semibold ${t.type === "income" ? "text-success" : ""}`}>{signedMoney(t, currency)}</span>
+      <span className="flex flex-none flex-wrap items-center justify-end gap-1.5 max-sm:max-w-[34%]">
+        {flag === "draft" && <Tag tone="var(--past)">Draft</Tag>}
+        {flag === "repeat-off" && <Tag icon="close" tone="var(--color-danger)">Repeat off</Tag>}
+        {t.reviewStatus === "pending" && <Tag tone="var(--color-warning)">To review</Tag>}
+        {saving && <Tag tone="var(--color-text2)">Saving…</Tag>}
+        {t.source === "shared_sms" && <Tag icon="sms" tone="var(--color-primary)">SMS</Tag>}
+        {t.source === "ai" && <Tag icon="ai" tone="var(--info)">AI</Tag>}
+        {repeats && <Tag icon="repeat" tone="var(--color-success)">{repeats}</Tag>}
+        {t.receiptPath && <span className="text-text2" role="img" aria-label="Has a receipt"><Icon name="receipt" size={18} /></span>}
+      </span>
+      <span className={`num amt whitespace-nowrap text-right text-small font-semibold sm:min-w-[104px] ${t.type === "income" ? "text-success" : ""}`}>{signedMoney(t, currency)}</span>
     </>
   );
-  const row = "flex min-h-[56px] w-full items-center gap-3 border-t border-border py-1.5 text-left";
+  const row = `flex min-h-[58px] w-full items-center gap-3 py-1.5 text-left ${selected ? "rounded-[14px] bg-(--pill) px-2.5 shadow-[inset_0_0_0_2px_var(--color-primary)]" : "border-t border-border"} ${fresh ? "pop" : ""}`;
   return onOpen && !saving ? (
-    <button type="button" className={`${row} cursor-pointer`} onClick={onOpen}>{body}</button>
+    <button type="button" className={`${row} cursor-pointer`} aria-pressed={selected} onClick={onOpen}>{body}</button>
   ) : (
     <div className={row}>{body}</div>
   );

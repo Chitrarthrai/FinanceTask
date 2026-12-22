@@ -4,19 +4,25 @@ import { timeOfDay } from "@financetask/core";
 export const THEMES = ["system", "light", "dark", "money"] as const;
 export const ACCENTS = ["ai", "matcha", "fuji", "sakura"] as const;
 export const VISUALS = ["full", "lite", "off"] as const;
+/** Alternate shows a different one each day. */
+export const HEROES = ["orb", "galaxy", "alternate"] as const;
 export interface Prefs {
+  hero: (typeof HEROES)[number];
   theme: (typeof THEMES)[number];
   accent: (typeof ACCENTS)[number];
   visuals: (typeof VISUALS)[number];
   privacy: boolean;
 }
-const DEFAULTS: Prefs = { theme: "system", accent: "ai", visuals: "full", privacy: false };
+const DEFAULTS: Prefs = { hero: "orb", theme: "system", accent: "ai", visuals: "full", privacy: false };
 const KEY = "financetask.prefs";
+
+export const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
 function load(): Prefs {
   try {
     const p = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Prefs>;
     return {
+      hero: HEROES.find((h) => h === p.hero) ?? DEFAULTS.hero,
       theme: THEMES.find((t) => t === p.theme) ?? DEFAULTS.theme,
       accent: ACCENTS.find((a) => a === p.accent) ?? DEFAULTS.accent,
       visuals: VISUALS.find((v) => v === p.visuals) ?? DEFAULTS.visuals,

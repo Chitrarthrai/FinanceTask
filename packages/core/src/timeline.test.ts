@@ -3,7 +3,7 @@ import type { BudgetSettings, SpendEntry } from "./budget";
 import { computeBudget } from "./budget";
 import { formatMoneyShort } from "./money";
 import { heroView } from "./hero";
-import { monthTimeline } from "./timeline";
+import { daysUnderBudget, monthTimeline, withoutSpend } from "./timeline";
 import { fromLocalDateTime, toLocalTime } from "./dates";
 
 const settings: BudgetSettings = {
@@ -95,5 +95,20 @@ describe("local date and time in a zone", () => {
   });
   it("rejects a bad time", () => {
     expect(() => fromLocalDateTime("2026-12-01", "25:00", "Asia/Kolkata")).toThrow(RangeError);
+  });
+});
+
+describe("month close and undo", () => {
+  const s = { monthlySalary: 310000, fixed: [], variable: [], savings: { mode: "percent" as const, value: 0 }, emergencyFund: 0 };
+  const spend = (localDate: string, amount: number, countsAgainstPocket = true) => ({ localDate, amount, countsAgainstPocket });
+  it("counts the closed days that stayed within that day's allowance", () => {
+    // 10,000 a day; the 1st goes over, which lowers the others, and the last day's allowance absorbs the rest
+    expect(daysUnderBudget(monthTimeline(s, [spend("2026-12-01", 20000), spend("2026-12-02", 100)], "2026-12-03"))).toBe(2);
+  });
+  it("shows today's left once one spend is taken away, and only one of two equal spends", () => {
+    const spends = [spend("2026-12-31", 7000), spend("2026-12-31", 7000)];
+    expect(computeBudget(s, spends, "2026-12-31").remainingToday).toBe(296000);
+    expect(computeBudget(s, withoutSpend(spends, spends[0]), "2026-12-31").remainingToday).toBe(303000);
+    expect(withoutSpend(spends, spend("2026-12-31", 7000, false))).toEqual(spends);
   });
 });

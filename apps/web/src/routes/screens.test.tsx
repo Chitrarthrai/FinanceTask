@@ -6,12 +6,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Home } from "./Home";
 import { parseBudget } from "./Settings";
 import { Transactions } from "./Transactions";
+import { PrefsProvider } from "../lib/prefs";
+import { planets } from "../ui/galaxy";
 import { toCsv } from "../lib/csv";
 
 const api = vi.hoisted(() => ({
   useBudget: vi.fn(), useProfile: vi.fn(), useTransactions: vi.fn(), useCategories: vi.fn(), useOpenTasks: vi.fn(),
   useCompleteTask: vi.fn(), useCreateTransaction: vi.fn(), useUpdateTransaction: vi.fn(), useDeleteTransaction: vi.fn(), useRestoreTransaction: vi.fn(),
-  useUploadReceipt: vi.fn(), useRepeatMonthly: vi.fn(), useApiClient: vi.fn(() => ({})),
+  useSetReceipt: vi.fn(), useSetRepeat: vi.fn(), useRepeats: vi.fn(), useApiClient: vi.fn(() => ({})),
 }));
 vi.mock("@financetask/api", async (original) => ({ ...(await original<object>()), ...api }));
 
@@ -21,7 +23,8 @@ const settings: BudgetSettings = {
 };
 const spends: SpendEntry[] = [
   { amount: 2710000, localDate: "2026-12-10", countsAgainstPocket: true },
-  { amount: 42000, localDate: "2026-12-21", countsAgainstPocket: true },
+  { amount: 7000, localDate: "2026-12-21", countsAgainstPocket: true },
+  { amount: 35000, localDate: "2026-12-21", countsAgainstPocket: true },
 ];
 const budgetData = (s = settings) => ({
   ...computeBudget(s, spends, "2026-12-21"), currency: "INR", timezone: "Asia/Kolkata", today: "2026-12-21",
@@ -29,12 +32,16 @@ const budgetData = (s = settings) => ({
 });
 const tx = (over: Partial<Transaction>): Transaction => ({
   id: "t1", type: "expense", amount: 7000, title: "Chai & samosa", categoryId: "food", occurredAt: "2026-12-21T05:50:00Z", localDate: "2026-12-21",
-  source: "manual", reviewStatus: "approved", paymentMethod: "Cash", notes: null, receiptPath: null, ...over,
+  source: "manual", reviewStatus: "approved", paymentMethod: "Cash", notes: null, receiptPath: null, recurringRuleId: null, ...over,
 });
 const ok = (data: unknown) => ({ isSuccess: true, isError: false, data, error: null, refetch: vi.fn() });
 const mutation = (mutateAsync = vi.fn(async () => undefined as unknown)) => ({ mutateAsync, mutate: vi.fn(), reset: vi.fn(), isPending: false, isError: false, error: null });
 
+const screenIs = (wide: boolean) => { window.matchMedia = ((q: string) => ({ matches: wide && q.includes("min-width"), addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia; };
+
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-21T12:00:00Z") });
+  screenIs(false);
   HTMLDialogElement.prototype.showModal = function () { this.setAttribute("open", ""); };
   api.useBudget.mockReturnValue(ok(budgetData()));
   api.useProfile.mockReturnValue(ok({ fullName: "Aarav Shah", timezone: "Asia/Kolkata", currency: "INR", isDemo: true }));
@@ -43,11 +50,12 @@ beforeEach(() => {
     { id: "food", name: "Food", kind: "pocket", color: "#F97316", icon: null, monthlyLimit: 8000 },
     { id: "pay", name: "Salary", kind: "income", color: "#10B981", icon: null, monthlyLimit: null },
   ]));
+  api.useRepeats.mockReturnValue(ok([]));
   api.useOpenTasks.mockReturnValue(ok([{ id: "k", title: "Pay electricity bill", status: "todo", priority: "high", dueAt: "2026-12-21T12:30:00Z" }]));
-  for (const h of [api.useCompleteTask, api.useCreateTransaction, api.useUpdateTransaction, api.useDeleteTransaction, api.useRestoreTransaction, api.useUploadReceipt, api.useRepeatMonthly]) h.mockReturnValue(mutation());
+  for (const h of [api.useCompleteTask, api.useCreateTransaction, api.useUpdateTransaction, api.useDeleteTransaction, api.useRestoreTransaction, api.useSetReceipt, api.useSetRepeat]) h.mockReturnValue(mutation());
 });
-afterEach(cleanup);
-const show = (ui: React.ReactElement) => render(<MemoryRouter>{ui}</MemoryRouter>);
+afterEach(() => { cleanup(); vi.useRealTimers(); localStorage.clear(); });
+const show = (ui: React.ReactElement, at = "/transactions") => render(<PrefsProvider><MemoryRouter initialEntries={[at]}>{ui}</MemoryRouter></PrefsProvider>);
 
 describe("Home", () => {
   it("shows today's allowance, what tomorrow gets, and the near-limit category", () => {
@@ -98,7 +106,8 @@ describe("Transactions", () => {
     show(<Transactions />);
     fireEvent.click(screen.getByRole("button", { name: /Chai & samosa/ }));
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+    expect(await screen.findByText("Today's left is now ₹486.36")).toBeTruthy(); // 416.36 + 70
+    fireEvent.click(screen.getByRole("button", { name: /^Undo/ }));
     expect(remove.mutateAsync).toHaveBeenCalledWith({ id: "t1", month: "2026-12" });
     await waitFor(() => expect(restore.mutateAsync).toHaveBeenCalledWith("t1"));
   });
@@ -109,53 +118,147 @@ describe("Transactions", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "Add transaction" })[0]);
     const panel = within(screen.getByRole("dialog"));
     fireEvent.click(panel.getByRole("button", { name: "Add expense" }));
-    expect(panel.getByText(/Enter an amount above 0/)).toBeTruthy();
+    expect(panel.getAllByRole("alert")[0].textContent).toContain("Enter an amount above 0");
     expect(create.mutateAsync).not.toHaveBeenCalled();
     fireEvent.change(panel.getByLabelText(/Amount/), { target: { value: "1,250.50" } });
     fireEvent.change(panel.getByLabelText("Title"), { target: { value: "Shoes" } });
-    fireEvent.click(panel.getByRole("button", { name: "Add expense" }));
+    fireEvent.click(panel.getByRole("button", { name: "Add ₹1,250.50" }));
     await waitFor(() => expect(create.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ amount: 125050, title: "Shoes", type: "expense" })));
     expect((panel.getByLabelText("Title") as HTMLInputElement).value).toBe("Shoes");
   });
 });
 
 describe("Desktop", () => {
-  beforeEach(() => { window.matchMedia = ((q: string) => ({ matches: q.includes("min-width"), addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia; });
-  afterEach(() => { delete (window as Partial<Window>).matchMedia; });
+  beforeEach(() => screenIs(true));
 
-  it("shows one table, and opening a row fills the panel beside it", () => {
+  const row = (name: RegExp) => screen.getByRole("button", { name });
+  const title = () => screen.getByLabelText("Title") as HTMLInputElement;
+  const type = (label: string | RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+
+  it("shows the month's totals, and picking a row turns them into its editor", () => {
     show(<Transactions />);
-    expect(screen.getAllByRole("columnheader").map((h) => h.textContent).slice(0, 5)).toEqual(["Title", "Category", "Source", "Paid with", "Amount"]);
-    fireEvent.click(screen.getByRole("button", { name: "Uber" }));
-    expect((screen.getByLabelText("Title") as HTMLInputElement).value).toBe("Uber");
+    expect(screen.getByText("Spent ₹27,520.00 of ₹36,300.00")).toBeTruthy();
+    const side = within(screen.getByRole("complementary", { name: "Summary" }));
+    expect(side.getByText("December so far")).toBeTruthy();
+    expect(side.getByText("₹85,000.00")).toBeTruthy();
+    fireEvent.click(row(/^Uber/));
+    expect(title().value).toBe("Uber");
     expect(screen.queryByRole("dialog")).toBeNull();
   });
-  it("⌘K reads “spent 250 on zomato” into the form without saving", () => {
-    const create = mutation();
+  it("N starts an expense and I an income, but not while typing", () => {
+    show(<Transactions />);
+    fireEvent.keyDown(document.body, { key: "i" });
+    expect(document.activeElement).toBe(screen.getByLabelText("Amount"));
+    expect(screen.getByRole("button", { name: "Add income" })).toBeTruthy();
+    fireEvent.keyDown(screen.getByLabelText("Where from?"), { key: "n" });
+    expect(screen.getByRole("button", { name: "Add income" })).toBeTruthy();
+    fireEvent.keyDown(document.body, { key: "n" });
+    expect(screen.getByRole("button", { name: "Add expense" })).toBeTruthy();
+  });
+  it("⌘K reads “spent 250 on zomato” into the add line, guesses Food, and saves nothing", async () => {
+    const create = mutation(vi.fn(async () => tx({ id: "new" })));
     api.useCreateTransaction.mockReturnValue(create);
     show(<Transactions />);
     fireEvent.keyDown(window, { key: "k", ctrlKey: true });
     const bar = screen.getByRole("combobox", { name: "Ask or do anything" });
-    expect(document.activeElement).toBe(bar);
     fireEvent.change(bar, { target: { value: "spent 250 on zomato" } });
     fireEvent.keyDown(bar, { key: "Enter" });
-    expect((screen.getByLabelText(/^Amount/) as HTMLInputElement).value).toBe("250.00");
-    expect((screen.getByLabelText("Title") as HTMLInputElement).value).toBe("Zomato");
+    expect((screen.getByLabelText("Amount") as HTMLInputElement).value).toBe("250.00");
+    expect((screen.getByLabelText("What was it?") as HTMLInputElement).value).toBe("Zomato");
+    expect(screen.getByRole("button", { name: "Category: Food" })).toBeTruthy();
     expect(create.mutateAsync).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Add expense" }));
+    await waitFor(() => expect(create.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ amount: 25000, title: "Zomato", categoryId: "food" })));
   });
-  it("a failed monthly repeat can be retried without adding the expense twice", async () => {
-    const create = mutation(), repeat = mutation(vi.fn().mockRejectedValueOnce(new Error("x")).mockResolvedValue(undefined));
+  it("a failed repeat says the expense is saved, and retrying doesn't add it again", async () => {
+    const saved = tx({ id: "new", title: "Rent", amount: 1000 });
+    const create = mutation(vi.fn(async () => saved)), repeat = mutation(vi.fn(async () => { throw new Error("offline"); }));
     api.useCreateTransaction.mockReturnValue(create);
-    api.useRepeatMonthly.mockReturnValue(repeat);
+    api.useSetRepeat.mockReturnValue(repeat);
     show(<Transactions />);
-    fireEvent.change(screen.getByLabelText(/^Amount/), { target: { value: "10" } });
-    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Rent" } });
-    fireEvent.click(screen.getByRole("switch", { name: "Repeat monthly" }));
+    type("Amount", "10");
+    type("What was it?", "Rent");
+    fireEvent.click(screen.getByRole("button", { name: "Doesn't repeat" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Every month. On the 21st · next 21 Jan" }));
     fireEvent.click(screen.getByRole("button", { name: "Add expense" }));
-    await waitFor(() => expect(repeat.mutateAsync).toHaveBeenCalledTimes(1));
-    fireEvent.click(screen.getByRole("button", { name: "Add expense" }));
-    await waitFor(() => expect(repeat.mutateAsync).toHaveBeenCalledTimes(2));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/Expense saved.*Monthly repeat didn't start.*21 Jan/);
+    fireEvent.click(screen.getByRole("button", { name: "Start the repeat" }));
+    expect(repeat.mutate).toHaveBeenCalledWith(expect.objectContaining({ tx: saved, on: true, date: "2026-12-21" }), expect.anything());
     expect(create.mutateAsync).toHaveBeenCalledTimes(1);
+  });
+  it("keeps an unsaved edit as a draft on its row", () => {
+    show(<Transactions />);
+    fireEvent.click(row(/^Uber/));
+    expect(screen.queryByText("Edited · not saved")).toBeNull();
+    fireEvent.change(title(), { target: { value: "Uber home" } });
+    expect(screen.getByText("Edited · not saved")).toBeTruthy();
+    fireEvent.keyDown(title(), { key: "Escape" });
+    fireEvent.click(row(/^Uber.*Draft/));
+    expect(title().value).toBe("Uber home");
+    fireEvent.change(title(), { target: { value: "Uber" } }); // typed back: nothing left to save
+    expect(screen.queryByText("Edited · not saved")).toBeNull();
+  });
+  it("looks back at a past month, and adds into it", async () => {
+    const create = mutation(vi.fn(async () => tx({ id: "new" })));
+    api.useCreateTransaction.mockReturnValue(create);
+    show(<Transactions />, "/transactions?month=2026-11");
+    expect(screen.getByText("You're looking back at November 2026.")).toBeTruthy();
+    expect(api.useBudget).toHaveBeenCalledWith("2026-11-30");
+    type("Amount", "10");
+    type("What was it?", "Old bill");
+    fireEvent.click(screen.getByRole("button", { name: "Add expense" }));
+    await waitFor(() => expect(create.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ occurredAt: expect.stringMatching(/^2026-11-(29|30)T/) })));
+    fireEvent.keyDown(document.body, { key: "t" });
+    expect(screen.queryByText("You're looking back at November 2026.")).toBeNull();
+  });
+  it("files a new expense under the real day when midnight passed since the page loaded", async () => {
+    const create = mutation(vi.fn(async () => tx({ id: "new" })));
+    api.useCreateTransaction.mockReturnValue(create);
+    show(<Transactions />);
+    vi.setSystemTime(new Date("2026-12-21T18:35:00Z")); // 00:05 on the 22nd in India; the data still says the 21st
+    type("Amount", "10");
+    type("What was it?", "Late chai");
+    fireEvent.click(screen.getByRole("button", { name: "Add expense" }));
+    await waitFor(() => expect(create.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ occurredAt: "2026-12-21T18:35:00.000Z" })));
+  });
+  it("won't go to a month that hasn't started", () => {
+    show(<Transactions />, "/transactions?month=2027-02");
+    expect(screen.getByText("Latest month")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Next month/ })).toBeNull();
+  });
+  it("a receipt uploads on its own, and a failure never touches the transaction", async () => {
+    const set = mutation(vi.fn(async () => { throw new Error("offline"); })), update = mutation();
+    api.useSetReceipt.mockReturnValue(set);
+    api.useUpdateTransaction.mockReturnValue(update);
+    show(<Transactions />);
+    fireEvent.click(row(/^Uber/));
+    fireEvent.change(screen.getByLabelText("Receipt file"), { target: { files: [new File(["x"], "r.png", { type: "image/png" })] } });
+    expect((await screen.findByRole("alert")).textContent).toContain("The transaction is saved without a receipt");
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(set.mutateAsync).toHaveBeenCalledTimes(2));
+    fireEvent.change(screen.getByLabelText("Receipt file"), { target: { files: [new File(["x"], "r.exe", { type: "application/x-msdownload" })] } });
+    expect((await screen.findByRole("alert")).textContent).toContain("Use a photo");
+    expect(set.mutateAsync).toHaveBeenCalledTimes(2);
+    expect(update.mutateAsync).not.toHaveBeenCalled();
+  });
+});
+
+describe("Milky Way", () => {
+  it("is one switch away on Home, stays chosen, and a planet opens its amount and transactions", () => {
+    show(<Home />, "/");
+    expect(screen.queryByRole("group", { name: /Milky Way/ })).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: "Milky Way" }));
+    expect(JSON.parse(localStorage.getItem("financetask.prefs")!).hero).toBe("galaxy");
+    const sky = within(screen.getByRole("group", { name: /Milky Way/ }));
+    fireEvent.click(sky.getByRole("button", { name: "Food, ₹70, 88% of ₹80 · near limit, on 1 day" }));
+    expect(screen.getByRole("link", { name: "See Food transactions" }).getAttribute("href")).toBe("/transactions?category=food");
+  });
+  it("puts the category closest to its limit nearest the centre, whatever its size", () => {
+    const c = (id: string, amount: number, limit: number | null) => ({ id, name: id, color: null, amount, limit });
+    const out = planets([c("big", 90000, 900000), c("none", 50000, null), c("tight", 900, 1000)], [], 320, 150);
+    expect(out.map((p) => p.id)).toEqual(["tight", "big", "none"]);
+    expect(out[0].radius).toBeLessThan(out[2].radius);
+    expect(out[1].size).toBeGreaterThan(out[0].size);
   });
 });
 

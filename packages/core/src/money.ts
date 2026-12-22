@@ -41,3 +41,8 @@ export function formatMoney(m: Minor, currency: CurrencyCode, locale = "en-IN"):
     maximumFractionDigits: 2,
   }).format(fromMinor(m));
 }
+
+/** Like formatMoney but without a trailing `.00`, for supporting text. */
+export function formatMoneyShort(m: Minor, currency: CurrencyCode, locale = "en-IN"): string {
+  return formatMoney(m, currency, locale).replace(/\.00(?=\D*$)/, "");
+}

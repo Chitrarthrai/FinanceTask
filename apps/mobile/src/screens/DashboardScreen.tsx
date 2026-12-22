@@ -28,7 +28,7 @@ function Hero() {
           ? `${formatMoney(-remainingToday, currency)} over today`
           : `You can spend ${formatMoney(remainingToday, currency)} more today`}
       </Text>
-      <Text className="text-textMuted">
+      <Text className="text-muted">
         {formatMoney(poolRemaining, currency)} pocket money, {daysRemaining} {daysRemaining === 1 ? "day" : "days"} left
       </Text>
     </>

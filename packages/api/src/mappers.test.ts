@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ApiError, unwrap } from "./errors";
-import { toBudgetSettings, toSpendEntry, toTransaction, type CategoryKind, type TransactionRow } from "./mappers";
+import { pocketSpendByCategory, toBudgetSettings, toSpendEntry, toTransaction, type Category, type Transaction, type CategoryKind, type TransactionRow } from "./mappers";
 
 describe("unwrap", () => {
   it("throws ApiError carrying the PostgREST code", () => {
@@ -61,5 +61,20 @@ describe("row mappers", () => {
       savings_value: 500, emergency_fund: 0, updated_at: "",
     });
     expect(s.savings).toEqual({ mode: "amount", value: 50000 });
+  });
+});
+
+describe("pocketSpendByCategory", () => {
+  const cat = (id: string, kind: CategoryKind): Category => ({ id, name: id, kind, color: null, icon: null, monthlyLimit: 600000 });
+  const tx = (categoryId: string | null, amount: number, over: Partial<Transaction> = {}): Transaction => ({
+    id: "x", type: "expense", amount, title: "t", categoryId, occurredAt: "", localDate: "2026-12-01", source: "manual",
+    reviewStatus: "approved", paymentMethod: null, notes: null, receiptPath: null, ...over,
+  });
+  it("sums pocket spend, largest first, leaving out fixed costs, income and pending rows", () => {
+    const out = pocketSpendByCategory(
+      [tx("food", 100), tx("food", 50), tx(null, 400), tx("rent", 9999), tx("food", 77, { type: "income" }), tx("food", 88, { reviewStatus: "pending" })],
+      [cat("food", "pocket"), cat("rent", "fixed")],
+    );
+    expect(out.map((c) => [c.name, c.amount, c.limit])).toEqual([["No category", 400, null], ["food", 150, 600000]]);
   });
 });

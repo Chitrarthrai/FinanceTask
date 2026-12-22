@@ -40,3 +40,20 @@ export async function signOut(client: ApiClient): Promise<void> {
   const { error } = await client.auth.signOut({ scope: "local" });
   if (error) throw new ApiError(error.message, { code: error.code, status: error.status });
 }
+
+/** Returns true when signed in at once, false when the address must be confirmed by email first. */
+export async function signUp(client: ApiClient, email: string, password: string, redirectTo?: string): Promise<boolean> {
+  const { data, error } = await client.auth.signUp({ email, password, options: { emailRedirectTo: redirectTo } });
+  if (error) throw new ApiError(error.message, { code: error.code, status: error.status });
+  return data.session !== null;
+}
+
+export async function requestPasswordReset(client: ApiClient, email: string, redirectTo: string): Promise<void> {
+  const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo });
+  if (error) throw new ApiError(error.message, { code: error.code, status: error.status });
+}
+
+export async function updatePassword(client: ApiClient, password: string): Promise<void> {
+  const { error } = await client.auth.updateUser({ password });
+  if (error) throw new ApiError(error.message, { code: error.code, status: error.status });
+}

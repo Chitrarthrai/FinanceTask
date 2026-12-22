@@ -36,7 +36,7 @@ export function LoginScreen({ demo }: { demo: { email?: string; password?: strin
       <TextInput className={field} accessibilityLabel="Password" placeholder="Password" secureTextEntry autoCapitalize="none" autoComplete="current-password" value={password} onChangeText={setPassword} />
       {error && <Text accessibilityRole="alert" className="text-danger">{error}</Text>}
       <Pressable accessibilityRole="button" disabled={busy || !email || !password} onPress={() => void submit(email, password)} className="min-h-[44px] items-center justify-center rounded-md bg-primary disabled:opacity-60">
-        <Text className="text-onPrimary">{busy ? "Signing in…" : "Sign in"}</Text>
+        <Text className="text-primaryOn">{busy ? "Signing in…" : "Sign in"}</Text>
       </Pressable>
       <Pressable accessibilityRole="button" disabled={busy} onPress={tryDemo} className="min-h-[44px] items-center justify-center rounded-md border border-border disabled:opacity-60">
         <Text className="text-text">Try the demo</Text>

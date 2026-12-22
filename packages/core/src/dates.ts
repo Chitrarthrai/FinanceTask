@@ -84,3 +84,25 @@ export function isLocalDate(d: unknown): d is LocalDate {
     return false;
   }
 }
+
+/** `HH:mm` (24 h) of an instant in a time zone. */
+export function toLocalTime(instant: Date, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(instant);
+}
+
+/** The instant (ISO, UTC) at which the clock in `timeZone` reads `date` `time`. */
+export function fromLocalDateTime(date: LocalDate, time: string, timeZone: string): string {
+  const { y, m, day } = parseDate(date);
+  const r = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(time);
+  if (!r) throw new RangeError(`Invalid time: ${time}`);
+  const wall = Date.UTC(y, m - 1, day, Number(r[1]), Number(r[2]));
+  const offsetAt = (t: number) => {
+    const d = new Date(t);
+    const [ly, lm, ld] = toLocalDate(d, timeZone).split("-").map(Number);
+    const [h, min] = toLocalTime(d, timeZone).split(":").map(Number);
+    return Date.UTC(ly, lm - 1, ld, h, min) - Math.floor(t / 60000) * 60000;
+  };
+  // The second pass corrects the offset when a DST change lies between the two guesses.
+  const first = wall - offsetAt(wall);
+  return new Date(wall - offsetAt(first)).toISOString();
+}

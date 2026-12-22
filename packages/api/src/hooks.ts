@@ -7,20 +7,28 @@ import {
 } from "@tanstack/react-query";
 import {
   computeBudget,
+  monthTimeline,
   toLocalDate,
   type BudgetResult,
+  type BudgetSettings,
+  type BudgetSettingsInput,
   type CurrencyCode,
   type LocalDate,
+  type SpendEntry,
+  type TimelineDay,
   type TransactionInput,
 } from "@financetask/core";
 import type { ApiClient } from "./client";
 import { ApiError } from "./errors";
-import type { Transaction } from "./mappers";
-import { fetchBudgetInputs } from "./queries/budget";
+import type { Category, Profile, Task, Transaction } from "./mappers";
+import { fetchBudgetInputs, saveBudgetSettings } from "./queries/budget";
+import { completeTask, fetchProfile, listCategories, listOpenTasks } from "./queries/home";
 import {
   createTransaction,
   listTransactions,
+  restoreTransaction,
   softDeleteTransaction,
+  updateTransaction,
 } from "./queries/transactions";
 
 const ApiContext = createContext<ApiClient | null>(null);
@@ -37,26 +45,76 @@ export function useApiClient(): ApiClient {
 
 const DEFAULT_TIME_ZONE = "Asia/Kolkata";
 
-export function useBudget(today?: LocalDate): UseQueryResult<BudgetResult & { currency: CurrencyCode }> {
+async function currentUserId(client: ApiClient): Promise<string> {
+  const { data, error } = await client.auth.getSession();
+  if (error) throw new ApiError(error.message, { code: error.code, status: error.status });
+  if (!data.session) throw new ApiError("Not signed in", { status: 401 });
+  return data.session.user.id;
+}
+
+export type BudgetData = BudgetResult & {
+  currency: CurrencyCode;
+  timezone: string;
+  today: LocalDate;
+  timeline: TimelineDay[];
+  settings: BudgetSettings;
+  /** This month's spends, so a screen can recompute the budget "as of" an earlier day. */
+  spends: SpendEntry[];
+};
+
+export function useBudget(today?: LocalDate): UseQueryResult<BudgetData> {
   const client = useApiClient();
   return useQuery({
     queryKey: ["budget", today ?? "auto"],
     queryFn: async () => {
-      const { data, error } = await client.auth.getSession();
-      if (error) throw new ApiError(error.message, { code: error.code, status: error.status });
-      if (!data.session) throw new ApiError("Not signed in", { status: 401 });
-      const userId = data.session.user.id;
+      const userId = await currentUserId(client);
       // "Today" depends on the profile's time zone, so when it isn't given it
       // takes one extra profile read first.
-      let day = today;
-      if (!day) {
-        const p = await client.from("profiles").select("timezone").eq("id", userId).single();
-        if (p.error) throw new ApiError(p.error.message, { code: p.error.code, status: p.status });
-        day = toLocalDate(new Date(), p.data.timezone);
-      }
-      const inputs = await fetchBudgetInputs(client, userId, day);
-      return { ...computeBudget(inputs.settings, inputs.spends, day), currency: inputs.currency };
+      const day = today ?? toLocalDate(new Date(), (await fetchProfile(client, userId)).timezone);
+      const { settings, spends, currency, timezone } = await fetchBudgetInputs(client, userId, day);
+      return {
+        ...computeBudget(settings, spends, day),
+        currency,
+        timezone,
+        today: day,
+        timeline: monthTimeline(settings, spends, day),
+        settings,
+        spends,
+      };
     },
+  });
+}
+
+export function useSaveBudget() {
+  const client = useApiClient();
+  const qc = useQueryClient();
+  return useMutation<void, Error, BudgetSettingsInput>({
+    mutationFn: async (input) => saveBudgetSettings(client, await currentUserId(client), input),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["budget"] }),
+  });
+}
+
+export function useProfile(): UseQueryResult<Profile> {
+  const client = useApiClient();
+  return useQuery({ queryKey: ["profile"], queryFn: async () => fetchProfile(client, await currentUserId(client)) });
+}
+
+export function useCategories(): UseQueryResult<Category[]> {
+  const client = useApiClient();
+  return useQuery({ queryKey: ["categories"], queryFn: () => listCategories(client) });
+}
+
+export function useOpenTasks(limit: number): UseQueryResult<Task[]> {
+  const client = useApiClient();
+  return useQuery({ queryKey: ["tasks", "open", limit], queryFn: () => listOpenTasks(client, limit) });
+}
+
+export function useCompleteTask() {
+  const client = useApiClient();
+  const qc = useQueryClient();
+  return useMutation<void, Error, string>({
+    mutationFn: (id) => completeTask(client, id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["tasks"] }),
   });
 }
 
@@ -137,3 +195,29 @@ export function useDeleteTransaction() {
     },
   });
 }
+
+/** Not optimistic: an edit can move a row to another month, so the lists are refetched instead. */
+export function useUpdateTransaction() {
+  const client = useApiClient();
+  const qc = useQueryClient();
+  return useMutation<Transaction, Error, { id: string; input: TransactionInput }>({
+    mutationFn: ({ id, input }) => updateTransaction(client, id, input),
+    onSuccess: () => refetchMoney(qc),
+  });
+}
+
+/** Undo for a delete. */
+export function useRestoreTransaction() {
+  const client = useApiClient();
+  const qc = useQueryClient();
+  return useMutation<void, Error, string>({
+    mutationFn: (id) => restoreTransaction(client, id),
+    onSuccess: () => refetchMoney(qc),
+  });
+}
+
+const refetchMoney = (qc: ReturnType<typeof useQueryClient>) =>
+  Promise.all([
+    qc.invalidateQueries({ queryKey: ["budget"] }),
+    qc.invalidateQueries({ queryKey: ["transactions"] }),
+  ]);

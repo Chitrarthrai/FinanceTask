@@ -142,3 +142,33 @@ describe("committed dist", () => {
     }
   });
 });
+
+describe("Orbit Ink groups", () => {
+  const pair = (light: string, dark: string) => ({
+    light: { primary: light, primaryOn: "#FFFFFF" },
+    dark: { primary: dark, primaryOn: "#000000" },
+  });
+  const css = buildTailwindCss({
+    ...fixture,
+    motion: { ...fixture.motion, spring: { snappy: { stiffness: 520, damping: 38 } } },
+    blends: { matcha: pair("#3D6B2F", "#9DC88A") },
+    aurora: { dusk: ["#C8553D", "#8B7BB5", "#E3A83A"] },
+    glass: { base: { blur: 16, opacity: { light: 0.7, dark: 0.74 }, edge: { light: "white", dark: "black" } } },
+  });
+  it("emits an accent override per blend and theme, after the theme blocks so it wins", () => {
+    const light = css.indexOf('[data-accent="matcha"] {');
+    expect(light).toBeGreaterThan(css.indexOf(".dark {"));
+    expect(css.slice(light)).toContain("--color-primary: #3D6B2F;");
+    expect(css.slice(css.indexOf('.dark[data-accent="matcha"] {'))).toContain("--color-primary: #9DC88A;");
+  });
+  it("emits aurora colours and glass levels, with dark glass overrides", () => {
+    expect(css).toContain("--aurora-dusk-2: #8B7BB5;");
+    expect(css).toContain("--glass-base-blur: 16px;");
+    expect(css).toContain("--glass-base-opacity: 0.7;");
+    expect(css.slice(css.lastIndexOf(".dark {"))).toContain("--glass-base-opacity: 0.74;");
+  });
+  it("does not print springs as CSS", () => expect(css).not.toContain("[object Object]"));
+  it("rejects a bad blend colour", () => {
+    expect(() => parseTokens({ ...fixture, blends: { x: pair("red", "#000000") } })).toThrow(/invalid hex color: red/);
+  });
+});

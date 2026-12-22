@@ -36,7 +36,7 @@ export function makeFakeClient(opts: { userId?: string | null; insertError?: { m
       let matched = rows.filter((r) => filters.every((f) => f(r)));
       if (mode === "update") {
         matched.forEach((r) => Object.assign(r, patch));
-        return { data: matched.map((r) => ({ id: r.id })), error: null, status: 200 };
+        return { data: matched, error: null, status: 200 };
       }
       if (orderBy) {
         const { col, asc } = orderBy;

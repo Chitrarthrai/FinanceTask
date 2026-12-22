@@ -20,6 +20,17 @@ export async function listTransactions(client: ApiClient, month: string): Promis
 // transactions_set_local_date trigger always overwrites it; never sent.
 type TransactionInsert = Omit<Database["public"]["Tables"]["transactions"]["Insert"], "local_date">;
 
+const toColumns = (v: TransactionInput) => ({
+  type: v.type,
+  // numeric(12,2) rupees; fromMinor is exact for 2dp at this scale and toMinor round-trips it.
+  amount: fromMinor(v.amount),
+  title: v.title,
+  category_id: v.categoryId,
+  occurred_at: v.occurredAt,
+  payment_method: v.paymentMethod ?? null,
+  notes: v.notes ?? null,
+});
+
 export async function createTransaction(client: ApiClient, input: TransactionInput): Promise<Transaction> {
   const v = TransactionInputSchema.parse(input); // throws ZodError before any client call
   const { data: auth, error: authError } = await client.auth.getUser();
@@ -28,14 +39,7 @@ export async function createTransaction(client: ApiClient, input: TransactionInp
 
   const row: TransactionInsert = {
     user_id: auth.user.id, // no column default; RLS with check requires it
-    type: v.type,
-    // numeric(12,2) rupees; fromMinor is exact for 2dp at this scale and toMinor round-trips it.
-    amount: fromMinor(v.amount),
-    title: v.title,
-    category_id: v.categoryId,
-    occurred_at: v.occurredAt,
-    payment_method: v.paymentMethod ?? null,
-    notes: v.notes ?? null,
+    ...toColumns(v),
     receipt_path: v.receiptPath ?? null,
   };
   const res = await client
@@ -44,6 +48,19 @@ export async function createTransaction(client: ApiClient, input: TransactionInp
     .select("*")
     .single();
   return toTransaction(unwrap(res));
+}
+
+/** Changes the editable fields. The receipt is only touched when the input carries one. */
+export async function updateTransaction(client: ApiClient, id: string, input: TransactionInput): Promise<Transaction> {
+  const v = TransactionInputSchema.parse(input);
+  const res = await client
+    .from("transactions")
+    .update({ ...toColumns(v), ...(v.receiptPath === undefined ? {} : { receipt_path: v.receiptPath }) })
+    .eq("id", id)
+    .select("*");
+  const row = unwrap(res)[0];
+  if (!row) throw new ApiError("Transaction not found", { code: "PGRST116", status: 404 });
+  return toTransaction(row);
 }
 
 async function setDeletedAt(client: ApiClient, id: string, value: string | null): Promise<void> {

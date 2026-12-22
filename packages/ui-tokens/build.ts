@@ -11,7 +11,17 @@ export interface Tokens {
   space: number[];
   radius: Record<string, number>;
   shadow: Record<string, string>;
-  motion: Record<string, number | string>;
+  motion: Record<string, number | string | Record<string, Spring>>;
+  /** Accent choices: each overrides primary and primaryOn per theme. */
+  blends?: Record<string, PerTheme<Record<string, string>>>;
+  aurora?: Record<string, string[]>;
+  glass?: Record<string, { blur: number; opacity: PerTheme<number>; edge: PerTheme<string> }>;
+}
+
+type PerTheme<T> = { light: T; dark: T };
+interface Spring {
+  stiffness: number;
+  damping: number;
 }
 
 /** Convert `#RGB` or `#RRGGBB` to space-separated channels, e.g. `2 132 199`. */
@@ -53,8 +63,13 @@ export function parseTokens(input: unknown): Tokens {
   for (const key of ["font", "fontSize", "radius", "shadow", "motion"]) {
     record(need(input, key, ""), key);
   }
+  const tokens = input as unknown as Tokens;
+  for (const blend of Object.values(tokens.blends ?? {})) {
+    for (const c of [...Object.values(blend.light), ...Object.values(blend.dark)]) hexToChannels(c);
+  }
+  Object.values(tokens.aurora ?? {}).flat().forEach(hexToChannels);
   if (!Array.isArray(need(input, "space", ""))) throw new Error('tokens.json: "space" must be an array');
-  return input as unknown as Tokens;
+  return tokens;
 }
 
 /** Flatten color maps; arrays (e.g. `category`) become `<key>-1`, `<key>-2`, ... */
@@ -83,6 +98,12 @@ const px = (n: number) => `${n}px`;
 /** Shared by the Tailwind CSS and the NativeWind preset so `p-s5` means the same on both. */
 const spacingKey = (i: number) => `s${i}`;
 
+const glassTheme = (tokens: Tokens, theme: "light" | "dark") =>
+  Object.entries(tokens.glass ?? {}).flatMap(([k, g]) => [
+    `  --glass-${k}-opacity: ${g.opacity[theme]};`,
+    `  --glass-${k}-edge: ${g.edge[theme]};`,
+  ]);
+
 export function buildTailwindCss(tokens: Tokens): string {
   const { light, dark } = themes(tokens);
   const lines: string[] = [
@@ -100,7 +121,7 @@ export function buildTailwindCss(tokens: Tokens): string {
   const durations: string[] = [];
   for (const [k, v] of Object.entries(tokens.motion)) {
     if (typeof v === "number") durations.push(`  --duration-${k}: ${v}ms;`);
-    else lines.push(`  --ease-${k === "easing" ? "standard" : k}: ${v};`);
+    else if (typeof v === "string") lines.push(`  --ease-${k === "easing" ? "standard" : k}: ${v};`);
   }
   lines.push("}", "", ".dark {");
   for (const [k, v] of Object.entries(dark)) lines.push(`  --color-${k}: ${v};`);
@@ -110,9 +131,20 @@ export function buildTailwindCss(tokens: Tokens): string {
     "/* Tailwind 4 has no theme namespace for durations, so they are plain CSS variables. */",
     ":root {",
     ...durations,
+    ...Object.entries(tokens.aurora ?? {}).flatMap(([k, cs]) => cs.map((c, i) => `  --aurora-${k}-${i + 1}: ${c};`)),
+    ...Object.entries(tokens.glass ?? {}).map(([k, g]) => `  --glass-${k}-blur: ${px(g.blur)};`),
+    ...glassTheme(tokens, "light"),
     "}",
     "",
   );
+  if (tokens.glass) lines.push(".dark {", ...glassTheme(tokens, "dark"), "}", "");
+  for (const [name, blend] of Object.entries(tokens.blends ?? {})) {
+    for (const theme of ["light", "dark"] as const) {
+      lines.push(`${theme === "dark" ? ".dark" : ""}[data-accent="${name}"] {`);
+      for (const [k, v] of Object.entries(blend[theme])) lines.push(`  --color-${k}: ${v};`);
+      lines.push("}", "");
+    }
+  }
   return lines.join("\n");
 }
 

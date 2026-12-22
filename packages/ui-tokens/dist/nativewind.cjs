@@ -2,44 +2,50 @@
 "use strict";
 const cssVariables = {
   ":root": {
-    "--color-bg": "248 250 252",
-    "--color-surface1": "255 255 255",
-    "--color-surface2": "241 245 249",
-    "--color-text": "15 23 42",
-    "--color-textMuted": "100 116 139",
-    "--color-border": "226 232 240",
-    "--color-primary": "2 132 199",
-    "--color-onPrimary": "255 255 255",
-    "--color-secondary": "124 58 237",
-    "--color-success": "5 150 105",
-    "--color-warning": "217 119 6",
-    "--color-danger": "220 38 38",
-    "--color-category-1": "2 132 199",
-    "--color-category-2": "124 58 237",
-    "--color-category-3": "5 150 105",
-    "--color-category-4": "217 119 6",
-    "--color-category-5": "219 39 119",
-    "--color-category-6": "13 148 136"
+    "--color-bg": "244 239 230",
+    "--color-surface1": "251 248 242",
+    "--color-surface2": "236 229 216",
+    "--color-border": "217 207 190",
+    "--color-borderStrong": "140 129 112",
+    "--color-text": "31 27 22",
+    "--color-text2": "74 66 56",
+    "--color-muted": "102 92 80",
+    "--color-primary": "31 78 121",
+    "--color-primaryOn": "255 255 255",
+    "--color-success": "47 111 95",
+    "--color-warning": "122 82 0",
+    "--color-danger": "169 58 34",
+    "--color-category-1": "200 85 61",
+    "--color-category-2": "198 138 18",
+    "--color-category-3": "122 154 58",
+    "--color-category-4": "47 93 138",
+    "--color-category-5": "139 123 181",
+    "--color-category-6": "217 138 154",
+    "--color-category-7": "61 122 107",
+    "--color-category-8": "140 106 79"
   },
   ".dark": {
-    "--color-bg": "9 10 15",
-    "--color-surface1": "18 21 30",
-    "--color-surface2": "28 33 50",
-    "--color-text": "248 250 252",
-    "--color-textMuted": "148 163 184",
-    "--color-border": "51 65 85",
-    "--color-primary": "0 242 255",
-    "--color-onPrimary": "9 10 15",
-    "--color-secondary": "124 58 237",
-    "--color-success": "0 255 157",
-    "--color-warning": "251 191 36",
-    "--color-danger": "255 59 92",
-    "--color-category-1": "0 242 255",
-    "--color-category-2": "167 139 250",
-    "--color-category-3": "0 255 157",
-    "--color-category-4": "251 191 36",
-    "--color-category-5": "244 114 182",
-    "--color-category-6": "45 212 191"
+    "--color-bg": "18 17 16",
+    "--color-surface1": "27 25 23",
+    "--color-surface2": "36 33 30",
+    "--color-border": "52 48 43",
+    "--color-borderStrong": "119 110 98",
+    "--color-text": "238 231 220",
+    "--color-text2": "189 179 164",
+    "--color-muted": "173 163 148",
+    "--color-primary": "134 182 219",
+    "--color-primaryOn": "14 28 39",
+    "--color-success": "124 196 176",
+    "--color-warning": "227 180 92",
+    "--color-danger": "240 146 122",
+    "--color-category-1": "224 122 99",
+    "--color-category-2": "227 168 58",
+    "--color-category-3": "163 194 106",
+    "--color-category-4": "110 156 200",
+    "--color-category-5": "174 159 216",
+    "--color-category-6": "232 165 178",
+    "--color-category-7": "111 179 162",
+    "--color-category-8": "184 149 122"
   }
 };
 const preset = {
@@ -49,12 +55,13 @@ const preset = {
         "bg": "rgb(var(--color-bg) / <alpha-value>)",
         "surface1": "rgb(var(--color-surface1) / <alpha-value>)",
         "surface2": "rgb(var(--color-surface2) / <alpha-value>)",
-        "text": "rgb(var(--color-text) / <alpha-value>)",
-        "textMuted": "rgb(var(--color-textMuted) / <alpha-value>)",
         "border": "rgb(var(--color-border) / <alpha-value>)",
+        "borderStrong": "rgb(var(--color-borderStrong) / <alpha-value>)",
+        "text": "rgb(var(--color-text) / <alpha-value>)",
+        "text2": "rgb(var(--color-text2) / <alpha-value>)",
+        "muted": "rgb(var(--color-muted) / <alpha-value>)",
         "primary": "rgb(var(--color-primary) / <alpha-value>)",
-        "onPrimary": "rgb(var(--color-onPrimary) / <alpha-value>)",
-        "secondary": "rgb(var(--color-secondary) / <alpha-value>)",
+        "primaryOn": "rgb(var(--color-primaryOn) / <alpha-value>)",
         "success": "rgb(var(--color-success) / <alpha-value>)",
         "warning": "rgb(var(--color-warning) / <alpha-value>)",
         "danger": "rgb(var(--color-danger) / <alpha-value>)",
@@ -63,7 +70,9 @@ const preset = {
         "category-3": "rgb(var(--color-category-3) / <alpha-value>)",
         "category-4": "rgb(var(--color-category-4) / <alpha-value>)",
         "category-5": "rgb(var(--color-category-5) / <alpha-value>)",
-        "category-6": "rgb(var(--color-category-6) / <alpha-value>)"
+        "category-6": "rgb(var(--color-category-6) / <alpha-value>)",
+        "category-7": "rgb(var(--color-category-7) / <alpha-value>)",
+        "category-8": "rgb(var(--color-category-8) / <alpha-value>)"
       },
       "fontFamily": {
         "display": [
@@ -73,14 +82,14 @@ const preset = {
           "Inter"
         ],
         "number": [
-          "JetBrains Mono"
+          "Space Grotesk"
         ]
       },
       "fontSize": {
-        "display": "48px",
-        "h1": "32px",
-        "h2": "24px",
-        "h3": "20px",
+        "display": "56px",
+        "h1": "28px",
+        "h2": "22px",
+        "h3": "17px",
         "body": "16px",
         "small": "14px",
         "caption": "12px"
@@ -96,10 +105,10 @@ const preset = {
         "s7": "48px"
       },
       "borderRadius": {
-        "sm": "6px",
-        "md": "12px",
+        "sm": "10px",
+        "md": "16px",
         "lg": "24px",
-        "full": "9999px"
+        "full": "999px"
       }
     }
   }

@@ -94,3 +94,73 @@ export function toBudgetSettings(row: BudgetSettingsRow | null): BudgetSettings 
 }
 
 export const toCurrency = (c: string): CurrencyCode => c as CurrencyCode;
+
+export interface Category {
+  id: string;
+  name: string;
+  kind: CategoryKind;
+  color: string | null;
+  icon: string | null;
+  monthlyLimit: Minor | null;
+}
+type Tables = Database["public"]["Tables"];
+
+export const toCategory = (r: Tables["categories"]["Row"]): Category => ({
+  id: r.id,
+  name: r.name,
+  kind: r.kind,
+  color: r.color,
+  icon: r.icon,
+  monthlyLimit: r.monthly_limit === null ? null : rupeesToMinor(r.monthly_limit),
+});
+
+export interface Task {
+  id: string;
+  title: string;
+  status: Tables["tasks"]["Row"]["status"];
+  priority: Tables["tasks"]["Row"]["priority"];
+  dueAt: string | null;
+}
+export const toTask = (r: Pick<Tables["tasks"]["Row"], "id" | "title" | "status" | "priority" | "due_at">): Task => ({
+  id: r.id,
+  title: r.title,
+  status: r.status,
+  priority: r.priority,
+  dueAt: r.due_at,
+});
+
+export interface Profile {
+  fullName: string | null;
+  timezone: string;
+  currency: CurrencyCode;
+  isDemo: boolean;
+}
+
+export interface CategorySpend {
+  id: string | null;
+  name: string;
+  color: string | null;
+  amount: Minor;
+  limit: Minor | null;
+}
+
+/** Pocket-money spend per category, largest first. Spend without a category counts as pocket money. */
+export function pocketSpendByCategory(transactions: Transaction[], categories: Category[]): CategorySpend[] {
+  const byId = new Map(categories.map((c) => [c.id, c]));
+  const kinds = new Map(categories.map((c) => [c.id, c.kind]));
+  const out = new Map<string | null, CategorySpend>();
+  for (const t of transactions) {
+    if (t.reviewStatus !== "approved" || !toSpendEntry(t, kinds).countsAgainstPocket) continue;
+    const c = t.categoryId === null ? undefined : byId.get(t.categoryId);
+    const row = out.get(c?.id ?? null) ?? {
+      id: c?.id ?? null,
+      name: c?.name ?? "No category",
+      color: c?.color ?? null,
+      amount: 0,
+      limit: c?.monthlyLimit ?? null,
+    };
+    row.amount += t.amount;
+    out.set(row.id, row);
+  }
+  return [...out.values()].sort((a, b) => b.amount - a.amount || a.name.localeCompare(b.name));
+}

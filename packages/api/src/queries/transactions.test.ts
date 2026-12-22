@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ZodError } from "zod";
 import { ApiError } from "../errors";
 import { makeFakeClient } from "../fakeClient";
-import { createTransaction, listTransactions, restoreTransaction, softDeleteTransaction } from "./transactions";
+import { createTransaction, listTransactions, restoreTransaction, softDeleteTransaction, updateTransaction } from "./transactions";
 
 const input = {
   type: "expense" as const,
@@ -68,5 +68,17 @@ describe("transactions queries", () => {
   it("restore of an unknown id throws", async () => {
     const f = makeFakeClient();
     await expect(restoreTransaction(f.client, "nope")).rejects.toBeInstanceOf(ApiError);
+  });
+
+  it("updates the editable fields and keeps the receipt", async () => {
+    const f = makeFakeClient();
+    const tx = await createTransaction(f.client, { ...input, receiptPath: "u/r.jpg" });
+    const after = await updateTransaction(f.client, tx.id, { ...input, amount: 5000, title: "Coffee" });
+    expect(after).toMatchObject({ id: tx.id, amount: 5000, title: "Coffee", receiptPath: "u/r.jpg" });
+  });
+
+  it("update of an unknown id throws instead of reporting success", async () => {
+    const f = makeFakeClient();
+    await expect(updateTransaction(f.client, "nope", input)).rejects.toMatchObject({ status: 404 });
   });
 });

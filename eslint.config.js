@@ -12,6 +12,7 @@ export default tseslint.config(
       "**/.expo/**",
       "docs/**",
       ".superpowers/**",
+      "apps/mobile/android/**",
     ],
   },
   js.configs.recommended,
@@ -19,5 +20,14 @@ export default tseslint.config(
   {
     files: ["packages/**/*.{ts,tsx}", "supabase/**/*.{ts,tsx}"],
     rules: { "@typescript-eslint/no-explicit-any": "error" },
+  },
+  {
+    // Expo, Metro and Tailwind load these as CommonJS.
+    files: ["apps/mobile/*.config.js", "apps/mobile/plugins/*.js"],
+    languageOptions: {
+      sourceType: "commonjs",
+      globals: { module: "writable", require: "readonly", __dirname: "readonly" },
+    },
+    rules: { "@typescript-eslint/no-require-imports": "off" },
   },
 );

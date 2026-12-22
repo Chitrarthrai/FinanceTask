@@ -32,4 +32,18 @@ describe("secureStorage", () => {
     mockStore.delete("s.1");
     expect(await secureStorage.getItem("s")).toBeNull();
   });
+  it("never shows a reader a half-replaced value", async () => {
+    await secureStorage.setItem("s", "a".repeat(2000));
+    const write = secureStorage.setItem("s", "b".repeat(2000));
+    const read = secureStorage.getItem("s");
+    await write;
+    expect(await read).toBe("b".repeat(2000));
+  });
+  it("keeps working after a failed write", async () => {
+    const { setItemAsync } = jest.requireMock("expo-secure-store");
+    setItemAsync.mockRejectedValueOnce(new Error("keystore busy"));
+    await expect(secureStorage.setItem("s", "x")).rejects.toThrow("keystore busy");
+    await secureStorage.setItem("s", "y");
+    expect(await secureStorage.getItem("s")).toBe("y");
+  });
 });

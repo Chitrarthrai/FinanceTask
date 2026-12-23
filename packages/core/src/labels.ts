@@ -13,8 +13,11 @@ export const shiftMonth = (month: string, n: number) => addMonthsClamped(`${mont
 export const addDays = (d: LocalDate, n: number) =>
   new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
+/** "Thu 17 Dec" */
+export const weekdayDate = (d: LocalDate) => fmt(d, { weekday: "short", day: "numeric", month: "short" }).replace(",", "");
+
 export function dayTitle(d: LocalDate, today: LocalDate): string {
-  const day = fmt(d, { weekday: "short", day: "numeric", month: "short" }).replace(",", "");
+  const day = weekdayDate(d);
   if (d === today) return `Today · ${day}`;
   if (d === addDays(today, -1)) return `Yesterday · ${day}`;
   if (d === addDays(today, 1)) return `Tomorrow · ${day}`;

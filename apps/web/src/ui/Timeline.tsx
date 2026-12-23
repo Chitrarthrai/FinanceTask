@@ -1,18 +1,23 @@
-import type { KeyboardEvent, PointerEvent } from "react";
+import { useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { useWide } from "../lib/useWide";
 import { formatMoneyShort, monthName, shortDate, type CurrencyCode, type LocalDate, type TimelineDay } from "@financetask/core";
 
-const W = 620;
-const H = 112;
-const BASE = H;
-
 /** The month as bars with the allowance line. A slider: drag, or use the arrow keys, to look back. */
-export function Timeline({ days, today, selected, onSelect, currency }: {
+export function Timeline({ days, today, selected, onSelect, currency, children }: {
   days: TimelineDay[];
   today: LocalDate;
   selected: LocalDate;
   onSelect: (day: LocalDate) => void;
   currency: CurrencyCode;
+  /** Shown under the chart on a past day, in place of the one-line summary. */
+  children?: ReactNode;
 }) {
+  const wide = useWide();
+  const past = selected !== today;
+  const [W, H] = !past ? [620, 112] : wide ? [760, 160] : [326, 112];
+  const BASE = H;
+  // Picking a past day resizes the chart. A drag keeps the box it started with, so the day under the pointer doesn't jump.
+  const box = useRef<DOMRect>(null);
   const step = W / days.length;
   const top = Math.max(1, ...days.map((d) => Math.max(d.spent ?? 0, d.allowance)));
   const y = (v: number) => BASE - (v / top) * (BASE - 12);
@@ -27,8 +32,8 @@ export function Timeline({ days, today, selected, onSelect, currency }: {
   const onPointer = (e: PointerEvent<SVGSVGElement>) => {
     if (e.type === "pointermove" && e.buttons === 0) return;
     if (e.type === "pointerdown") e.currentTarget.setPointerCapture?.(e.pointerId);
-    const box = e.currentTarget.getBoundingClientRect();
-    pick(Math.floor(((e.clientX - box.left) / box.width) * days.length));
+    if (e.type === "pointerdown" || !box.current) box.current = e.currentTarget.getBoundingClientRect();
+    pick(Math.floor(((e.clientX - box.current.left) / box.current.width) * days.length));
   };
   const onKey = (e: KeyboardEvent) => {
     const to = { ArrowLeft: at - 1, ArrowDown: at - 1, ArrowRight: at + 1, ArrowUp: at + 1, Home: 0, End: last }[e.key];
@@ -40,12 +45,8 @@ export function Timeline({ days, today, selected, onSelect, currency }: {
   return (
     <section className="glass flex min-w-0 flex-col gap-2.5 p-5" aria-labelledby="timeline-title">
       <div className="flex min-h-8 items-center justify-between gap-3">
-        <h2 id="timeline-title" className="font-semibold">{monthName(today.slice(0, 7))} timeline</h2>
-        {selected === today ? (
-          <span className="text-caption text-text2">Drag to scrub · arrow keys move a day</span>
-        ) : (
-          <button type="button" className="link" onClick={() => onSelect(today)}>Back to today</button>
-        )}
+        <h2 id="timeline-title" className="font-semibold">{monthName(today.slice(0, 7))}{(wide || !past) && " timeline"}</h2>
+        <span className="text-caption text-text2">{!past ? "Drag to scrub · arrow keys move a day" : `${shortDate(selected)} selected${wide ? " · ← → move · T today" : ""}`}</span>
       </div>
       <svg
         viewBox={`0 0 ${W} ${H}`} className="block w-full cursor-ew-resize touch-pan-y overflow-visible rounded-md"
@@ -73,10 +74,10 @@ export function Timeline({ days, today, selected, onSelect, currency }: {
           <span key={d.date} className="num absolute -translate-x-1/2" style={{ left: `${((i + 0.5) / days.length) * 100}%` }}>{i + 1}</span>
         ) : null)}
       </div>
-      <div className="flex flex-wrap justify-between gap-x-4 text-caption text-text2">
+      {past ? children : <div className="flex flex-wrap justify-between gap-x-4 text-caption text-text2">
         <span><b className="text-text">{shortDate(day.date)}</b> · spent <span className="amt">{money(day.spent ?? 0)}</span> · {closed} {closed === 1 ? "day" : "days"} closed under budget</span>
         <span>allowance <b className="num amt text-text">{money(day.allowance)}</b></span>
-      </div>
+      </div>}
     </section>
   );
 }

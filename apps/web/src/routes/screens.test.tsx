@@ -62,6 +62,9 @@ afterEach(() => { cleanup(); vi.useRealTimers(); localStorage.clear(); });
 const show = (ui: React.ReactElement, at = "/transactions") => render(<PrefsProvider><MemoryRouter initialEntries={[at]}>{ui}</MemoryRouter></PrefsProvider>);
 
 describe("Home", () => {
+  /** A sentence whose amounts sit in their own spans. */
+  const sentence = (text: string) => screen.getByText((_, el) => el?.tagName === "P" && el.textContent === text);
+  const back = (days: number) => { for (let i = 0; i < days; i++) fireEvent.keyDown(screen.getByRole("slider"), { key: "ArrowLeft" }); };
   it("shows today's allowance, what tomorrow gets, and the near-limit category", () => {
     show(<Home />);
     expect(screen.getByTestId("hero-remaining").textContent).toBe("₹416.36");
@@ -69,21 +72,87 @@ describe("Home", () => {
     expect(screen.getByText(/88% of ₹80 · near limit/)).toBeTruthy();
     expect(screen.getByText("Today · 6:00 PM")).toBeTruthy();
   });
-  it("arrow keys on the timeline look back, and the hero follows", () => {
-    show(<Home />);
+  it("arrow keys on the timeline look back, keep the focus, and stop at today", () => {
+    show(<Home />, "/");
     const slider = screen.getByRole("slider");
+    slider.focus();
     fireEvent.keyDown(slider, { key: "ArrowLeft" });
     expect(slider.getAttribute("aria-valuetext")).toContain("20 Dec: spent ₹0");
-    expect(screen.getByText(/that day · 20 Dec/)).toBeTruthy();
+    expect(screen.getByText("Spent on Sun 20 Dec")).toBeTruthy();
+    expect(document.activeElement).toBe(slider);
     fireEvent.keyDown(slider, { key: "End" });
     fireEvent.keyDown(slider, { key: "ArrowRight" });
     expect(slider.getAttribute("aria-valuenow")).toBe("21");
+    expect(screen.getByText("Left to spend today")).toBeTruthy();
   });
-  it("asks an unconfigured user to finish setup, with no fake amount", () => {
+  it("a past day shows what was spent against that day's allowance, never what is left", () => {
+    api.useTransactions.mockReturnValue(ok([
+      tx({}),
+      tx({ id: "p1", title: "Laptop", amount: 2710000, categoryId: null, localDate: "2026-12-10" }),
+      tx({ id: "p2", title: "Rent", amount: 2850000, categoryId: "rent", localDate: "2026-12-10" }),
+      tx({ id: "p3", title: "Refund", type: "income", amount: 5000, categoryId: "pay", localDate: "2026-12-10" }),
+      tx({ id: "p4", title: "Card swipe", amount: 900, localDate: "2026-12-10", reviewStatus: "pending" }),
+    ]));
+    api.useCategories.mockReturnValue(ok([{ id: "food", name: "Food", kind: "pocket", color: "#F97316", icon: null, monthlyLimit: null }, { id: "rent", name: "Rent", kind: "fixed", color: null, icon: null, monthlyLimit: null }, { id: "pay", name: "Salary", kind: "income", color: null, icon: null, monthlyLimit: null }]));
+    screenIs(true);
+    show(<Home />, "/");
+    back(11);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Home · Thu 10 Dec");
+    expect(screen.getByTestId("hero-remaining").textContent).toBe("₹27,100.00");
+    // 36,300 over 22 days = 1,650 for the 10th
+    expect(sentence("of ₹1,650.00 that day · over by ₹25,450.00")).toBeTruthy();
+    const day = within(screen.getByRole("list", { name: "That day's spending" }));
+    expect(day.getAllByRole("listitem").map((l) => l.textContent)).toEqual(["Laptop−₹27,100.00", "RentNot pocket money−₹28,500.00", "Card swipeTo review−₹9.00"]);
+    expect(screen.queryByText("Where it went")).toBeNull();
+  });
+  it("says a day closed under its allowance, and T, the button or the pill go back to today", () => {
+    screenIs(true);
+    show(<Home />, "/");
+    back(1);
+    expect(sentence("of ₹766.66 that day · under by ₹766.66 ✓")).toBeTruthy(); // 9,200 over 12 days
+    expect(screen.getByText("Nothing spent that day.")).toBeTruthy();
+    fireEvent.keyDown(document.body, { key: "ArrowLeft" });
+    expect(screen.getByText("Spent on Sat 19 Dec")).toBeTruthy();
+    fireEvent.keyDown(document.body, { key: "t" });
+    expect(screen.getByTestId("hero-remaining").textContent).toBe("₹416.36");
+    fireEvent.keyDown(screen.getByRole("slider"), { key: "ArrowLeft" });
+    fireEvent.click(screen.getByRole("button", { name: /Back to today · ₹416\.36 left/ }));
+    expect(screen.getByText("Left to spend today")).toBeTruthy();
+    fireEvent.keyDown(screen.getByRole("slider"), { key: "ArrowLeft" });
+    fireEvent.click(screen.getByRole("link", { name: /₹416\.36 left today/ }));
+    expect(screen.getByText("Left to spend today")).toBeTruthy();
+  });
+  it("a drag keeps following the pointer when the timeline changes size under it", () => {
+    screenIs(true);
+    show(<Home />, "/");
+    const slider = screen.getByRole("slider");
+    const box = vi.spyOn(slider, "getBoundingClientRect").mockReturnValue({ left: 0, width: 310 } as DOMRect);
+    // jsdom has no PointerEvent, so buttons has to be carried by a MouseEvent
+    const at = (type: string, clientX: number) => fireEvent(slider, new MouseEvent(type, { bubbles: true, clientX, buttons: 1 }));
+    at("pointerdown", 205);
+    at("pointermove", 195); // the 20th
+    box.mockReturnValue({ left: -100, width: 410 } as DOMRect); // the past-day layout is wider
+    at("pointermove", 194);
+    expect(slider.getAttribute("aria-valuenow")).toBe("20");
+  });
+  it("welcomes a new user with the four steps and no amount anywhere", () => {
+    screenIs(true);
     api.useBudget.mockReturnValue(ok(budgetData({ ...settings, monthlySalary: 0 })));
-    show(<Home />);
-    expect(screen.getByRole("link", { name: "Finish setup" })).toBeTruthy();
-    expect(screen.getByTestId("hero-remaining").textContent).toBe("₹—");
+    show(<Home />, "/");
+    expect(screen.getByRole("heading", { name: "Let's find what you can spend each day" })).toBeTruthy();
+    expect(screen.getByText("Welcome, Aarav")).toBeTruthy();
+    expect(within(screen.getByRole("list", { name: "Budget setup" })).getAllByRole("listitem")).toHaveLength(4);
+    expect(screen.getByRole("link", { name: /^Set up my budget/ }).getAttribute("href")).toBe("/settings/budget");
+    expect(screen.queryByTestId("hero-remaining")).toBeNull();
+    expect(screen.queryByRole("slider")).toBeNull();
+    expect(document.querySelector("main")!.textContent).not.toContain("₹");
+  });
+  it("a new user on a phone can still add an expense", () => {
+    api.useBudget.mockReturnValue(ok(budgetData({ ...settings, monthlySalary: 0 })));
+    show(<Home />, "/");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Welcome, Aarav");
+    fireEvent.click(screen.getByRole("button", { name: /^Add an expense/ }));
+    expect(screen.getByRole("dialog")).toBeTruthy();
   });
   it("shows an error with a retry, never a number", () => {
     api.useBudget.mockReturnValue({ isSuccess: false, isError: true, data: undefined, error: new Error("network down"), refetch: vi.fn() });

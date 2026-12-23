@@ -24,7 +24,7 @@ export function Shell({ kicker, title, actions, home, back, onAdd, onNew, childr
   kicker?: string;
   title: string;
   actions?: ReactNode;
-  /** Home shows the number itself, so it doesn't get the "left today" pill. */
+  /** Home on today shows the number itself, so it doesn't get the "left today" pill. */
   home?: boolean;
   /** Phone: the page this one was opened from. */
   back?: { to: string; label: string };

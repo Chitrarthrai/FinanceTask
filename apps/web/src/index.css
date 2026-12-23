@@ -232,11 +232,13 @@ body {
 .undo:is(:hover, :focus-within) .undo-left { animation-play-state: paused; }
 .working { width: 40%; animation: working 1.4s ease-in-out infinite; }
 @keyframes working { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+.past-pulse { animation: past-pulse 3s ease-in-out infinite; }
+@keyframes past-pulse { 0%, 100% { opacity: 0.75; } 50% { opacity: 1; } }
 .spin { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 /* Visuals: Lite keeps the look but nothing moves or blurs; Still (off) also drops the background. */
-[data-visuals="lite"] :is(.aurora::before, .aurora, .wave-front, .wave-back, .glow),
+[data-visuals="lite"] :is(.aurora::before, .aurora, .wave-front, .wave-back, .glow, .past-pulse),
 [data-visuals="lite"] .aurora::before { animation: none; }
 :is([data-visuals="lite"], [data-visuals="off"]) :is(.glass, .glass-raised, .glass-overlay) { backdrop-filter: none; background: var(--fill-raised); }
 [data-visuals="off"] .aurora { display: none; }

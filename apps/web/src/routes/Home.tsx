@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
 import { pocketSpendByCategory, useBudget, useCategories, useCompleteTask, useOpenTasks, useProfile, useTransactions, type BudgetData } from "@financetask/api";
-import { computeBudget, dayTitle, dueLabel, formatMoneyShort, greeting, heroView, longDate, monthName, monthTitle, shortDate, type HeroState, type LocalDate } from "@financetask/core";
-import { Link } from "react-router-dom";
+import { addDays, dayTitle, dueLabel, formatMoneyShort, greeting, heroView, longDate, monthName, monthTitle, shortDate, weekdayDate, type HeroState, type LocalDate } from "@financetask/core";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { categoryColor } from "../lib/format";
 import { usePrefs } from "../lib/prefs";
+import { useKeys } from "../lib/useKeys";
 import { useWide } from "../lib/useWide";
 import { Icon } from "../ui/Icon";
 import { MilkyWay } from "../ui/MilkyWay";
@@ -13,6 +14,8 @@ import { Shell } from "../ui/Shell";
 import { Timeline } from "../ui/Timeline";
 import { TransactionPanel } from "../ui/TransactionPanel";
 import { TransactionRow } from "../ui/TransactionRow";
+import { NewUser } from "./home/NewUser";
+import { PastDetails, PastHero, PastRibbon } from "./home/PastDay";
 
 const WEIGHT: Record<HeroState, number> = { normal: 700, warm: 500, over: 400, exhausted: 300, setup: 300 };
 const TIP_TONE: Record<HeroState, string> = { normal: "text-success", warm: "text-success", over: "text-danger", exhausted: "text-warning", setup: "text-text2" };
@@ -25,11 +28,21 @@ export function Home() {
   const wide = useWide();
   const b = budget.data;
   const first = profile.data?.fullName?.trim().split(/\s+/)[0];
-  const hello = b ? greeting(new Date(), b.timezone) : "Welcome";
+  const setup = b?.health === "unconfigured";
+  const hello = b && !setup ? greeting(new Date(), b.timezone) : "Welcome";
+
+  // The day being looked back at. It belongs to this visit: following any link to Home shows today again.
+  const visit = useLocation().key;
+  const navigate = useNavigate();
+  const [picked, setPicked] = useState<{ day: LocalDate; visit: string }>();
+  const past = b && !setup && picked?.visit === visit && picked.day < b.today && picked.day.slice(0, 7) === b.today.slice(0, 7) ? picked.day : undefined;
+  const pick = (day: LocalDate) => setPicked({ day, visit });
+  const move = (n: number) => () => { if (past && (n > 0 || !past.endsWith("-01"))) pick(addDays(past, n)); };
+  useKeys(past ? { t: () => setPicked(undefined), arrowleft: move(-1), arrowright: move(1) } : {});
 
   return (
-    <Shell kicker={b && longDate(b.today)} title={first ? `${hello}, ${first}` : hello} home
-      actions={wide && b && <Link to="/transactions" className="glass flex h-11 items-center px-4 text-[13px] font-semibold" style={{ borderRadius: 999 }}>{monthTitle(b.today.slice(0, 7))}</Link>}
+    <Shell kicker={past && wide ? "Viewing a past day" : b && longDate(b.today)} title={past && wide ? `Home · ${weekdayDate(past)}` : setup && wide ? "Home" : first ? `${hello}, ${first}` : hello} home={!past}
+      actions={wide && b && !past && !setup && <Link to="/transactions" className="glass flex h-11 items-center px-4 text-[13px] font-semibold" style={{ borderRadius: 999 }}>{monthTitle(b.today.slice(0, 7))}</Link>}
       onAdd={() => setAdding(true)}>
       {budget.isError && !b ? (
         <div role="alert" className="glass flex flex-col items-start gap-3 p-6">
@@ -37,8 +50,10 @@ export function Home() {
           <p className="text-small text-text2">{budget.error.message}</p>
           <button type="button" className="btn btn-outline" onClick={() => void budget.refetch()}>Try again</button>
         </div>
+      ) : b && setup ? (
+        <NewUser name={first} onAdd={() => (wide ? navigate("/transactions", { state: { add: "expense" } }) : setAdding(true))} />
       ) : b ? (
-        <Dashboard key={b.today} b={b} />
+        <Dashboard b={b} past={past} onPick={pick} />
       ) : (
         <p role="status" className="glass p-6 text-text2">Loading your budget…</p>
       )}
@@ -47,52 +62,57 @@ export function Home() {
   );
 }
 
-function Dashboard({ b }: { b: BudgetData }) {
-  const [day, setDay] = useState<LocalDate>(b.today);
-  const asOf = day === b.today ? b : computeBudget(b.settings, b.spends, day);
-  const hero = heroView(asOf, b.currency);
-  const short = (m: number) => formatMoneyShort(m, b.currency);
-  const setup = hero.state === "setup";
-
+/** The timeline keeps its place in the tree on past days, so a drag or the keyboard focus survives the change of layout. */
+function Dashboard({ b, past, onPick }: { b: BudgetData; past?: LocalDate; onPick: (day: LocalDate) => void }) {
+  const day = b.timeline.find((d) => d.date === past);
   return (
-    <div className="grid grid-cols-2 gap-4 lg:grid-cols-12 lg:gap-5">
-      <section aria-label="Today" className="glass-raised col-span-2 flex overflow-x-clip flex-wrap items-center justify-center gap-x-7 gap-y-5 p-7 lg:col-span-6 lg:row-span-2">
-        <Visual b={b} state={hero.state} fill={hero.fill} />
-        <div className="flex min-w-60 flex-1 flex-col items-center gap-2 text-center lg:items-start lg:text-left">
-          <p className="text-[15px] font-medium text-text2">{day === b.today ? hero.label : `${hero.label.replace("today", "that day")} · ${shortDate(day)}`}</p>
-          <p className="num amt text-[clamp(40px,4.4vw,60px)] leading-tight tracking-tight" style={{ fontWeight: WEIGHT[hero.state], color: hero.state === "over" ? "var(--color-danger)" : undefined }} aria-live="polite">
-            <Rolling text={hero.amount} testId="hero-remaining" />
-          </p>
-          <p className="amt text-small text-text2">{hero.detail}</p>
-          {setup ? (
-            <Link to="/settings/budget" className="btn mt-2">Finish setup</Link>
-          ) : (
-            hero.tip && <p className={`glass amt mt-1 px-3 py-2 text-caption font-semibold ${TIP_TONE[hero.state]}`} style={{ borderRadius: 16 }}>{hero.state === "normal" || hero.state === "warm" ? `↗ ${hero.tip}` : hero.tip}</p>
-          )}
-          {!setup && (
-            <dl className="mt-3 text-left flex flex-wrap gap-x-6 gap-y-3">
-              {[
-                ["Days left", String(asOf.daysRemaining)],
-                ["Pocket left · start of today", short(Math.max(0, asOf.poolRemaining + asOf.spentToday))],
-                ["Pool", short(b.pool)],
-              ].map(([k, v]) => (
-                <div key={k}><dt className="text-caption text-muted">{k}</dt><dd className={`num text-h3 font-bold ${k === "Days left" ? "" : "amt"}`}>{v}</dd></div>
-              ))}
-            </dl>
-          )}
+    <>
+      {past && <PastRibbon b={b} day={past} onBack={() => onPick(b.today)} />}
+      <div className={`grid grid-cols-2 gap-4 lg:gap-5 ${day ? "max-lg:pb-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]" : "lg:grid-cols-12"}`}>
+        {day ? <PastHero b={b} day={day} /> : <Today b={b} />}
+        <div className={`col-span-2 grid min-w-0 ${day ? "lg:col-span-1" : "lg:col-span-6"}`}>
+          <Timeline days={b.timeline} today={b.today} selected={past ?? b.today} onSelect={onPick} currency={b.currency}>
+            {day && <PastDetails b={b} day={day} />}
+          </Timeline>
         </div>
-      </section>
-
-      <div className="col-span-2 grid min-w-0 lg:col-span-6">
-        <Timeline days={b.timeline} today={b.today} selected={day} onSelect={setDay} currency={b.currency} />
+        {!day && (
+          <>
+            <Income b={b} />
+            <Tile label="Emergency fund" value={formatMoneyShort(b.emergencyRemaining, b.currency)} note={b.emergencyUsed > 0 ? `${formatMoneyShort(b.emergencyUsed, b.currency)} used this month` : "Untouched · used only if pocket money runs out"} />
+            <WhereItWent b={b} />
+            <NextUp b={b} />
+            <Recent b={b} />
+          </>
+        )}
       </div>
-      <Income b={b} />
-      <Tile label="Emergency fund" value={short(b.emergencyRemaining)} note={b.emergencyUsed > 0 ? `${short(b.emergencyUsed)} used this month` : "Untouched · used only if pocket money runs out"} />
+    </>
+  );
+}
 
-      <WhereItWent b={b} />
-      <NextUp b={b} />
-      <Recent b={b} />
-    </div>
+function Today({ b }: { b: BudgetData }) {
+  const hero = heroView(b, b.currency);
+  const short = (m: number) => formatMoneyShort(m, b.currency);
+  return (
+    <section aria-label="Today" className="glass-raised col-span-2 flex overflow-x-clip flex-wrap items-center justify-center gap-x-7 gap-y-5 p-7 lg:col-span-6 lg:row-span-2">
+      <Visual b={b} state={hero.state} fill={hero.fill} />
+      <div className="flex min-w-60 flex-1 flex-col items-center gap-2 text-center lg:items-start lg:text-left">
+        <p className="text-[15px] font-medium text-text2">{hero.label}</p>
+        <p className="num amt text-[clamp(40px,4.4vw,60px)] leading-tight tracking-tight" style={{ fontWeight: WEIGHT[hero.state], color: hero.state === "over" ? "var(--color-danger)" : undefined }} aria-live="polite">
+          <Rolling text={hero.amount} testId="hero-remaining" />
+        </p>
+        <p className="amt text-small text-text2">{hero.detail}</p>
+        {hero.tip && <p className={`glass amt mt-1 px-3 py-2 text-caption font-semibold ${TIP_TONE[hero.state]}`} style={{ borderRadius: 16 }}>{hero.state === "normal" || hero.state === "warm" ? `↗ ${hero.tip}` : hero.tip}</p>}
+        <dl className="mt-3 text-left flex flex-wrap gap-x-6 gap-y-3">
+          {[
+            ["Days left", String(b.daysRemaining)],
+            ["Pocket left · start of today", short(Math.max(0, b.poolRemaining + b.spentToday))],
+            ["Pool", short(b.pool)],
+          ].map(([k, v]) => (
+            <div key={k}><dt className="text-caption text-muted">{k}</dt><dd className={`num text-h3 font-bold ${k === "Days left" ? "" : "amt"}`}>{v}</dd></div>
+          ))}
+        </dl>
+      </div>
+    </section>
   );
 }
 
@@ -105,7 +125,6 @@ function Visual({ b, state, fill }: { b: BudgetData; state: HeroState; fill: num
   const categories = useCategories();
   const rows = useMemo(() => (transactions.data && categories.data ? pocketSpendByCategory(transactions.data, categories.data) : []), [transactions.data, categories.data]);
   const colors = useMemo(() => new Map(categories.data?.map((c) => [c.id, c.color])), [categories.data]);
-  if (state === "setup") return <Orb state={state} fill={fill} />;
   const shown = hero === "alternate" ? (Math.floor(Date.parse(b.today) / 86_400_000) % 2 ? "galaxy" : "orb") : hero;
   return (
     <div className={`relative flex flex-col items-center gap-2.5 ${shown === "galaxy" ? "w-full" : ""}`}>

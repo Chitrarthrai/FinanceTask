@@ -1,6 +1,6 @@
 import { addMonthsClamped, isLocalDate, type LocalDate } from "./dates";
 
-export type Frequency = "daily" | "weekly" | "monthly";
+export type Frequency = "daily" | "weekly" | "monthly" | "yearly";
 export interface RecurrenceRule {
   frequency: Frequency;
   anchorDate: LocalDate;
@@ -28,12 +28,13 @@ export function nextOccurrence(rule: RecurrenceRule, after: LocalDate): LocalDat
   if (!isLocalDate(after)) throw new RangeError(`Invalid LocalDate: ${after}`);
   if (after < anchor) return anchor;
 
-  if (frequency === "monthly") {
+  if (frequency === "monthly" || frequency === "yearly") {
+    const months = frequency === "monthly" ? 1 : 12;
     const [ay, am] = anchor.split("-").map(Number) as [number, number];
     const [by, bm] = after.split("-").map(Number) as [number, number];
-    let k = Math.max(1, (by - ay) * 12 + (bm - am));
-    while (addMonthsClamped(anchor, k) <= after) k++;
-    return addMonthsClamped(anchor, k);
+    let k = Math.max(1, Math.floor(((by - ay) * 12 + (bm - am)) / months));
+    while (addMonthsClamped(anchor, k * months) <= after) k++;
+    return addMonthsClamped(anchor, k * months);
   }
   const step = frequency === "daily" ? 1 : 7;
   const diff = dayNumber(after) - dayNumber(anchor);

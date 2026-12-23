@@ -2,7 +2,7 @@ import type { PGlite, Transaction } from "@electric-sql/pglite";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { asAnon, asUser, createAuthUser, createTestDb } from "./harness";
 
 const A = "aaaaaaaa-0000-4000-8000-00000000000a";
@@ -23,6 +23,7 @@ let db: PGlite;
 beforeEach(async () => {
   db = await createTestDb();
 });
+afterEach(() => db.close());
 
 async function signUp(id: string, timezone?: string): Promise<void> {
   await createAuthUser(db, { id, email: `${id}@test.local` });
@@ -123,7 +124,7 @@ async function ruleDates(ruleId: string): Promise<string[]> {
 }
 
 describe("handle_new_user", () => {
-  it("creates 1 profile, 1 budget_settings row and the 9 default categories", async () => {
+  it("creates 1 profile, 1 budget_settings row and the default categories", async () => {
     await createAuthUser(db, { id: A, email: "a@test.local" });
     expect(await count(db, "select * from public.profiles where id = $1", [A])).toBe(1);
     const bs = await db.query(
@@ -147,15 +148,18 @@ describe("handle_new_user", () => {
       [A],
     );
     expect(cats.rows).toEqual([
-      { name: "Entertainment", kind: "pocket" },
+      { name: "Bills", kind: "pocket" },
+      { name: "Electricity", kind: "variable" },
       { name: "Food", kind: "pocket" },
+      { name: "Fun", kind: "pocket" },
+      { name: "Groceries", kind: "pocket" },
       { name: "Health", kind: "pocket" },
+      { name: "Internet", kind: "variable" },
       { name: "Other", kind: "pocket" },
       { name: "Rent", kind: "fixed" },
       { name: "Salary", kind: "income" },
       { name: "Shopping", kind: "pocket" },
       { name: "Transport", kind: "pocket" },
-      { name: "Utilities", kind: "variable" },
     ]);
   });
 
@@ -621,7 +625,7 @@ describe("cron migration (against a pg_cron stub; the real extension is hosted-o
 });
 
 describe("function privileges", () => {
-  it("anon can execute no public function; authenticated only get_month_summary", async () => {
+  it("anon can execute no public function; authenticated only two, which run with their own rights", async () => {
     const callable = async (role: string) =>
       (
         await db.query<{ proname: string }>(
@@ -633,7 +637,7 @@ describe("function privileges", () => {
         )
       ).rows.map((r) => r.proname);
     expect(await callable("anon")).toEqual([]);
-    expect(await callable("authenticated")).toEqual(["get_month_summary"]);
+    expect(await callable("authenticated")).toEqual(["delete_category", "get_month_summary"]);
     expect(await callable("service_role")).toEqual([
       "process_recurring_rules",
       "purge_soft_deleted",
@@ -655,13 +659,18 @@ describe("function privileges", () => {
        where n.nspname = 'public' and p.prosecdef order by 1`,
     );
     expect(definers.rows.map((x) => x.proname)).toEqual([
+      "categories_check_limit",
+      "check_category_limit",
       "guard_demo_user",
       "handle_new_user",
       "process_recurring_rules",
       "purge_soft_deleted",
+      "record_budget_version",
       "reset_demo_accounts",
+      "seed_demo_base",
       "seed_demo_data",
       "snapshot_budget_month",
+      "transactions_check_limit",
     ]);
   });
 });

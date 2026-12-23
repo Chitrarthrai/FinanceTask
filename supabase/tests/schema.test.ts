@@ -1,5 +1,5 @@
 import type { PGlite, Transaction } from "@electric-sql/pglite";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { asAnon, asUser, createAuthUser, createTestDb } from "./harness";
 
 const A = "aaaaaaaa-0000-4000-8000-00000000000a";
@@ -12,6 +12,7 @@ let db: PGlite;
 beforeEach(async () => {
   db = await createTestDb();
 });
+afterEach(() => db.close());
 
 /** auth user; the handle_new_user trigger creates the profile, whose time zone we then set. */
 async function signUp(id: string, timezone = "Asia/Kolkata"): Promise<void> {
@@ -468,6 +469,8 @@ describe("account deletion", () => {
     });
     await db.query("insert into public.notifications (user_id, kind, dedupe_key) values ($1, 'budget', 'k')", [A]);
     await db.query("insert into public.ai_usage (user_id, day, count) values ($1, '2026-12-21', 1)", [A]);
+    await db.query("insert into public.month_notes (user_id, month, body) values ($1, '2026-12-01', 'x')", [A]);
+    await db.query("insert into public.payee_names (user_id, upi_id, name) values ($1, 'x@upi', 'X')", [A]);
 
     const tables = (
       await db.query<{ tablename: string }>(
@@ -478,9 +481,12 @@ describe("account deletion", () => {
       "ai_usage",
       "budget_history",
       "budget_settings",
+      "budget_versions",
       "categories",
+      "month_notes",
       "notes",
       "notifications",
+      "payee_names",
       "profiles",
       "push_tokens",
       "recurring_rules",

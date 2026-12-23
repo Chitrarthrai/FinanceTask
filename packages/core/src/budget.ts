@@ -3,7 +3,16 @@ import { daysInMonth, daysRemainingInclusive, monthOf, type LocalDate } from "./
 
 export interface BudgetLine {
   name: string;
+  /** Per month. For a yearly cost, the share held back each month. */
   amount: Minor;
+  /** The whole amount of a cost paid once a year. */
+  yearly?: Minor;
+  /** 1 to 31; in a shorter month, its last day. */
+  dueDay?: number;
+  /** 1 to 12, for a yearly cost. */
+  dueMonth?: number;
+  /** The category its payments are filed under. */
+  categoryId?: string;
 }
 export type Savings = { mode: "percent"; value: number } | { mode: "amount"; value: Minor };
 export interface BudgetSettings {
@@ -17,6 +26,8 @@ export interface SpendEntry {
   amount: Minor;
   localDate: LocalDate;
   countsAgainstPocket: boolean;
+  /** How it counted up to and including `until`, when its category has changed group since. */
+  countedBefore?: { until: LocalDate; counts: boolean }[];
 }
 export type BudgetHealth = "unconfigured" | "healthy" | "at_risk" | "critical";
 export interface BudgetResult {

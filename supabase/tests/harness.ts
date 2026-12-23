@@ -16,11 +16,9 @@ export function migrationFiles(): string[] {
     .sort();
 }
 
-/** A fresh in-memory Postgres with the Supabase stubs and every migration applied. */
-export async function createTestDb(): Promise<PGlite> {
-  const db = new PGlite();
-  await db.exec(readFileSync(join(testsDir, "stubs.sql"), "utf8"));
-  for (const file of migrationFiles()) {
+/** Applies migration files in order. */
+export async function migrate(db: PGlite, files: string[]): Promise<void> {
+  for (const file of files) {
     try {
       await db.exec(readFileSync(join(migrationsDir, file), "utf8"));
     } catch (err) {
@@ -28,7 +26,30 @@ export async function createTestDb(): Promise<PGlite> {
       throw new Error(`migration ${file} failed: ${message}`);
     }
   }
+}
+
+/** An in-memory Postgres with only the Supabase stubs. */
+export async function createEmptyDb(): Promise<PGlite> {
+  const db = new PGlite();
+  await db.exec(readFileSync(join(testsDir, "stubs.sql"), "utf8"));
   return db;
+}
+
+let migrated: Promise<File | Blob> | undefined;
+
+/**
+ * A fresh in-memory Postgres with the Supabase stubs and every migration applied.
+ * The migrations run once per test file; each test starts from a copy of the result.
+ */
+export async function createTestDb(): Promise<PGlite> {
+  migrated ??= (async () => {
+    const db = await createEmptyDb();
+    await migrate(db, migrationFiles());
+    const copy = await db.dumpDataDir("none");
+    await db.close();
+    return copy;
+  })();
+  return PGlite.create({ loadDataDir: await migrated });
 }
 
 async function withRole<T>(

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useCategories, useDeleteTransaction, useRestoreTransaction, useTransactions, type BudgetData, type Transaction } from "@financetask/api";
-import { dayTitle, formatMoney, groupByDay, monthTitle, shiftMonth } from "@financetask/core";
+import { dayTitle, errorText, formatMoney, groupByDay, monthTitle, shiftMonth } from "@financetask/core";
 import { FlatList, View } from "react-native";
 import { Button, Card, IconButton, Loaded, T } from "../ui/kit";
 import { TransactionRow } from "../ui/TransactionRow";
@@ -40,7 +40,7 @@ export function MoneyScreen({ b }: { b: BudgetData }) {
           <T font="semibold" accessibilityLiveRegion="polite">{monthTitle(month)}</T>
           <IconButton icon="next" label="Next month" disabled={month >= thisMonth} onPress={() => setMonth(shiftMonth(month, 1))} />
         </View>
-        {remove.isError && <T accessibilityRole="alert" className="text-small text-danger">{`Couldn't delete it. ${remove.error.message}`}</T>}
+        {remove.isError && <T accessibilityRole="alert" className="text-small text-danger">{`Couldn't delete it. ${errorText(remove.error, "Try again.")}`}</T>}
       </View>
       <Loaded query={list} what="your transactions">
         {(data) => (

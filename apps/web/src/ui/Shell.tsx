@@ -79,7 +79,7 @@ export function Shell({ kicker, title, actions, home, back, onAdd, onNew, childr
             <Link to="/" className="group whitespace-nowrap text-[13px] font-semibold max-sm:order-first max-sm:flex max-sm:basis-full max-sm:justify-center">
               <span className="glass flex h-9 items-center gap-2 px-3.5" style={{ borderRadius: 999 }}>
               <span className="size-2.5 rounded-full bg-primary" style={{ boxShadow: "0 0 8px var(--color-primary)" }} aria-hidden="true" />
-              <span><span className="num amt">{b.remainingToday < 0 ? hero.amount.replace("−", "") : formatMoney(b.remainingToday, b.currency)}</span> {b.remainingToday < 0 ? "over today" : "left today"}</span>
+              <span><span className="num amt">{formatMoney(Math.abs(b.remainingToday), b.currency)}</span> {b.remainingToday < 0 ? "over today" : "left today"}</span>
               </span>
             </Link>
           )}

@@ -36,7 +36,30 @@ export function dueLabel(iso: string | null, timeZone: string, today: LocalDate)
   return `${d < today ? "Overdue · " : ""}${day} · ${clock(iso, timeZone)}`;
 }
 
-export const errorText = (e: unknown, fallback: string) => (e instanceof Error && e.message ? e.message : fallback);
+const NO_CONNECTION = /failed to fetch|load failed|networkerror|network request failed|fetch failed/i;
+
+const BY_CODE: [RegExp, string][] = [
+  [/^(23514|22\d{3}|23502)$/, "The server didn't accept one of the values. Check them and try again."],
+  [/^(PGRST30\d|bad_jwt|session_|refresh_token_)/, "Your sign-in has ended. Sign in again."],
+  [/^over_/, "Too many tries. Wait a minute, then try again."],
+  [/^weak_password$/, "That password is too easy to guess. Choose a stronger one."],
+  [/^same_password$/, "That is already your password. Choose a new one."],
+  [/^(user_already_exists|email_exists)$/, "That email already has an account. Sign in instead."],
+  [/^email_address_/, "Check the email address."],
+];
+
+/** What to tell a person about a failure. Browser and server wording never reaches the screen, unless marked `plain`. */
+export function errorText(e: unknown, fallback: string): string {
+  if (!(e instanceof Error) || !e.message) return fallback;
+  if (NO_CONNECTION.test(e.message)) return "Check your connection and try again.";
+  const { code, status, plain } = e as { code?: unknown; status?: unknown; plain?: boolean };
+  if (plain || (e.name !== "ApiError" && status === undefined && code === undefined)) return e.message;
+  if (Number(status) >= 500) return "The server had a problem. Try again in a minute.";
+  const known = BY_CODE.find(([codes]) => codes.test(String(code ?? "")));
+  if (known) return known[1];
+  if (status === 401) return "Your sign-in has ended. Sign in again.";
+  return status === 404 ? "It isn't there any more. Reload the page." : fallback;
+}
 
 export function greeting(now: Date, timeZone: string): string {
   const hour = Number(toLocalTime(now, timeZone).slice(0, 2));

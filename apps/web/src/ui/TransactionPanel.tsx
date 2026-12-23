@@ -31,6 +31,9 @@ export function TransactionPanel({ editing, draft, kept, inline, defaultDate, cu
   const id = useId();
   const today = toLocalDate(new Date(), timeZone);
   const dialog = useRef<HTMLDialogElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const amountRef = useRef<HTMLInputElement>(null);
+  const entryId = useRef<string>(undefined); // the same for every try at saving one entry
   const categories = useCategories();
   const repeats = useRepeats();
   const recent = useTransactions(today.slice(0, 7));
@@ -71,11 +74,19 @@ export function TransactionPanel({ editing, draft, kept, inline, defaultDate, cu
     if (editing) onKeep?.(same(full, base) ? null : full);
   };
 
-  useEffect(() => dialog.current?.showModal(), []);
-
   const options = forType(categories.data ?? [], v.type);
   const categoryId = v.categoryId === undefined ? guessCategory(v.title, v.type, recent.data ?? [], options) : v.categoryId;
   const category = options.find((c) => c.id === categoryId);
+  const adding = !editing;
+  useEffect(() => {
+    if (inline) heading.current?.focus({ preventScroll: true });
+    else {
+      dialog.current?.showModal();
+      if (adding) amountRef.current?.focus();
+    }
+  }, [inline, adding]);
+  // On a phone the categories are one long strip: bring the chosen one into view.
+  useEffect(() => { dialog.current?.querySelector("fieldset .strip input:checked")?.closest("label")?.scrollIntoView?.({ block: "nearest", inline: "center" }); }, [options.length]);
   const monthly = v.monthly ?? Boolean(rule);
   const next = nextOccurrence({ frequency: "monthly", anchorDate: v.date }, v.date > today ? v.date : today);
   const checked = toInput({ ...v, categoryId }, today, timeZone, editing);
@@ -93,7 +104,7 @@ export function TransactionPanel({ editing, draft, kept, inline, defaultDate, cu
     const date = v.date;
     let tx: Transaction;
     try {
-      tx = editing ? await update.mutateAsync({ id: editing.id, input }) : await create.mutateAsync(input);
+      tx = editing ? await update.mutateAsync({ id: editing.id, input }) : await create.mutateAsync({ ...input, id: (entryId.current ??= crypto.randomUUID()) });
     } catch {
       return; // shown below; the form keeps what was typed
     }
@@ -126,7 +137,7 @@ export function TransactionPanel({ editing, draft, kept, inline, defaultDate, cu
   const form = failed ? <RepeatFailed failed={failed} today={today} currency={currency} onDone={onClose} /> : (
     <form onSubmit={submit} onKeyDown={onKeyDown} noValidate className="flex flex-col gap-3.5">
       <div className="flex min-h-8 items-center gap-2">
-        <h2 id={`${id}-title`} className="mr-auto font-semibold">{editing ? "Edit transaction" : `New ${noun}`}</h2>
+        <h2 ref={heading} tabIndex={-1} id={`${id}-title`} className="mr-auto font-semibold">{editing ? "Edit transaction" : `New ${noun}`}</h2>
         <span role="status" className={`text-caption ${status.startsWith("✓") ? "text-success" : "text-text2"}`}>{status}</span>
         {!editing && <span className="text-caption text-text2">{dayName(v.date, today)} · {clock(at.toISOString(), timeZone)}</span>}
         <button type="button" className="round -my-1.5 -mr-2" aria-label="Close" onClick={onClose} disabled={busy}><Icon name="close" /></button>
@@ -138,8 +149,8 @@ export function TransactionPanel({ editing, draft, kept, inline, defaultDate, cu
       <label className="label">
         Amount
         <span className={`flex items-baseline gap-1 text-text ${inline ? "border-b-2 border-primary" : `rounded-[18px] border-2 bg-(--field) px-3.5 py-1 ${wrong?.amount ? "border-danger" : "border-primary"}`}`}>
-          <span className={`num text-[26px] ${income ? "text-success" : "text-text2"}`} aria-hidden="true">{income ? "+" : ""}{symbolOf(currency)}</span>
-          <input autoFocus={!inline && !editing} inputMode="decimal" autoComplete="off" placeholder="0" className={`num amt w-full min-w-0 bg-transparent font-bold leading-tight outline-none ${inline ? "text-[38px]" : "text-[32px]"}`} value={v.amount} onChange={(e) => set({ amount: e.target.value })} aria-invalid={Boolean(wrong?.amount)} aria-describedby={wrong?.amount ? `${id}-amount` : undefined} />
+          <span className={`num whitespace-nowrap text-[26px] ${income ? "text-success" : "text-text2"}`} aria-hidden="true">{income ? "+" : ""}{symbolOf(currency)}</span>
+          <input ref={amountRef} inputMode="decimal" autoComplete="off" placeholder="0" className={`num amt w-full min-w-0 bg-transparent font-bold leading-tight outline-none ${inline ? "text-[38px]" : "text-[32px]"}`} value={v.amount} onChange={(e) => set({ amount: e.target.value })} aria-invalid={Boolean(wrong?.amount)} aria-describedby={wrong?.amount ? `${id}-amount` : undefined} />
         </span>
         {editing && minor !== editing.amount && <span className="amt text-caption text-warning">● Changed · was {formatMoney(editing.amount, currency)}</span>}
       </label>
@@ -153,7 +164,7 @@ export function TransactionPanel({ editing, draft, kept, inline, defaultDate, cu
 
       <fieldset className="min-w-0">
         <legend className="mb-1.5 text-[13px] font-medium text-text2">Category</legend>
-        {categories.isError && <p className="text-[13px] text-danger">Couldn't load categories. You can still save without one.</p>}
+        {categories.isError && !categories.data && <p className="text-[13px] text-danger">Couldn't load categories. You can still save without one.</p>}
         <CategoryChips name={`${id}-cat`} options={options} value={categoryId} onChange={(c) => set({ categoryId: c })} className={inline ? "flex-wrap" : "strip -mx-4 px-4 py-1"} />
       </fieldset>
 
@@ -191,7 +202,7 @@ export function TransactionPanel({ editing, draft, kept, inline, defaultDate, cu
       </div>
       {editing && <label className="label">Notes<textarea className="field" rows={2} maxLength={500} placeholder="Optional" value={v.notes} onChange={(e) => set({ notes: e.target.value })} /></label>}
 
-      {repeat.isError && dirty && <p role="alert" className="text-[13px] text-danger">Everything else is saved, but the repeat didn't change. {repeat.error.message}</p>}
+      {repeat.isError && dirty && <p role="alert" className="text-[13px] text-danger">Everything else is saved, but the repeat didn't change. {errorText(repeat.error, "Try again.")}</p>}
       {(create.error ?? update.error) && <p role="alert" className="text-[13px] text-danger">Not saved. {errorText(create.error ?? update.error, "Check your connection and try again.")}</p>}
       <div className="flex gap-2">
         <button type="submit" className="btn min-w-0 flex-1" disabled={busy}>

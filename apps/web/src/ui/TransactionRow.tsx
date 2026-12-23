@@ -22,13 +22,18 @@ export function TransactionRow({ t, category, currency, timeZone, when, repeats,
   onOpen?: () => void;
 }) {
   const saving = t.id.startsWith("temp-");
-  const meta = [category?.name ?? "No category", paymentLabel(t.paymentMethod), when ?? clock(t.occurredAt, timeZone)].filter(Boolean).join(" · ");
+  const bill = t.type === "expense" && (category?.kind === "fixed" || category?.kind === "variable");
+  // A category that didn't load is left out: saying "No category" would be wrong.
+  const name = category?.name ?? (t.categoryId ? null : "No category");
+  const what = [bill && name === t.title ? null : name, bill && "Not pocket money"].filter(Boolean).join(" · ");
+  const how = [paymentLabel(t.paymentMethod), when ?? clock(t.occurredAt, timeZone)].filter(Boolean).join(" · ");
   const body = (
     <>
       <span className="bead size-7" style={{ "--c": categoryColor(category?.color ?? null) } as React.CSSProperties} aria-hidden="true" />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-small font-semibold">{t.title}</span>
-        <span className="truncate text-caption text-text2">{meta}</span>
+        {/* On a phone there is no room for both, and why a bill isn't counted matters more than how it was paid. */}
+        <span className={`truncate text-caption text-text2 ${bill ? "max-sm:whitespace-normal" : ""}`}>{what}{how && <span className={bill ? "max-sm:hidden" : ""}>{what && " · "}{how}</span>}</span>
       </span>
       <span className="flex flex-none flex-wrap items-center justify-end gap-1.5 max-sm:max-w-[34%]">
         {flag === "draft" && <Tag tone="var(--past)">Draft</Tag>}
@@ -45,7 +50,7 @@ export function TransactionRow({ t, category, currency, timeZone, when, repeats,
   );
   const row = `flex min-h-[58px] w-full items-center gap-3 py-1.5 text-left ${selected ? "rounded-[14px] bg-(--pill) px-2.5 shadow-[inset_0_0_0_2px_var(--color-primary)]" : "border-t border-border"} ${fresh ? "pop" : ""}`;
   return onOpen && !saving ? (
-    <button type="button" className={`${row} cursor-pointer`} aria-pressed={selected} onClick={onOpen}>{body}</button>
+    <button type="button" className={`${row} cursor-pointer`} aria-pressed={selected} data-tx={t.id} onClick={onOpen}>{body}</button>
   ) : (
     <div className={row}>{body}</div>
   );

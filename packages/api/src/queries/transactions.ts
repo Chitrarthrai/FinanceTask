@@ -38,6 +38,7 @@ export async function createTransaction(client: ApiClient, input: TransactionInp
   if (!auth.user) throw new ApiError("Not signed in", { status: 401 });
 
   const row: TransactionInsert = {
+    ...(v.id ? { id: v.id } : {}),
     user_id: auth.user.id, // no column default; RLS with check requires it
     ...toColumns(v),
     receipt_path: v.receiptPath ?? null,
@@ -47,6 +48,8 @@ export async function createTransaction(client: ApiClient, input: TransactionInp
     .insert(row as Database["public"]["Tables"]["transactions"]["Insert"])
     .select("*")
     .single();
+  // An earlier try did arrive and only its answer was lost.
+  if (v.id && res.error?.code === "23505") return updateTransaction(client, v.id, v);
   return toTransaction(unwrap(res));
 }
 

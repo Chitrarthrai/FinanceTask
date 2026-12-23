@@ -3,7 +3,7 @@ import { createElement, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { ApiProvider, useBudget, useCreateTransaction, useDeleteTransaction, useTransactions } from "./hooks";
+import { ApiProvider, untilNextDay, useBudget, useCreateTransaction, useDeleteTransaction, useTransactions } from "./hooks";
 import { makeFakeClient } from "./fakeClient";
 import type { Transaction } from "./mappers";
 
@@ -129,5 +129,15 @@ describe("useBudget", () => {
     const { result } = renderHook(() => useBudget("2026-12-21"), { wrapper });
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(result.current.error).toMatchObject({ name: "ApiError", status: 401 });
+  });
+});
+
+describe("untilNextDay", () => {
+  const data = { today: "2026-12-24", timezone: "Asia/Kolkata" };
+  it("waits until just after midnight in the profile's time zone", () => {
+    expect(untilNextDay(data, new Date("2026-12-24T18:28:00Z"))).toBe(121_000); // 23:58 in India
+  });
+  it("tries every minute while the day shown is already over", () => {
+    expect(untilNextDay(data, new Date("2026-12-24T18:31:00Z"))).toBe(60_000);
   });
 });

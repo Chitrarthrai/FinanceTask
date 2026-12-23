@@ -1,13 +1,15 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { toSpendEntry, useBudget, useCategories, useDeleteTransaction, useRepeats, useRestoreTransaction, useTransactions, type BudgetData, type Transaction } from "@financetask/api";
 import { clock, computeBudget, dayTitle, daysUnderBudget, errorText, formatMoney, fromMinor, groupByDay, monthName, monthRange, monthTitle, paymentLabel, shiftMonth, shortDate, withoutSpend, type CurrencyCode } from "@financetask/core";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { download, toCsv } from "../lib/csv";
+import { useRowDrafts } from "../lib/rowDrafts";
 import { useKeys } from "../lib/useKeys";
 import { useWide } from "../lib/useWide";
 import { AddLine, type Start } from "../ui/AddLine";
 import type { Draft, EntryType } from "../ui/entry";
 import { Icon } from "../ui/Icon";
+import { Notice } from "../ui/Notice";
 import { PickSelect } from "../ui/Pick";
 import { ReceiptViewer } from "../ui/Receipt";
 import { RepeatFailed, type FailedRepeat } from "../ui/RepeatFailed";
@@ -46,11 +48,13 @@ export function Transactions() {
   const [panel, setPanel] = useState<Transaction | null>(null);
   const [adding, setAdding] = useState<{ draft?: Draft } | null>(null); // the phone sheet
   const [start, setStart] = useState<Start | null>(null); // the desktop add line
-  const [drafts, setDrafts] = useState<Record<string, EditValues>>({});
+  const [drafts, setDrafts] = useRowDrafts();
   const [fresh, setFresh] = useState<string>();
   const [failed, setFailed] = useState<FailedRepeat | null>(null);
   const [undo, setUndo] = useState<{ t: Transaction; detail: string } | null>(null);
   const [viewing, setViewing] = useState<string | null>(null);
+  const [landed, setLanded] = useState<Transaction | null>(null); // the last one saved, in case this list doesn't show it
+  const onStarted = useCallback(() => setStart(null), []);
 
   // The rail, the N and I keys and the command bar arrive with something to add, or a transaction to open.
   const { state, pathname, search: query } = useLocation();
@@ -65,8 +69,11 @@ export function Transactions() {
     navigate(pathname + query, { replace: true, state: null });
   }, [asks, found, navigate, pathname, query, wide]);
 
-  const go = (to: string) => { setPanel(null); setFailed(null); setParams(to === thisMonth ? {} : { month: to }); };
-  const open = (t: Transaction | null) => { setPanel(t); setFailed(null); };
+  const go = (to: string) => { setLanded(null); open(null); setParams(to === thisMonth ? {} : { month: to }); };
+  const open = (t: Transaction | null) => { setPanel(t); setFailed(null); if (remove.isError) remove.reset(); };
+  /** After a panel closes the keyboard carries on from its row. */
+  const focusRow = (id?: string) => requestAnimationFrame(() => (document.querySelector<HTMLElement>(`[data-tx="${id}"]`) ?? document.getElementById("transactions"))?.focus({ preventScroll: true }));
+  const close = () => { focusRow(panel?.id); open(null); };
   const keep = (id: string, v: EditValues | null) => setDrafts((d) => {
     const next = { ...d };
     if (v) next[id] = v;
@@ -86,27 +93,34 @@ export function Transactions() {
 
   const all = (list.data ?? []).filter((t) => t.reviewStatus !== "rejected");
   const q = search.trim().toLowerCase();
-  const shown = all.filter(
-    (t) =>
-      (type === "all" || t.type === type) &&
-      (!category || (category === "none" ? t.categoryId === null : t.categoryId === category)) &&
-      (!source || t.source === source) &&
-      (!q || [t.title, t.notes, String(fromMinor(t.amount)), fromMinor(t.amount).toFixed(2)].some((s) => s?.toLowerCase().includes(q.replace(/^₹|(?<=\d),(?=\d)/g, "")))),
-  );
+  const matches = (t: Transaction) =>
+    (type === "all" || t.type === type) &&
+    (!category || (category === "none" ? t.categoryId === null : t.categoryId === category)) &&
+    (!source || t.source === source) &&
+    (!q || [t.title, t.notes, String(fromMinor(t.amount)), fromMinor(t.amount).toFixed(2)].some((s) => s?.toLowerCase().includes(q.replace(/^₹|(?<=\d),(?=\d)/g, ""))));
+  const shown = all.filter(matches);
   const filtered = Boolean(q || category || source || type !== "all");
   const clear = () => { setSearch(""); setType("all"); setCategory(""); setSource(""); };
+  // Only worth saying when it can't be seen right now; filters chosen later are the user's own doing.
+  const land = (t: Transaction) => setLanded(t.localDate.slice(0, 7) !== month || !matches(t) ? t : null);
+  const saved = (t: Transaction) => { setFresh(t.id); land(t); };
+  const elsewhere = landed && (landed.localDate.slice(0, 7) !== month ? "month" : !matches(landed) ? "filter" : null);
+  const bills = all.filter((t) => t.reviewStatus === "approved" && t.type === "expense" && ["fixed", "variable"].includes(byId.get(t.categoryId ?? "")?.kind ?? "")).reduce((s, t) => s + t.amount, 0);
   const receipts = all.filter((t) => t.receiptPath);
 
   const onDelete = async (t: Transaction) => {
+    const at = shown.findIndex((s) => s.id === t.id);
+    focusRow((shown[at + 1] ?? shown[at - 1])?.id);
     open(null);
+    setLanded(null);
     setUndo(null);
-    keep(t.id, null);
     restore.reset();
     const entry = toSpendEntry(t, new Map(categories.data?.map((c) => [c.id, c.kind])));
     const counts = b && !past && b.health !== "unconfigured" && t.reviewStatus === "approved" && entry.countsAgainstPocket;
     const left = counts ? computeBudget(b.settings, withoutSpend(b.spends, entry), b.today).remainingToday : null;
     try {
       await remove.mutateAsync({ id: t.id, month: t.localDate.slice(0, 7) });
+      keep(t.id, null);
       setUndo({ t, detail: b && left !== null ? (left < 0 ? `Still ${formatMoney(-left, b.currency)} over today` : `Today's left is now ${formatMoney(left, b.currency)}`) : "Today's money doesn't change" });
     } catch {
       // the row comes back and the error shows below
@@ -116,8 +130,9 @@ export function Transactions() {
     if (!undo || restore.isPending) return;
     try {
       await restore.mutateAsync(undo.t.id);
-      setFresh(undo.t.id);
+      saved(undo.t);
       setUndo(null);
+      focusRow(undo.t.id);
     } catch {
       // the toast stays, with "Try again"
     }
@@ -136,7 +151,8 @@ export function Transactions() {
       currency: b.currency, paid_with: paymentLabel(t.paymentMethod) ?? "", source: SOURCES[t.source], notes: t.notes ?? "",
     }))));
   };
-  const loadError = budget.error ?? list.error;
+  // A failed refresh keeps what is already on screen.
+  const loadError = (!b && budget.error) || (!list.data && list.error);
   const m = past ? closed.data : b;
   const pocket = m && m.spentBeforeToday + m.spentToday;
   const categoryName = category === "none" ? "No category" : (byId.get(category)?.name ?? "All");
@@ -168,12 +184,12 @@ export function Transactions() {
       )}
 
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_440px]">
-        <section className="flex min-w-0 flex-col gap-3.5" aria-label="Transactions">
+        <section className="flex min-w-0 flex-col gap-3.5 outline-none" aria-label="Transactions" id="transactions" tabIndex={-1}>
           {wide && b && (
             <AddLine
-              key={month} start={start} categories={categories.data ?? []} past={history} spent={spent} defaultDate={past ? lastDay : undefined}
+              start={start} onStarted={onStarted} categories={categories.data ?? []} past={history} spent={spent} defaultDate={past ? lastDay : undefined}
               hint={past ? `Adding to ${monthName(month)} because you are viewing ${monthName(month)}` : "Amount first, then what. The category is guessed and shown with a tick."}
-              currency={b.currency} timeZone={b.timezone} onAdded={(t) => { setFresh(t.id); open(null); }} onRepeatFailed={(f) => { setPanel(null); setFailed(f); }}
+              currency={b.currency} timeZone={b.timezone} onAdded={(t) => { saved(t); open(null); }} onRepeatFailed={(f) => { setPanel(null); setFailed(f); }}
             />
           )}
           <div className="flex flex-wrap items-center gap-2">
@@ -199,11 +215,10 @@ export function Transactions() {
             {wide && exportButton}
           </div>
 
-          {remove.isError && <p role="alert" className="glass p-4 text-small text-danger">Couldn't delete it. {errorText(remove.error, "")}</p>}
           {loadError ? (
             <div role="alert" className="glass flex flex-col items-start gap-3 p-6">
               <p className="font-semibold">Couldn't load your transactions</p>
-              <p className="text-small text-text2">{loadError.message}</p>
+              <p className="text-small text-text2">{errorText(loadError, "Check your connection and try again.")}</p>
               <button type="button" className="btn btn-outline" onClick={() => { void budget.refetch(); void list.refetch(); }}>Try again</button>
             </div>
           ) : !list.data || !b ? (
@@ -240,28 +255,37 @@ export function Transactions() {
         {b && editing && (
           <TransactionPanel
             key={editing.id} inline={wide} editing={editing} kept={drafts[editing.id]} currency={b.currency} timeZone={b.timezone}
-            onClose={() => open(null)} onDelete={(t) => void onDelete(t)} onViewReceipt={(t) => setViewing(t.id)}
-            onSaved={(t) => setPanel(t)}
+            onClose={close} onDelete={(t) => void onDelete(t)} onViewReceipt={(t) => setViewing(t.id)}
+            onSaved={(t) => { setPanel(t); land(t); }}
             onKeep={(v) => keep(editing.id, v)}
           />
         )}
         {b && wide && !editing && (
           <aside className="panel glass" aria-label="Summary">
             {failed ? <RepeatFailed key={failed.tx.id} failed={failed} today={b.today} currency={b.currency} onDone={() => setFailed(null)} />
-              : m ? <MonthSummary b={m} past={past} month={month} count={list.data && all.length} income={list.data && all.filter((t) => t.type === "income" && t.reviewStatus === "approved").reduce((s, t) => s + t.amount, 0)} />
-              : <p role="status" className="text-small text-text2">{closed.isError ? `Couldn't load ${monthName(month)}'s totals. ${closed.error.message}` : "Loading…"}</p>}
+              : m ? <MonthSummary b={m} past={past} month={month} count={list.data && all.length} bills={bills} income={list.data && all.filter((t) => t.type === "income" && t.reviewStatus === "approved").reduce((s, t) => s + t.amount, 0)} />
+              : <p role="status" className="text-small text-text2">{closed.isError ? `Couldn't load ${monthName(month)}'s totals. ${errorText(closed.error, "Try again.")}` : "Loading…"}</p>}
           </aside>
         )}
       </div>
 
       {adding && b && (
-        <TransactionPanel draft={adding.draft} defaultDate={past ? lastDay : undefined} currency={b.currency} timeZone={b.timezone} onClose={() => setAdding(null)} onSaved={(t) => setFresh(t.id)} />
+        <TransactionPanel draft={adding.draft} defaultDate={past ? lastDay : undefined} currency={b.currency} timeZone={b.timezone} onClose={() => setAdding(null)} onSaved={saved} />
       )}
       {viewing && b && (
         <ReceiptViewer list={receipts} id={viewing} currency={b.currency} onMove={setViewing} onClose={() => setViewing(null)} about={(t) => [byId.get(t.categoryId ?? "")?.name ?? "No category", paymentLabel(t.paymentMethod)].filter(Boolean).join(" · ")} />
       )}
       {undo && b && (
-        <UndoToast key={undo.t.id} title={`Deleted “${undo.t.title}” · ${formatMoney(undo.t.amount, b.currency)}`} detail={undo.detail} pending={restore.isPending} failed={restore.isError} onUndo={() => void onUndo()} onEnd={() => setUndo(null)} />
+        <UndoToast key={undo.t.id} title={`Deleted “${undo.t.title}”`} amount={formatMoney(undo.t.amount, b.currency)} detail={undo.detail} pending={restore.isPending} failed={restore.isError} onUndo={() => void onUndo()} onEnd={() => setUndo(null)} />
+      )}
+      {remove.isError ? (
+        <Notice wrong onClose={() => remove.reset()}>Couldn't delete it. {errorText(remove.error, "Try again.")}</Notice>
+      ) : landed && elsewhere && !undo && (
+        elsewhere === "month" ? (
+          <Notice action={`Show ${monthName(landed.localDate.slice(0, 7))}`} onAction={() => { clear(); go(landed.localDate.slice(0, 7)); }} onClose={() => setLanded(null)}>“{landed.title}” is in {monthTitle(landed.localDate.slice(0, 7))}.</Notice>
+        ) : (
+          <Notice action="Clear filters" onAction={() => { clear(); setLanded(null); }} onClose={() => setLanded(null)}>“{landed.title}” is saved, but your filters hide it.</Notice>
+        )
       )}
     </Shell>
   );
@@ -271,7 +295,7 @@ const Line = ({ k, children }: { k: string; children: ReactNode }) => (
   <div className="flex min-h-10 items-center justify-between gap-3 border-t border-border"><dt className="text-small text-text2">{k}</dt><dd className="num amt text-small font-semibold">{children}</dd></div>
 );
 
-function MonthSummary({ b, past, month, income, count }: { b: BudgetData; past: boolean; month: string; income?: number; count?: number }) {
+function MonthSummary({ b, past, month, income, bills, count }: { b: BudgetData; past: boolean; month: string; bills: number; income?: number; count?: number }) {
   const money = (n: number, c: CurrencyCode = b.currency) => (n < 0 ? `−${formatMoney(-n, c)}` : formatMoney(n, c));
   const name = monthName(month);
   const spent = b.spentBeforeToday + b.spentToday;
@@ -290,6 +314,7 @@ function MonthSummary({ b, past, month, income, count }: { b: BudgetData; past: 
       <dl>
         {income !== undefined && <Line k={past ? `Income in ${name}` : "Income"}>{money(income)}</Line>}
         <Line k={`Spent in ${name}`}>{money(spent)}</Line>
+        {bills > 0 && <Line k="Bills, not pocket money">{money(bills)}</Line>}
         {!setup && (past ? (
           <>
             <Line k="Pocket money">{money(b.pool)}</Line>
@@ -298,13 +323,14 @@ function MonthSummary({ b, past, month, income, count }: { b: BudgetData; past: 
           </>
         ) : (
           <>
-            <Line k="Left after today">{money(b.poolRemaining)}</Line>
+            <Line k="Left this month">{money(b.poolRemaining)}</Line>
             <Line k="Today's allowance">{money(b.dailyAllowance)}</Line>
             <Line k="Left today">{money(b.remainingToday)}</Line>
           </>
         ))}
       </dl>
       <p className="text-caption text-text2">{setup ? <>No budget yet. <Link className="link text-caption!" to="/settings/budget">Set it up</Link></> : past ? "Compared with your budget as it is now." : `${b.daysRemaining} ${b.daysRemaining === 1 ? "day" : "days"} left · ${shortDate(b.today)}`}</p>
+      {!setup && !past && (income ?? 0) > b.settings.monthlySalary && <p className="text-caption text-text2">Extra income is recorded but doesn't change your daily amount. That still comes from your budget in Settings.</p>}
       <p className="text-caption text-text2">Pick any row on the left to edit it here.</p>
     </div>
   );

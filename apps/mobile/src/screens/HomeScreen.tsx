@@ -125,7 +125,7 @@ function NextUp({ b }: { b: BudgetData }) {
           </View>
         ))}
       </Loaded>
-      {complete.isError && <T accessibilityRole="alert" className="text-small text-danger">{`Couldn't mark it done. ${complete.error.message}`}</T>}
+      {complete.isError && <T accessibilityRole="alert" className="text-small text-danger">{`Couldn't mark it done. ${errorText(complete.error, "Try again.")}`}</T>}
     </Card>
   );
 }

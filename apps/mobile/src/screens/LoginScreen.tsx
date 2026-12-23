@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { signIn, useApiClient } from "@financetask/api";
+import { errorText } from "@financetask/core";
 import { ScrollView, View } from "react-native";
 import { Button, Card, Field, T } from "../ui/kit";
 import { Orb } from "../ui/Orb";
@@ -18,7 +19,7 @@ export function LoginScreen({ demo }: { demo: { email?: string; password?: strin
     try {
       await signIn(client, e, p);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't sign in");
+      setError(errorText(err, "Couldn't sign in"));
     } finally {
       setBusy(false);
     }

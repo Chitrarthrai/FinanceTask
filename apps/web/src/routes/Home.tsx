@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
-import { pocketSpendByCategory, useBudget, useCategories, useCompleteTask, useOpenTasks, useProfile, useTransactions, type BudgetData } from "@financetask/api";
-import { addDays, dayTitle, dueLabel, formatMoneyShort, greeting, heroView, longDate, monthName, monthTitle, shortDate, weekdayDate, type HeroState, type LocalDate } from "@financetask/core";
+import { pocketSpendByCategory, useBudget, useCategories, useCompleteTask, useOpenTasks, useProfile, useTransactions, type BudgetData, type Transaction } from "@financetask/api";
+import { addDays, dayTitle, dueLabel, errorText, formatMoneyShort, greeting, heroView, longDate, monthName, monthTitle, shortDate, weekdayDate, type HeroState, type LocalDate } from "@financetask/core";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { categoryColor } from "../lib/format";
 import { usePrefs } from "../lib/prefs";
@@ -8,6 +8,7 @@ import { useKeys } from "../lib/useKeys";
 import { useWide } from "../lib/useWide";
 import { Icon } from "../ui/Icon";
 import { MilkyWay } from "../ui/MilkyWay";
+import { Notice } from "../ui/Notice";
 import { Orb } from "../ui/Orb";
 import { Rolling } from "../ui/Rolling";
 import { Shell } from "../ui/Shell";
@@ -25,6 +26,7 @@ export function Home() {
   const budget = useBudget();
   const profile = useProfile();
   const [adding, setAdding] = useState(false);
+  const [landed, setLanded] = useState<Transaction | null>(null); // an entry that went into another month
   const wide = useWide();
   const b = budget.data;
   const first = profile.data?.fullName?.trim().split(/\s+/)[0];
@@ -37,8 +39,12 @@ export function Home() {
   const [picked, setPicked] = useState<{ day: LocalDate; visit: string }>();
   const past = b && !setup && picked?.visit === visit && picked.day < b.today && picked.day.slice(0, 7) === b.today.slice(0, 7) ? picked.day : undefined;
   const pick = (day: LocalDate) => setPicked({ day, visit });
-  const move = (n: number) => () => { if (past && (n > 0 || !past.endsWith("-01"))) pick(addDays(past, n)); };
-  useKeys(past ? { t: () => setPicked(undefined), arrowleft: move(-1), arrowright: move(1) } : {});
+  const shown = past ?? (b && !setup ? b.today : undefined);
+  useKeys({
+    t: past ? () => setPicked(undefined) : undefined,
+    arrowleft: shown && !shown.endsWith("-01") ? () => pick(addDays(shown, -1)) : undefined,
+    arrowright: past ? () => pick(addDays(past, 1)) : undefined,
+  });
 
   return (
     <Shell kicker={past && wide ? "Viewing a past day" : b && longDate(b.today)} title={past && wide ? `Home · ${weekdayDate(past)}` : setup && wide ? "Home" : first ? `${hello}, ${first}` : hello} home={!past}
@@ -47,7 +53,7 @@ export function Home() {
       {budget.isError && !b ? (
         <div role="alert" className="glass flex flex-col items-start gap-3 p-6">
           <p className="font-semibold">Couldn't load your budget</p>
-          <p className="text-small text-text2">{budget.error.message}</p>
+          <p className="text-small text-text2">{errorText(budget.error, "Check your connection and try again.")}</p>
           <button type="button" className="btn btn-outline" onClick={() => void budget.refetch()}>Try again</button>
         </div>
       ) : b && setup ? (
@@ -57,7 +63,12 @@ export function Home() {
       ) : (
         <p role="status" className="glass p-6 text-text2">Loading your budget…</p>
       )}
-      {adding && b && <TransactionPanel currency={b.currency} timeZone={b.timezone} onClose={() => setAdding(false)} />}
+      {adding && b && <TransactionPanel currency={b.currency} timeZone={b.timezone} onClose={() => setAdding(false)} onSaved={(t) => setLanded(t.localDate.slice(0, 7) === b.today.slice(0, 7) ? null : t)} />}
+      {landed && (
+        <Notice action={`Show ${monthName(landed.localDate.slice(0, 7))}`} onAction={() => navigate(`/transactions?month=${landed.localDate.slice(0, 7)}`)} onClose={() => setLanded(null)}>
+          “{landed.title}” is in {monthTitle(landed.localDate.slice(0, 7))}.
+        </Notice>
+      )}
     </Shell>
   );
 }
@@ -70,7 +81,7 @@ function Dashboard({ b, past, onPick }: { b: BudgetData; past?: LocalDate; onPic
       {past && <PastRibbon b={b} day={past} onBack={() => onPick(b.today)} />}
       <div className={`grid grid-cols-2 gap-4 lg:gap-5 ${day ? "max-lg:pb-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]" : "lg:grid-cols-12"}`}>
         {day ? <PastHero b={b} day={day} /> : <Today b={b} />}
-        <div className={`col-span-2 grid min-w-0 ${day ? "lg:col-span-1" : "lg:col-span-6"}`}>
+        <div className={`col-span-2 grid min-w-0 ${day ? "lg:col-span-1" : "lg:col-span-12 xl:col-span-6"}`}>
           <Timeline days={b.timeline} today={b.today} selected={past ?? b.today} onSelect={onPick} currency={b.currency}>
             {day && <PastDetails b={b} day={day} />}
           </Timeline>
@@ -93,7 +104,7 @@ function Today({ b }: { b: BudgetData }) {
   const hero = heroView(b, b.currency);
   const short = (m: number) => formatMoneyShort(m, b.currency);
   return (
-    <section aria-label="Today" className="glass-raised col-span-2 flex overflow-x-clip flex-wrap items-center justify-center gap-x-7 gap-y-5 p-7 lg:col-span-6 lg:row-span-2">
+    <section aria-label="Today" className="glass-raised col-span-2 flex overflow-x-clip flex-wrap items-center justify-center gap-x-7 gap-y-5 p-7 lg:col-span-12 xl:col-span-6 xl:row-span-2">
       <Visual b={b} state={hero.state} fill={hero.fill} />
       <div className="flex min-w-60 flex-1 flex-col items-center gap-2 text-center lg:items-start lg:text-left">
         <p className="text-[15px] font-medium text-text2">{hero.label}</p>
@@ -134,7 +145,7 @@ function Visual({ b, state, fill }: { b: BudgetData; state: HeroState; fill: num
           <label key={v} className="min-h-8! px-1! text-caption!"><input type="radio" name="hero" className="sr-only" checked={shown === v} onChange={() => setPrefs({ hero: v })} />{l}</label>
         ))}
       </fieldset>
-      {shown === "orb" ? <Orb state={state} fill={fill} size={wide ? 240 : 220} /> : transactions.isError || categories.isError ? (
+      {shown === "orb" ? <Orb state={state} fill={fill} size={wide ? 240 : 220} /> : (transactions.isError && !transactions.data) || (categories.isError && !categories.data) ? (
         <p role="alert" className="py-10 text-center text-[13px] text-text2">Couldn't load the month, so the Milky Way is empty. Your allowance below is right.</p>
       ) : !transactions.data || !categories.data ? <div role="status" className="grid h-[260px] place-items-center text-[13px] text-text2">Loading…</div> : (
         <MilkyWay rows={rows} transactions={transactions.data} colors={colors} state={state} fill={fill} dayOfMonth={Number(b.today.slice(8))} currency={b.currency} width={wide ? 320 : 300} height={wide ? 260 : 250} />
@@ -145,7 +156,7 @@ function Visual({ b, state, fill }: { b: BudgetData; state: HeroState; fill: num
 
 function Tile({ label, value, note }: { label: string; value: string; note: string }) {
   return (
-    <section className="glass col-span-1 flex flex-col gap-1 px-5 py-4 lg:col-span-3">
+    <section className="glass col-span-1 flex flex-col gap-1 px-5 py-4 lg:col-span-6 xl:col-span-3">
       <h2 className="text-[13px] font-medium text-text2">{label}</h2>
       <p className="num amt text-h2 font-bold">{value}</p>
       <p className="amt text-caption text-muted">{note}</p>
@@ -158,11 +169,12 @@ function Income({ b }: { b: BudgetData }) {
   const transactions = useTransactions(b.today.slice(0, 7));
   const income = transactions.data?.filter((t) => t.type === "income" && t.reviewStatus === "approved");
   const main = income?.reduce<(typeof income)[number] | undefined>((a, t) => (a && a.amount >= t.amount ? a : t), undefined);
-  const note = transactions.isError ? "Couldn't load" : !income ? "Loading…" : main ? `${main.title} credited ${shortDate(main.localDate)}` : "Nothing received yet";
+  const note = transactions.isError && !income ? "Couldn't load" : !income ? "Loading…" : main ? `${main.title} credited ${shortDate(main.localDate)}` : "Nothing received yet";
   return <Tile label="Income this month" value={income ? formatMoneyShort(income.reduce((s, t) => s + t.amount, 0), b.currency) : "—"} note={note} />;
 }
 
-const card = "glass col-span-2 flex flex-col p-5 lg:col-span-4";
+// Three in a row need a wide screen; below that, names would be cut to a few letters.
+const card = "glass col-span-2 flex flex-col p-5 lg:col-span-6 xl:col-span-4";
 const Head = ({ title, to, link }: { title: string; to?: string; link?: string }) => (
   <div className="flex min-h-9 items-center justify-between"><h2 className="font-semibold">{title}</h2>{to && <Link className="link" to={to}>{link}</Link>}</div>
 );
@@ -177,7 +189,7 @@ function WhereItWent({ b }: { b: BudgetData }) {
   return (
     <section className={card}>
       <Head title="Where it went" />
-      {transactions.isError || categories.isError ? <Note>Couldn't load your spending.</Note> : !rows ? <Note>Loading…</Note> : rows.length === 0 ? <Note>No pocket money spent in {monthName(month)} yet.</Note> : (
+      {!rows && (transactions.isError || categories.isError) ? <Note>Couldn't load your spending.</Note> : !rows ? <Note>Loading…</Note> : rows.length === 0 ? <Note>No pocket money spent in {monthName(month)} yet.</Note> : (
         <ul className="mt-2 flex flex-col gap-2.5">
           {rows.slice(0, 8).map((r) => (
             <li key={r.id ?? "none"} className="grid grid-cols-[88px_1fr_auto] items-center gap-2.5 text-[13px]">
@@ -207,7 +219,7 @@ function NextUp({ b }: { b: BudgetData }) {
   return (
     <section className={card}>
       <Head title="Next up" />
-      {tasks.isError ? <Note>Couldn't load your tasks.</Note> : !tasks.data ? <Note>Loading…</Note> : tasks.data.length === 0 ? <Note>Nothing waiting. Enjoy it.</Note> : tasks.data.map((t) => (
+      {tasks.isError && !tasks.data ? <Note>Couldn't load your tasks.</Note> : !tasks.data ? <Note>Loading…</Note> : tasks.data.length === 0 ? <Note>Nothing waiting. Enjoy it.</Note> : tasks.data.map((t) => (
         <div key={t.id} className="flex min-h-[60px] items-center gap-1 border-t border-border">
           <button type="button" className="round -ml-3" aria-label={`Mark "${t.title}" done`} disabled={complete.isPending} onClick={() => complete.mutate(t.id)}>
             <span className={`grid size-5 place-items-center rounded-[7px] border-2 border-borderStrong ${complete.variables === t.id && complete.isPending ? "bg-primary text-primaryOn" : ""}`}>
@@ -221,7 +233,7 @@ function NextUp({ b }: { b: BudgetData }) {
           <span className="tag uppercase" style={{ "--tone": PRIORITY[t.priority] } as React.CSSProperties}>{t.priority}</span>
         </div>
       ))}
-      {complete.isError && <p role="alert" className="py-2 text-[13px] text-danger">Couldn't mark it done. {complete.error.message}</p>}
+      {complete.isError && <p role="alert" className="py-2 text-[13px] text-danger">Couldn't mark it done. {errorText(complete.error, "Try again.")}</p>}
     </section>
   );
 }
@@ -230,9 +242,9 @@ function Recent({ b }: { b: BudgetData }) {
   const transactions = useTransactions(b.today.slice(0, 7));
   const categories = useCategories();
   return (
-    <section className={card}>
+    <section className={card.replace("lg:col-span-6", "lg:col-span-12")}>
       <Head title="Recent" to="/transactions" link="Transactions" />
-      {transactions.isError ? <Note>Couldn't load your transactions.</Note> : !transactions.data ? <Note>Loading…</Note> : transactions.data.length === 0 ? <Note>Nothing logged this month yet.</Note> : transactions.data.slice(0, 5).map((t) => (
+      {transactions.isError && !transactions.data ? <Note>Couldn't load your transactions.</Note> : !transactions.data ? <Note>Loading…</Note> : transactions.data.length === 0 ? <Note>Nothing logged this month yet.</Note> : transactions.data.slice(0, 5).map((t) => (
         <TransactionRow key={t.id} t={t} category={categories.data?.find((c) => c.id === t.categoryId)} currency={b.currency} timeZone={b.timezone} when={t.localDate === b.today ? undefined : dayTitle(t.localDate, b.today).split(" · ")[0]} />
       ))}
     </section>

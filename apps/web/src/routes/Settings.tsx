@@ -133,6 +133,6 @@ function Menu({ unsaved }: { unsaved: boolean }) {
 
 const Waiting = ({ query, what }: { query: { error: Error | null; refetch: () => unknown }; what: string }) => (
   <div role={query.error ? "alert" : "status"} className="flex flex-col gap-3">
-    {query.error ? <><p>{`Couldn't load ${what}. ${query.error.message}`}</p><button type="button" className="btn btn-outline self-start" onClick={() => void query.refetch()}>Try again</button></> : `Loading ${what}…`}
+    {query.error ? <><p>{`Couldn't load ${what}. ${errorText(query.error, "Check your connection.")}`}</p><button type="button" className="btn btn-outline self-start" onClick={() => void query.refetch()}>Try again</button></> : `Loading ${what}…`}
   </div>
 );

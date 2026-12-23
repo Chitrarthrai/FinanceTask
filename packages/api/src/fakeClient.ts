@@ -25,6 +25,7 @@ export function makeFakeClient(opts: { userId?: string | null; insertError?: { m
       }
       if (mode === "insert") {
         if (opts.insertError) return { data: null, error: opts.insertError, status: 403 };
+        if (inserted?.id && rows.some((r) => r.id === inserted?.id)) return { data: null, error: { message: "duplicate key", code: "23505" }, status: 409 };
         const row: Row = {
           id: `id-${rows.length + 1}`, deleted_at: null, source: "manual", review_status: "approved",
           local_date: String(inserted?.occurred_at).slice(0, 10), category_id: null, notes: null,

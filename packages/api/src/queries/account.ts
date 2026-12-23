@@ -23,7 +23,7 @@ export async function changePassword(client: ApiClient, current: string, next: s
   const check = await client.auth.signInWithPassword({ email: data.user.email, password: current });
   if (check.error) {
     const wrong = check.error.code === "invalid_credentials";
-    throw new ApiError(wrong ? "The current password is wrong" : check.error.message, { code: check.error.code, status: check.error.status });
+    throw new ApiError(wrong ? "The current password is wrong" : check.error.message, { code: check.error.code, status: check.error.status, plain: wrong });
   }
   const changed = await client.auth.updateUser({ password: next });
   if (changed.error) throw new ApiError(changed.error.message, { code: changed.error.code, status: changed.error.status });

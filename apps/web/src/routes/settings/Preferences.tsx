@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useSaveProfile, type BudgetData, type Profile } from "@financetask/api";
-import { formatMoney, type CurrencyCode } from "@financetask/core";
+import { errorText, formatMoney, type CurrencyCode } from "@financetask/core";
 import { ACCENTS, HEROES, THEMES, usePrefs, VISUALS } from "../../lib/prefs";
 import { symbolOf } from "../../ui/entry";
 import { Icon } from "../../ui/Icon";
@@ -68,7 +68,7 @@ export function PreferencesSection({ p, b }: { p: Profile; b?: BudgetData }) {
           </div>
         </div>
       )}
-      <Failure>{save.error && `Not saved. ${save.error.message}`}</Failure>
+      <Failure>{save.error && `Not saved. ${errorText(save.error, "Try again.")}`}</Failure>
       <Saved show={save.isSuccess && !next} />
       <p className="text-caption text-text2">Preferences save as you change them. Currency and time zone follow your account; the rest stay on this device.</p>
     </>

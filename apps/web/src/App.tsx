@@ -2,6 +2,7 @@ import { useSession } from "@financetask/api";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { BudgetDraftProvider } from "./lib/budgetDraft";
 import { demo } from "./lib/api";
+import { RowDraftsProvider } from "./lib/rowDrafts";
 import { Home } from "./routes/Home";
 import { Login } from "./routes/Login";
 import { ResetPassword } from "./routes/ResetPassword";
@@ -21,6 +22,7 @@ export function App() {
   }
   return (
     <BudgetDraftProvider>
+    <RowDraftsProvider>
     <Routes>
       <Route path="/" element={<Home />} />
       <Route path="/transactions" element={<Transactions />} />
@@ -28,6 +30,7 @@ export function App() {
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </RowDraftsProvider>
     </BudgetDraftProvider>
   );
 }

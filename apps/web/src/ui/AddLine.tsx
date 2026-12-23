@@ -10,9 +10,11 @@ import type { FailedRepeat } from "./RepeatFailed";
 export interface Start { type: EntryType; draft?: Draft }
 
 /** Desktop: add from the top of the page without opening anything. Amount, what it was, Enter. */
-export function AddLine({ start, categories, past, spent, defaultDate, hint, currency, timeZone, onAdded, onRepeatFailed }: {
+export function AddLine({ start, onStarted, categories, past, spent, defaultDate, hint, currency, timeZone, onAdded, onRepeatFailed }: {
   /** A new object focuses the amount, and fills in the draft if there is one. */
   start: Start | null;
+  /** The start was used, so it can never be applied a second time. */
+  onStarted: () => void;
   categories: Category[];
   /** Newest first: where the category guess comes from. */
   past: Transaction[];
@@ -30,11 +32,12 @@ export function AddLine({ start, categories, past, spent, defaultDate, hint, cur
   const create = useCreateTransaction({ timeZone });
   const repeat = useSetRepeat();
   const amountRef = useRef<HTMLInputElement>(null);
+  const entryId = useRef<string>(undefined); // the same for every try at saving one entry
   const [type, setType] = useState<EntryType>("expense");
   const [amount, setAmount] = useState("");
   const [title, setTitle] = useState("");
   const [picked, setPicked] = useState<string | null>(); // undefined: follow the guess
-  const [pickedDate, setDate] = useState(defaultDate);
+  const [pickedDate, setDate] = useState<LocalDate>(); // undefined: follow the month on screen
   const [method, setMethod] = useState("upi");
   const [monthly, setMonthly] = useState(false);
   const [panel, setPanel] = useState<"category" | "repeat" | null>(null);
@@ -49,11 +52,21 @@ export function AddLine({ start, categories, past, spent, defaultDate, hint, cur
       if (start.draft) { setAmount(fromMinor(start.draft.amount).toFixed(2)); setTitle(start.draft.title); setPicked(undefined); setAdded(""); }
     }
   }
-  useEffect(() => { if (start) amountRef.current?.focus(); }, [start]);
+  useEffect(() => {
+    if (!start) return;
+    amountRef.current?.focus();
+    onStarted();
+  }, [start, onStarted]);
+  const [month, setMonth] = useState(defaultDate);
+  if (month !== defaultDate) {
+    setMonth(defaultDate);
+    setDate(undefined);
+    setAdded("");
+  }
 
   // Read from the clock each time: a page left open past midnight must not file things under yesterday.
   const today = toLocalDate(new Date(), timeZone);
-  const date = pickedDate ?? today;
+  const date = pickedDate ?? defaultDate ?? today;
   const options = forType(categories, type);
   const guess = guessCategory(title, type, past, categories);
   const categoryId = picked === undefined ? guess : picked;
@@ -65,14 +78,14 @@ export function AddLine({ start, categories, past, spent, defaultDate, hint, cur
   const wrong = tried && !("input" in checked) ? checked : null;
   const next = nextOccurrence({ frequency: "monthly", anchorDate: date }, today);
 
-  const clear = () => { setAmount(""); setTitle(""); setPicked(undefined); setMonthly(false); setPanel(null); setTried(false); create.reset(); };
+  const clear = () => { entryId.current = undefined; setDate(undefined); setAmount(""); setTitle(""); setPicked(undefined); setMonthly(false); setPanel(null); setTried(false); create.reset(); };
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (busy) return;
     setTried(true);
     setAdded("");
     if (!("input" in checked)) return;
-    const { input } = checked;
+    const input = { ...checked.input, id: (entryId.current ??= crypto.randomUUID()) };
     let tx: Transaction;
     try {
       tx = await create.mutateAsync(input);
@@ -102,14 +115,14 @@ export function AddLine({ start, categories, past, spent, defaultDate, hint, cur
     >
       <div className="flex gap-2.5">
         <label className="field flex w-[150px]! flex-none items-center gap-0.5 px-3!" data-invalid={Boolean(wrong?.amount)}>
-          <span className={`num text-[20px] ${income ? "text-success" : "text-text2"}`} aria-hidden="true">{income ? "+" : ""}{symbolOf(currency)}</span>
+          <span className={`num whitespace-nowrap text-[20px] ${income ? "text-success" : "text-text2"}`} aria-hidden="true">{income ? "+" : ""}{symbolOf(currency)}</span>
           <input ref={amountRef} aria-label="Amount" inputMode="decimal" autoComplete="off" placeholder="0" className="num amt w-full min-w-0 bg-transparent text-[24px] font-bold outline-none" value={amount} onChange={(e) => setAmount(e.target.value)} aria-invalid={Boolean(wrong?.amount)} aria-describedby={wrong ? `${id}-wrong` : undefined} />
         </label>
         <input aria-label={income ? "Where from?" : "What was it?"} placeholder={income ? "Where from?  e.g. freelance, refund" : "What was it?  e.g. chai, auto, Zomato"} className="field min-w-0 flex-1" maxLength={120} autoComplete="off" value={title} onChange={(e) => setTitle(e.target.value)} aria-invalid={Boolean(wrong?.title)} aria-describedby={wrong ? `${id}-wrong` : undefined} />
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <TypeSwitch name={`${id}-type`} value={type} onChange={(t) => { setType(t); setPicked(undefined); }} className="w-[190px]" />
+        <TypeSwitch name={`${id}-type`} value={type} onChange={(t) => { setType(t); setPicked(undefined); }} className="w-[180px]" />
         <button type="button" className="cp square" aria-expanded={panel === "category"} aria-label={`Category: ${category?.name ?? "none"}`} onClick={() => setPanel(panel === "category" ? null : "category")}>
           <span className="bead size-4" style={{ "--c": category ? categoryColor(category.color) : "var(--color-muted)" } as React.CSSProperties} aria-hidden="true" />
           {category && <Icon name="check" size={14} />}{category?.name ?? "Category"}<Icon name="down" size={14} />

@@ -57,7 +57,7 @@ export function PastDetails({ b, day }: { b: BudgetData; day: TimelineDay }) {
   const spent = day.spent ?? 0;
   const kinds = new Map(categories.data?.map((c) => [c.id, c.kind]));
   const rows = transactions.data?.filter((t) => t.localDate === day.date && t.type === "expense");
-  const note = transactions.isError || categories.isError ? "Couldn't load that day's spending." : !rows || !categories.data ? "Loading…" : rows.length === 0 ? "Nothing spent that day." : null;
+  const note = (transactions.isError && !rows) || (categories.isError && !categories.data) ? "Couldn't load that day's spending." : !rows || !categories.data ? "Loading…" : rows.length === 0 ? "Nothing spent that day." : null;
   return (
     <>
       <dl className="grid grid-cols-3 gap-3 max-lg:hidden">

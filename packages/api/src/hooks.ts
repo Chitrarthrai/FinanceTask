@@ -6,7 +6,9 @@ import {
   type UseQueryResult,
 } from "@tanstack/react-query";
 import {
+  addDays,
   computeBudget,
+  fromLocalDateTime,
   monthTimeline,
   toLocalDate,
   type BudgetResult,
@@ -66,10 +68,17 @@ export type BudgetData = BudgetResult & {
   spends: SpendEntry[];
 };
 
+/** Milliseconds until the day shown is over, so a screen left open moves on at midnight by itself. */
+export function untilNextDay({ today, timezone }: Pick<BudgetData, "today" | "timezone">, now: Date): number {
+  if (toLocalDate(now, timezone) !== today) return 60_000; // it is over: keep trying
+  return Date.parse(fromLocalDateTime(addDays(today, 1), "00:00", timezone)) - now.getTime() + 1000;
+}
+
 export function useBudget(today?: LocalDate): UseQueryResult<BudgetData> {
   const client = useApiClient();
   return useQuery({
     queryKey: ["budget", today ?? "auto"],
+    refetchInterval: ({ state }) => (!today && state.data ? untilNextDay(state.data, new Date()) : false),
     queryFn: async () => {
       const userId = await currentUserId(client);
       // "Today" depends on the profile's time zone, so when it isn't given it

@@ -49,8 +49,11 @@ export function formatMoneyShort(m: Minor, currency: CurrencyCode, locale = "en-
 
 /** An amount as typed ("1,250.50") to minor units; null unless it is positive with at most 2 decimals. */
 export function parseAmount(text: string): Minor | null {
-  const plain = text.replace(/[,\s]/g, "");
-  if (!/^\d{1,10}(\.\d{1,2})?$/.test(plain)) return null;
+  const typed = text.replace(/\s/g, "").replace(/^(rs\.?|inr|[₹$€£¥])/i, "");
+  // Commas only where a grouped number has them (1,00,000 or 100,000): "1,50" is more likely a typo than 150.
+  if (typed.includes(",") && !/^\d{1,3}(,\d{2,3})*,\d{3}(\.\d*)?$/.test(typed)) return null;
+  const plain = typed.replace(/,/g, "");
+  if (!/^(\d{1,10}(\.\d{0,2})?|\.\d{1,2})$/.test(plain)) return null;
   const minor = toMinor(plain);
   return minor > 0 ? minor : null;
 }

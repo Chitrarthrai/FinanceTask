@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useBudget, useTransactions } from "@financetask/api";
 import { formatMoney, parseQuickAdd, shortDate, signedMoney } from "@financetask/core";
 import { useNavigate } from "react-router-dom";
@@ -31,12 +31,12 @@ export function CommandBar() {
 
   const q = text.trim().toLowerCase().replace(/^(go to|open)\s+/, "");
   const draft = parseQuickAdd(text);
-  const items: { key: string; label: string; hint: string; go: () => void }[] = [];
-  if (draft && b) items.push({ key: "add", label: `Add expense ${formatMoney(draft.amount, b.currency)} · ${draft.title}`, hint: "Opens the form · nothing is saved yet", go: () => navigate("/transactions", { state: { draft } }) });
+  const items: { key: string; label: ReactNode; hint: string; go: () => void }[] = [];
+  if (draft && b) items.push({ key: "add", label: <>Add expense <span className="amt">{formatMoney(draft.amount, b.currency)}</span> · {draft.title}</>, hint: "Opens the form · nothing is saved yet", go: () => navigate("/transactions", { state: { draft } }) });
   for (const p of PAGES) if (!q || p.label.toLowerCase().includes(q)) items.push({ key: p.to, label: `Go to ${p.label}`, hint: "page", go: () => navigate(p.to) });
   if (q && b) {
     for (const t of (recent ?? []).filter((r) => r.title.toLowerCase().includes(q)).slice(0, 4)) {
-      items.push({ key: t.id, label: `${t.title} · ${signedMoney(t, b.currency)}`, hint: shortDate(t.localDate), go: () => navigate(`/transactions?month=${t.localDate.slice(0, 7)}`, { state: { openId: t.id } }) });
+      items.push({ key: t.id, label: <>{t.title} · <span className="amt">{signedMoney(t, b.currency)}</span></>, hint: shortDate(t.localDate), go: () => navigate(`/transactions?month=${t.localDate.slice(0, 7)}`, { state: { openId: t.id } }) });
     }
   }
   const active = Math.min(at, items.length - 1);

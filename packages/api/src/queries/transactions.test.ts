@@ -36,6 +36,15 @@ describe("transactions queries", () => {
     expect(f.insert).not.toHaveBeenCalled();
   });
 
+  it("trying again after a lost reply updates the saved row instead of adding a second", async () => {
+    const id = "11111111-1111-4111-8111-111111111111";
+    const f = makeFakeClient();
+    await createTransaction(f.client, { ...input, id });
+    const again = await createTransaction(f.client, { ...input, id, title: "Chai, two cups" });
+    expect(f.rows).toHaveLength(1);
+    expect(again).toMatchObject({ id, title: "Chai, two cups" });
+  });
+
   it("surfaces a server rejection as ApiError", async () => {
     const f = makeFakeClient({ insertError: { message: "violates row-level security", code: "42501" } });
     await expect(createTransaction(f.client, input)).rejects.toMatchObject({ name: "ApiError", code: "42501" });

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { errorText } from "@financetask/core";
 import { ActivityIndicator, Pressable, Text, TextInput, View, type PressableProps, type TextInputProps, type TextProps, type ViewProps } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { useColor } from "./theme";
@@ -63,7 +64,7 @@ export function Loaded<D>({ query, what, children }: { query: { data?: D; error:
   if (!query.error) return <ActivityIndicator accessibilityLabel={`Loading ${what}`} className="py-s5" />;
   return (
     <View className="gap-s3">
-      <T accessibilityRole="alert">{`Couldn't load ${what}. ${query.error.message}`}</T>
+      <T accessibilityRole="alert">{`Couldn't load ${what}. ${errorText(query.error, "Check your connection.")}`}</T>
       <Button kind="outline" label="Try again" onPress={() => void query.refetch()} />
     </View>
   );

@@ -3,11 +3,14 @@ import type { PostgrestError } from "@supabase/supabase-js";
 export class ApiError extends Error {
   code?: string;
   status?: number;
-  constructor(message: string, opts: { code?: string; status?: number } = {}) {
+  /** The message was written for people, not by the server. */
+  plain?: boolean;
+  constructor(message: string, opts: { code?: string; status?: number; plain?: boolean } = {}) {
     super(message);
     this.name = "ApiError";
     this.code = opts.code;
     this.status = opts.status;
+    this.plain = opts.plain;
   }
 }
 

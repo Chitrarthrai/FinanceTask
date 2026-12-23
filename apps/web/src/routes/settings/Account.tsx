@@ -46,7 +46,7 @@ export function ProfileSection({ p }: { p: Profile }) {
               <button type="button" className="btn btn-text" onClick={close}>Cancel</button>
             </div>
             <span className="text-caption text-text2">↵ saves · Esc cancels</span>
-            <Failure>{save.error && `Not saved. ${save.error.message}`}</Failure>
+            <Failure>{save.error && `Not saved. ${errorText(save.error, "Try again.")}`}</Failure>
           </form>
         )}
       </div>

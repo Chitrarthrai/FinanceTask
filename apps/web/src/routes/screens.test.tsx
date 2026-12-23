@@ -5,7 +5,10 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Home } from "./Home";
 import { Settings } from "./Settings";
+import { onlineManager } from "@tanstack/react-query";
 import { BudgetDraftProvider } from "../lib/budgetDraft";
+import { queryClient } from "../lib/queryClient";
+import { RowDraftsProvider } from "../lib/rowDrafts";
 import { parseBudget } from "../lib/budgetForm";
 import { goodPassword } from "../lib/password";
 import { Transactions } from "./Transactions";
@@ -59,7 +62,7 @@ beforeEach(() => {
   for (const h of [api.useCompleteTask, api.useCreateTransaction, api.useUpdateTransaction, api.useDeleteTransaction, api.useRestoreTransaction, api.useSetReceipt, api.useSetRepeat, api.useSaveBudget, api.useSaveProfile]) h.mockReturnValue(mutation());
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); localStorage.clear(); });
-const show = (ui: React.ReactElement, at = "/transactions") => render(<PrefsProvider><MemoryRouter initialEntries={[at]}>{ui}</MemoryRouter></PrefsProvider>);
+const show = (ui: React.ReactElement, at = "/transactions") => render(<PrefsProvider><RowDraftsProvider><MemoryRouter initialEntries={[at]}>{ui}</MemoryRouter></RowDraftsProvider></PrefsProvider>);
 
 describe("Home", () => {
   /** A sentence whose amounts sit in their own spans. */
@@ -154,6 +157,19 @@ describe("Home", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Add an expense/ }));
     expect(screen.getByRole("dialog")).toBeTruthy();
   });
+  it("arrow keys look back straight away, without choosing the chart first", () => {
+    show(<Home />, "/");
+    fireEvent.keyDown(document.body, { key: "ArrowRight" }); // nothing after today
+    expect(screen.getByText("Left to spend today")).toBeTruthy();
+    fireEvent.keyDown(document.body, { key: "ArrowLeft" });
+    expect(screen.getByText("Spent on Sun 20 Dec")).toBeTruthy();
+  });
+  it("leaves a category out when categories didn't load, instead of saying there is none", () => {
+    api.useCategories.mockReturnValue({ ...ok(undefined), isSuccess: false, isError: true, error: new Error("down") });
+    show(<Home />, "/");
+    expect(screen.getAllByText(/^No category/)).toHaveLength(1); // Uber really has none
+    expect(screen.getByText(/^Cash · 11:20/)).toBeTruthy();
+  });
   it("shows an error with a retry, never a number", () => {
     api.useBudget.mockReturnValue({ isSuccess: false, isError: true, data: undefined, error: new Error("network down"), refetch: vi.fn() });
     show(<Home />);
@@ -198,6 +214,47 @@ describe("Transactions", () => {
     fireEvent.click(panel.getByRole("button", { name: "Add ₹1,250.50" }));
     await waitFor(() => expect(create.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ amount: 125050, title: "Shoes", type: "expense" })));
     expect((panel.getByLabelText("Title") as HTMLInputElement).value).toBe("Shoes");
+  });
+});
+
+it("while offline a save fails at once instead of waiting silently", async () => {
+  onlineManager.setOnline(false);
+  try {
+    const save = queryClient.getMutationCache().build(queryClient, { mutationFn: async () => { throw new TypeError("Failed to fetch"); } });
+    const outcome = save.execute(undefined).catch((e: Error) => e.message);
+    expect(await Promise.race([outcome, new Promise((r) => setTimeout(r, 200, "still waiting"))])).toBe("Failed to fetch");
+  } finally {
+    onlineManager.setOnline(true);
+  }
+});
+
+it("while offline a page says so instead of loading for ever", async () => {
+  onlineManager.setOnline(false);
+  try {
+    const load = queryClient.fetchQuery({ queryKey: ["offline-test"], queryFn: async () => { throw new TypeError("Failed to fetch"); }, retry: false }).catch((e: Error) => e.message);
+    expect(await Promise.race([load, new Promise((r) => setTimeout(r, 200, "still waiting"))])).toBe("Failed to fetch");
+  } finally {
+    onlineManager.setOnline(true);
+    queryClient.clear();
+  }
+});
+
+describe("Phone sheet", () => {
+  it("opens with the cursor in Amount", () => {
+    show(<Transactions />);
+    fireEvent.click(screen.getByRole("button", { name: "Add transaction" }));
+    expect(document.activeElement).toBe(within(screen.getByRole("dialog")).getByLabelText(/^Amount/));
+  });
+  it("on Home, says when the entry went into another month", async () => {
+    api.useCreateTransaction.mockReturnValue(mutation(vi.fn(async () => tx({ id: "new", title: "Old bill", localDate: "2026-11-02" }))));
+    show(<Home />, "/");
+    fireEvent.click(screen.getByRole("button", { name: "Add transaction" }));
+    const sheet = within(screen.getByRole("dialog"));
+    fireEvent.change(sheet.getByLabelText(/^Amount/), { target: { value: "10" } });
+    fireEvent.change(sheet.getByLabelText("Title"), { target: { value: "Old bill" } });
+    fireEvent.click(sheet.getByRole("button", { name: /^Add ₹10/ }));
+    expect(await screen.findByText("“Old bill” is in November 2026.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Show November" })).toBeTruthy();
   });
 });
 
@@ -293,6 +350,198 @@ describe("Desktop", () => {
     type("What was it?", "Late chai");
     fireEvent.click(screen.getByRole("button", { name: "Add expense" }));
     await waitFor(() => expect(create.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ occurredAt: "2026-12-21T18:35:00.000Z" })));
+  });
+  it("the pill says how far over today is, also when the month's money is gone", () => {
+    const all: SpendEntry[] = [...spends, { amount: 2000000, localDate: "2026-12-21", countsAgainstPocket: true }];
+    api.useBudget.mockReturnValue(ok({ ...budgetData(), ...computeBudget(settings, all, "2026-12-21"), spends: all }));
+    show(<Transactions />);
+    expect(screen.getByRole("link", { name: "₹19,583.64 over today" })).toBeTruthy();
+  });
+  it("changing month keeps the add line's type, never brings a saved entry back, and leaves the focus alone", async () => {
+    api.useCreateTransaction.mockReturnValue(mutation(vi.fn(async () => tx({ id: "new" }))));
+    show(<Transactions />);
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+    const bar = screen.getByRole("combobox", { name: "Ask or do anything" });
+    fireEvent.change(bar, { target: { value: "spent 250 on zomato" } });
+    fireEvent.keyDown(bar, { key: "Enter" });
+    const amount = () => screen.getByLabelText("Amount") as HTMLInputElement;
+    fireEvent.click(screen.getByRole("button", { name: "Add expense" }));
+    await waitFor(() => expect(amount().value).toBe(""));
+    fireEvent.click(screen.getAllByRole("radio", { name: "Income" })[0]!);
+    amount().blur();
+    fireEvent.keyDown(document.body, { key: "[" });
+    fireEvent.keyDown(document.body, { key: "[" });
+    expect(screen.getByText("You're looking back at October 2026.")).toBeTruthy();
+    expect(amount().value).toBe("");
+    expect(document.activeElement).not.toBe(amount());
+    expect(screen.getByRole("button", { name: "Add income" })).toBeTruthy();
+    expect((screen.getByLabelText("Date") as HTMLInputElement).value).toBe("2026-10-31");
+  });
+  it("says which rows aren't pocket money, and what they add up to", () => {
+    api.useTransactions.mockReturnValue(ok([tx({}), tx({ id: "r", title: "Flat rent", amount: 2850000, categoryId: "rent" })]));
+    api.useCategories.mockReturnValue(ok([{ id: "food", name: "Food", kind: "pocket", color: null, icon: null, monthlyLimit: null }, { id: "rent", name: "Rent", kind: "fixed", color: null, icon: null, monthlyLimit: null }]));
+    show(<Transactions />);
+    expect(row(/^Flat rent/).textContent).toContain("Rent · Not pocket money");
+    expect(row(/^Chai/).textContent).not.toContain("Not pocket money");
+    const side = within(screen.getByRole("complementary", { name: "Summary" }));
+    expect(side.getByText("Bills, not pocket money").parentElement!.textContent).toContain("₹28,500.00");
+  });
+  it("explains that extra income doesn't change the daily amount", () => {
+    const note = /doesn't change your daily amount/;
+    show(<Transactions />);
+    expect(screen.queryByText(note)).toBeNull();
+    cleanup();
+    api.useTransactions.mockReturnValue(ok([tx({ id: "s", title: "Salary", type: "income", amount: 8500000 }), tx({ id: "f", title: "Freelance", type: "income", amount: 100 })]));
+    show(<Transactions />);
+    expect(screen.getByText(note)).toBeTruthy();
+  });
+  it("moves the focus into the editor, back to the row on Esc, and to the next row after a delete", async () => {
+    show(<Transactions />);
+    fireEvent.click(row(/^Chai/));
+    const editor = screen.getByRole("complementary", { name: "Edit transaction" });
+    expect(editor.contains(document.activeElement)).toBe(true);
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    await waitFor(() => expect(document.activeElement).toBe(row(/^Chai/)));
+    fireEvent.click(row(/^Chai/));
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(document.activeElement).toBe(row(/^Uber/)));
+    await screen.findByRole("button", { name: /Undo/ });
+  });
+  it("privacy covers the amount in the Undo message and in the command bar", async () => {
+    show(<Transactions />);
+    fireEvent.click(row(/^Uber/));
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    const toast = (await screen.findByRole("button", { name: /Undo/ })).parentElement!;
+    expect([...toast.querySelectorAll(".amt")].some((e) => e.textContent === "₹350.00")).toBe(true);
+    const bar = screen.getByRole("combobox", { name: "Ask or do anything" });
+    fireEvent.change(bar, { target: { value: "uber" } });
+    const hit = screen.getByRole("option", { name: /Uber/ });
+    expect(hit.querySelector(".amt")!.textContent).toBe("−₹350.00");
+  });
+  it("says so when a new entry is hidden by a filter", async () => {
+    const saved = tx({ id: "new", title: "Chai & samosa" });
+    api.useCreateTransaction.mockReturnValue(mutation(vi.fn(async () => saved)));
+    show(<Transactions />);
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "uber" } });
+    type("Amount", "70");
+    type("What was it?", "Chai & samosa");
+    fireEvent.click(screen.getByRole("button", { name: "Add expense" }));
+    const note = await screen.findByText(/“Chai & samosa” is saved, but your filters hide it/);
+    fireEvent.click(within(note.parentElement!).getByRole("button", { name: "Clear filters" }));
+    expect(screen.queryByText(/your filters hide it/)).toBeNull();
+    expect(row(/^Chai/)).toBeTruthy();
+  });
+  it("says where a transaction went when its new date is in another month", async () => {
+    api.useUpdateTransaction.mockReturnValue(mutation(vi.fn(async () => tx({ id: "t2", title: "Uber", localDate: "2026-11-30", occurredAt: "2026-11-30T05:50:00Z" }))));
+    show(<Transactions />);
+    fireEvent.click(row(/^Uber/));
+    fireEvent.change(title(), { target: { value: "Uber " + "x" } });
+    fireEvent.click(screen.getByRole("button", { name: /Save changes/ }));
+    expect(await screen.findByText("“Uber” is in November 2026.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Show November" }));
+    expect(screen.getByText("You're looking back at November 2026.")).toBeTruthy();
+  });
+  it("keeps an unsaved edit when you leave the page and come back", () => {
+    const page = (on: boolean) => <PrefsProvider><RowDraftsProvider><MemoryRouter>{on && <Transactions />}</MemoryRouter></RowDraftsProvider></PrefsProvider>;
+    const { rerender } = render(page(true));
+    fireEvent.click(row(/^Uber/));
+    fireEvent.change(title(), { target: { value: "Uber home" } });
+    rerender(page(false));
+    rerender(page(true));
+    expect(row(/^Uber.*Draft/)).toBeTruthy();
+  });
+  it("tells an amount that is too large from one that is missing", () => {
+    show(<Transactions />);
+    type("Amount", "99999999999");
+    type("What was it?", "House");
+    fireEvent.click(screen.getByRole("button", { name: "Add expense" }));
+    expect(screen.getByRole("alert").textContent).toMatch(/too large/);
+  });
+  it("a list already on screen stays when a refresh fails", () => {
+    const failed = (d: unknown) => ({ ...ok(d), isError: true, error: new Error("Failed to fetch") });
+    api.useBudget.mockReturnValue(failed(budgetData()));
+    api.useTransactions.mockReturnValue(failed([tx({ title: "Uber" })]));
+    show(<Transactions />);
+    expect(row(/^Uber/)).toBeTruthy();
+    cleanup();
+    show(<Home />, "/");
+    expect(screen.queryByText(/Couldn't load/)).toBeNull();
+  });
+  it("trying a failed save again sends the same id, and the next entry gets a new one", async () => {
+    const sent: { id?: string }[] = [];
+    let fails = true;
+    api.useCreateTransaction.mockReturnValue(mutation(vi.fn(async (...a: unknown[]) => { sent.push(a[0] as object); if (fails) throw new Error("Failed to fetch"); return tx({ id: "new" }); }) as never));
+    show(<Transactions />);
+    const add = async (n: number) => { fireEvent.click(screen.getByRole("button", { name: "Add expense" })); await waitFor(() => expect(sent).toHaveLength(n)); };
+    type("Amount", "10"); type("What was it?", "Tea");
+    await add(1);
+    fails = false;
+    await add(2);
+    await waitFor(() => expect((screen.getByLabelText("Amount") as HTMLInputElement).value).toBe(""));
+    type("Amount", "10"); type("What was it?", "Tea");
+    await add(3);
+    expect(sent[0]!.id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(sent[1]!.id).toBe(sent[0]!.id);
+    expect(sent[2]!.id).not.toBe(sent[0]!.id);
+  });
+  it("goes back to today's date after an entry for an earlier day", async () => {
+    api.useCreateTransaction.mockReturnValue(mutation(vi.fn(async () => tx({ id: "new" }))));
+    show(<Transactions />);
+    type("Date", "2026-12-10"); type("Amount", "5"); type("What was it?", "Tea");
+    fireEvent.click(screen.getByRole("button", { name: "Add expense" }));
+    await waitFor(() => expect((screen.getByLabelText("Amount") as HTMLInputElement).value).toBe(""));
+    expect((screen.getByLabelText("Date") as HTMLInputElement).value).toBe("2026-12-21");
+  });
+  it("Z undoes even when the deleted row was the only one showing", async () => {
+    const restore = mutation();
+    api.useRestoreTransaction.mockReturnValue(restore);
+    show(<Transactions />);
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "uber" } });
+    fireEvent.click(row(/^Uber/));
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    await screen.findByRole("button", { name: /Undo/ });
+    await new Promise((r) => requestAnimationFrame(r));
+    fireEvent.keyDown(document.activeElement!, { key: "z" });
+    expect(restore.mutateAsync).toHaveBeenCalledWith("t2");
+  });
+  it("Undo says so when the restored row is hidden by a filter", async () => {
+    show(<Transactions />);
+    fireEvent.click(row(/^Uber/));
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    const undo = await screen.findByRole("button", { name: /Undo/ });
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "chai" } });
+    fireEvent.click(undo);
+    expect(await screen.findByText(/“Uber” is saved, but your filters hide it/)).toBeTruthy();
+  });
+  it("doesn't mention filters chosen after the entry was already seen", async () => {
+    api.useCreateTransaction.mockReturnValue(mutation(vi.fn(async () => tx({ id: "new" }))));
+    show(<Transactions />);
+    type("Amount", "10"); type("What was it?", "Tea");
+    fireEvent.click(screen.getByRole("button", { name: "Add expense" }));
+    await waitFor(() => expect((screen.getByLabelText("Amount") as HTMLInputElement).value).toBe(""));
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "uber" } });
+    expect(screen.queryByText(/your filters hide it/)).toBeNull();
+  });
+  it("keeps the unsaved edit when a delete fails", async () => {
+    api.useDeleteTransaction.mockReturnValue(mutation(vi.fn(async () => { throw new Error("nope"); })));
+    show(<Transactions />);
+    fireEvent.click(row(/^Uber/));
+    fireEvent.change(title(), { target: { value: "Uber home" } });
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(row(/^Uber.*Draft/)).toBeTruthy());
+  });
+  it("explains a refused comma", () => {
+    show(<Transactions />);
+    type("Amount", "1,50"); type("What was it?", "Tea");
+    fireEvent.click(screen.getByRole("button", { name: "Add expense" }));
+    expect(screen.getByRole("alert").textContent).toMatch(/Check the comma/);
+  });
+  it("a failed delete stops being mentioned once you move on", () => {
+    const remove = { ...mutation(), isError: true, error: new Error("nope") };
+    api.useDeleteTransaction.mockReturnValue(remove);
+    show(<Transactions />);
+    fireEvent.click(row(/^Uber/));
+    expect(remove.reset).toHaveBeenCalled();
   });
   it("won't go to a month that hasn't started", () => {
     show(<Transactions />, "/transactions?month=2027-02");
@@ -420,7 +669,9 @@ describe("helpers", () => {
   });
   it("parseAmount takes only positive amounts with up to 2 decimals", () => {
     expect(["250", "1,250.50", "0.01"].map(parseAmount)).toEqual([25000, 125050, 1]);
-    expect(["", "0", "-5", "1.234", "abc", "1e5"].map(parseAmount)).toEqual([null, null, null, null, null, null]);
+    expect(["", "0", "-5", "1.234", "abc", "1e5", "1,2,3", "1,50"].every((t) => parseAmount(t) === null)).toBe(true);
+    expect(["₹250", "Rs 250", "1.", ".5"].map(parseAmount)).toEqual([25000, 25000, 100, 50]);
+    expect(["1,00,000", "100,000", "12,34,567.5"].map(parseAmount)).toEqual([10000000, 10000000, 123456750]);
   });
   it("groupByDay leaves rows awaiting review out of the total", () => {
     expect(groupByDay([tx({}), tx({ id: "p", amount: 999, reviewStatus: "pending" })])).toMatchObject([{ total: -7000, items: [{}, {}] }]);

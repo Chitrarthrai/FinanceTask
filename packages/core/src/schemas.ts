@@ -8,6 +8,8 @@ const uuid = z.string().uuid();
 const isoDateTime = z.string().datetime({ offset: true });
 
 export const TransactionInputSchema = z.object({
+  /** Chosen by the form, so trying a failed save again can never add a second copy. */
+  id: uuid.optional(),
   type: z.enum(["expense", "income"]),
   amount: minor.positive(),
   title: z.string().trim().min(1).max(120),

@@ -364,6 +364,7 @@ describe("job and seed functions are not callable by users", () => {
     "select public.snapshot_budget_month('2026-12-01')",
     "select public.purge_soft_deleted()",
     `select public.seed_demo_data('${A}', '2026-12-21')`,
+    "select public.reset_demo_accounts()",
   ]) {
     it(`authenticated: ${call}`, async () => {
       await expect(asUser(db, A, (tx) => tx.query(call))).rejects.toThrow(/permission denied/);
@@ -462,80 +463,111 @@ describe("guard_demo_user", () => {
 });
 
 describe("seed_demo_data", () => {
-  async function seed(today: string): Promise<void> {
-    await db.query("select public.seed_demo_data($1, $2)", [A, today]);
+  async function seed(today: string, user = A): Promise<void> {
+    await db.query("select public.seed_demo_data($1, $2)", [user, today]);
   }
+  /** Approved pocket money, as the apps count it. */
+  const POCKET = `from public.transactions t join public.categories c on c.id = t.category_id
+    where t.user_id = $1 and t.type = 'expense' and t.review_status = 'approved' and t.deleted_at is null and c.kind = 'pocket'`;
+  const pocket = async (from: string, to: string) =>
+    (await db.query<{ n: number }>(`select coalesce(sum(t.amount), 0)::float8 as n ${POCKET} and t.local_date between $2 and $3`, [A, from, to])).rows[0]!.n;
 
   beforeEach(async () => {
     await signUp(A);
   });
 
-  it("writes the §5 sample data: December expenses = 27520", async () => {
+  it("on 21 December, every day's spending matches the design", async () => {
     await seed("2026-12-21");
-    const s = await summary(A, "2026-12-01");
-    expect(s.expenses).toBe(27520);
-    expect(s.income).toBe(85000);
-
-    const split = await db.query<{ before: number; today: number }>(
-      `select coalesce(sum(amount) filter (where local_date < '2026-12-21'), 0)::float8 as before,
-              coalesce(sum(amount) filter (where local_date = '2026-12-21'), 0)::float8 as today
-       from public.transactions
-       where user_id = $1 and type = 'expense' and local_date >= '2026-12-01'`,
-      [A],
-    );
-    expect(split.rows[0]).toEqual({ before: 27100, today: 420 });
-
-    const bs = await db.query(
-      `select monthly_salary::float8 as salary, fixed_items, variable_items, savings_mode,
-              savings_value::float8 as savings_value, emergency_fund::float8 as emergency_fund
-       from public.budget_settings where user_id = $1`,
-      [A],
-    );
-    expect(bs.rows).toEqual([
-      {
-        salary: 85000,
-        fixed_items: [
-          { name: "Rent", amount: 22000 },
-          { name: "Maid", amount: 4000 },
-          { name: "Insurance", amount: 2500 },
-        ],
-        variable_items: [
-          { name: "Electricity", amount: 2200 },
-          { name: "Internet", amount: 1000 },
-        ],
-        savings_mode: "percent",
-        savings_value: 20,
-        emergency_fund: 50000,
-      },
+    const r = await db.query<{ n: number }>(
+      `select sum(t.amount)::float8 as n ${POCKET} and t.local_date >= '2026-12-01' group by t.local_date order by t.local_date`, [A]);
+    expect(r.rows.map((x) => x.n)).toEqual([
+      1650, 820, 1140, 540, 1810, 2900, 1280, 660, 1005, 880, 1090, 2050, 2851, 730, 910, 1190, 600, 1360, 1898, 1736, 420,
     ]);
+  });
 
-    const statuses = await db.query<{ status: string }>(
-      "select distinct status::text from public.tasks where user_id = $1 order by 1",
-      [A],
-    );
+  it("on 21 December, every category's total and limit matches the design", async () => {
+    await seed("2026-12-21");
+    const r = await db.query<{ name: string; n: number; lim: number }>(
+      `select c.name, sum(t.amount)::float8 as n, c.monthly_limit::float8 as lim ${POCKET} and t.local_date >= '2026-12-01'
+       group by c.name, c.monthly_limit order by n desc`, [A]);
+    expect(r.rows.map((x) => [x.name, x.n, x.lim])).toEqual([
+      ["Food", 5160, 6000], ["Other", 4942, 6000], ["Fun", 4600, 5000], ["Shopping", 3440, 4000],
+      ["Groceries", 2900, 5000], ["Transport", 2480, 3000], ["Bills", 2148, 2500], ["Health", 1850, 3000],
+    ]);
+  });
+
+  it("writes the design's budget: 36,300 of pocket money", async () => {
+    await seed("2026-12-21");
+    const bs = await db.query<{ pool: number }>(
+      `select (monthly_salary * (1 - savings_value / 100)
+         - (select sum((x ->> 'amount')::numeric) from jsonb_array_elements(fixed_items || variable_items) x))::float8 as pool
+       from public.budget_settings where user_id = $1`, [A]);
+    expect(bs.rows[0]!.pool).toBe(36300);
+  });
+
+  it("has tasks in every status, notes, and two items to review that don't count", async () => {
+    await seed("2026-12-21");
+    const statuses = await db.query<{ status: string }>("select distinct status::text from public.tasks where user_id = $1 order by 1", [A]);
     expect(statuses.rows.map((r) => r.status)).toEqual(["done", "in_progress", "not_done", "todo"]);
-    expect(await count(db, "select * from public.tasks where user_id = $1", [A])).toBe(6);
-    expect(await count(db, "select * from public.notes where user_id = $1", [A])).toBe(2);
-    // Reuses the 9 sign-up categories.
-    expect(await count(db, "select * from public.categories where user_id = $1", [A])).toBe(9);
-    const p = await db.query("select is_demo from public.profiles where id = $1", [A]);
-    expect(p.rows).toEqual([{ is_demo: true }]);
+    expect(await count(db, "select * from public.notes where user_id = $1", [A])).toBe(4);
+    const pending = await db.query<{ source: string; raw: boolean }>(
+      "select source::text, raw_text is not null as raw from public.transactions where user_id = $1 and review_status = 'pending' order by 1", [A]);
+    expect(pending.rows).toEqual([{ source: "ai", raw: true }, { source: "shared_sms", raw: true }]);
   });
 
-  it("is re-runnable: a second run replaces the data instead of duplicating it", async () => {
+  it.each(["2026-12-01", "2026-12-02", "2026-12-07", "2026-12-19", "2026-12-28", "2026-12-31", "2027-03-01", "2028-02-29"])(
+    "looks healthy on %s: 420 spent today, some left, nothing dated later than today", async (today) => {
+      await seed(today);
+      const first = `${today.slice(0, 8)}01`;
+      const spentToday = await pocket(today, today);
+      const before = (await pocket(first, today)) - spentToday;
+      const days = new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7), 0)).getUTCDate() - +today.slice(8) + 1;
+      expect(spentToday).toBe(420);
+      expect((36300 - before) / days).toBeGreaterThan(420);
+      expect(await count(db, "select * from public.transactions where user_id = $1 and local_date > $2", [A, today])).toBe(0);
+      // Six months to compare, each with a salary.
+      expect(await count(db, "select * from public.transactions where user_id = $1 and title = 'Salary · Acme Labs'", [A])).toBe(6);
+    });
+
+  it.each(["2026-12-01", "2026-12-19", "2026-12-21"])("the nightly repeat job never doubles what the seed wrote (%s)", async (today) => {
+    await seed(today);
+    await runRecurring(today);
+    const twice = await db.query(
+      `select title, local_date from public.transactions where user_id = $1 and source = 'recurring' group by 1, 2 having count(*) > 1`, [A]);
+    expect(twice.rows).toEqual([]);
+    // Airtel is due on the 19th: the job adds it that day.
+    if (today === "2026-12-19") expect(await count(db, "select * from public.transactions where user_id = $1 and title = 'Airtel recharge' and local_date = $2", [A, today])).toBe(1);
+  });
+
+  it("undoes everything a visitor changed", async () => {
     await seed("2026-12-21");
+    const rows = () => count(db, "select * from public.transactions where user_id = $1", [A]);
+    const before = await rows();
     await db.query("insert into public.transactions (user_id, type, amount, title) values ($1, 'expense', 1, 'junk')", [A]);
+    await db.query("update public.categories set name = 'junk' where user_id = $1 and name = 'Food'", [A]);
+    await db.query("insert into public.categories (user_id, name, kind) values ($1, 'junk 2', 'pocket')", [A]);
+    await db.query("update public.budget_settings set monthly_salary = 1 where user_id = $1", [A]);
+    await db.query("update public.profiles set full_name = 'junk', currency = 'USD', timezone = 'America/New_York', quiet_hours = '{}' where id = $1", [A]);
     await seed("2026-12-21");
-    expect((await summary(A, "2026-12-01")).expenses).toBe(27520);
-    expect(await count(db, "select * from public.tasks where user_id = $1", [A])).toBe(6);
-    expect(await count(db, "select * from public.notes where user_id = $1", [A])).toBe(2);
-    expect(await count(db, "select * from public.categories where user_id = $1", [A])).toBe(9);
+    expect(await rows()).toBe(before);
+    expect(await count(db, "select * from public.categories where user_id = $1", [A])).toBe(14);
+    expect(await count(db, "select * from public.categories where user_id = $1 and name like 'junk%'", [A])).toBe(0);
+    expect(await pocket("2026-12-01", "2026-12-21")).toBe(27520);
+    const p = await db.query("select full_name, currency, timezone, quiet_hours, is_demo from public.profiles where id = $1", [A]);
+    expect(p.rows).toEqual([{ full_name: "Aarav", currency: "INR", timezone: "Asia/Kolkata", quiet_hours: null, is_demo: true }]);
   });
 
-  it("keeps the earlier expenses inside the month when today is the 2nd", async () => {
-    await seed("2026-12-02");
-    expect((await summary(A, "2026-12-01")).expenses).toBe(27520);
-    expect((await summary(A, "2026-11-01")).expenses).toBe(0);
+  it("reset_demo_accounts resets demo accounts to today in India, and touches nobody else", async () => {
+    await signUp(B);
+    await insertTx(db, B, { amount: 5, occurredAt: "2026-12-01T06:00:00Z" });
+    await seed("2026-11-10");
+    // 19:30 UTC on the 20th is 01:00 on the 21st in India.
+    const r = await db.query<{ n: number }>("select public.reset_demo_accounts('2026-12-20T19:30:00Z') as n");
+    expect(r.rows[0]!.n).toBe(1);
+    expect(await pocket("2026-12-21", "2026-12-21")).toBe(420);
+    expect(await count(db, "select * from public.transactions where occurred_at > '2026-12-20T19:30:00Z'")).toBe(0);
+    expect(await count(db, "select * from public.transactions where user_id = $1", [B])).toBe(1);
+    expect(await count(db, "select * from public.profiles where id = $1 and is_demo", [B])).toBe(0);
   });
 
   it("refuses an unknown user", async () => {
@@ -546,16 +578,17 @@ describe("seed_demo_data", () => {
 });
 
 describe("cron migration (against a pg_cron stub; the real extension is hosted-only)", () => {
-  const cronFile = join(dirname(fileURLToPath(import.meta.url)), "..", "migrations", "20261221000003_cron.sql");
+  const migration = (name: string) => readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "migrations", name), "utf8");
   const EXTENSION = "create extension if not exists pg_cron;";
 
   async function applyCron(): Promise<void> {
-    const sql = readFileSync(cronFile, "utf8");
+    const sql = migration("20261221000003_cron.sql");
     expect(sql).toContain(EXTENSION);
     await db.exec(sql.replace(EXTENSION, ""));
+    await db.exec(migration("20261224000002_demo_cron.sql"));
   }
 
-  it("schedules the three named jobs once, and their commands run", async () => {
+  it("schedules the four named jobs once, and their commands run", async () => {
     await db.exec(`
       create schema cron;
       create table cron.job (
@@ -578,6 +611,7 @@ describe("cron migration (against a pg_cron stub; the real extension is hosted-o
     expect(jobs.rows.map((j) => [j.jobname, j.schedule])).toEqual([
       ["process-recurring-rules", "5 0 * * *"],
       ["purge-soft-deleted", "0 3 * * *"],
+      ["reset-demo-accounts", "30 19 * * *"],
       ["snapshot-budget-month", "10 0 1 * *"],
     ]);
     await signUp(A);
@@ -603,6 +637,7 @@ describe("function privileges", () => {
     expect(await callable("service_role")).toEqual([
       "process_recurring_rules",
       "purge_soft_deleted",
+      "reset_demo_accounts",
       "seed_demo_data",
       "snapshot_budget_month",
     ]);
@@ -624,6 +659,7 @@ describe("function privileges", () => {
       "handle_new_user",
       "process_recurring_rules",
       "purge_soft_deleted",
+      "reset_demo_accounts",
       "seed_demo_data",
       "snapshot_budget_month",
     ]);

@@ -52,5 +52,5 @@ export async function startMonthly(
 /** Pauses a repeat. What it already added stays. */
 export async function stopRepeat(client: ApiClient, id: string): Promise<void> {
   const res = await client.from("recurring_rules").update({ active: false }).eq("id", id).select("id");
-  if (unwrap(res).length === 0) throw new ApiError("Repeat not found", { status: 404 });
+  if (unwrap(res).length === 0) throw new ApiError("Repeat not found", { code: "PGRST116", status: 404 });
 }

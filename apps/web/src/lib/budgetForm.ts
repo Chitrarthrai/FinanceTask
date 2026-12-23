@@ -1,4 +1,4 @@
-import { fromMinor, toMinor, type BudgetLine, type BudgetSettings } from "@financetask/core";
+import { amountAdvice, fromMinor, parseAmount, type BudgetLine, type BudgetSettings } from "@financetask/core";
 
 export interface Line {
   key: string;
@@ -25,10 +25,10 @@ export const toForm = (s: BudgetSettings): Form => ({
 
 /** Empty means 0; throws with the field's name when it isn't an amount. */
 export function amountOf(text: string, field: string): number {
-  const digits = text.replace(/[,\s]/g, "");
-  if (digits === "") return 0;
-  if (!/^\d{1,10}(\.\d{1,2})?$/.test(digits)) throw new Error(`${field}: enter an amount such as 1,250 or 1250.50`);
-  return toMinor(digits);
+  if (/^0*\.?0*$/.test(text.trim())) return 0;
+  const amount = parseAmount(text);
+  if (amount === null) { const why = amountAdvice(text); throw new Error(`${field}: ${why[0].toLowerCase()}${why.slice(1)}`); }
+  return amount;
 }
 
 function savingsOf(f: Form): BudgetSettings["savings"] {

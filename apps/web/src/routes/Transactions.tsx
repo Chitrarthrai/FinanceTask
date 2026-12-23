@@ -3,6 +3,7 @@ import { toSpendEntry, useBudget, useCategories, useDeleteTransaction, useRepeat
 import { clock, computeBudget, dayTitle, daysUnderBudget, errorText, formatMoney, fromMinor, groupByDay, monthName, monthRange, monthTitle, paymentLabel, shiftMonth, shortDate, withoutSpend, type CurrencyCode } from "@financetask/core";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { download, toCsv } from "../lib/csv";
+import { quoted } from "../lib/format";
 import { useRowDrafts } from "../lib/rowDrafts";
 import { useKeys } from "../lib/useKeys";
 import { useWide } from "../lib/useWide";
@@ -19,7 +20,7 @@ import { TransactionRow } from "../ui/TransactionRow";
 import { UndoToast } from "../ui/UndoToast";
 
 const SOURCES: Record<Transaction["source"], string> = { manual: "Added by hand", recurring: "Repeats", ai: "AI", shared_sms: "Shared SMS" };
-const EVERY = { none: undefined, daily: "Daily", weekly: "Weekly", monthly: "Monthly" } as const;
+const EVERY = { none: undefined, daily: "Daily", weekly: "Weekly", monthly: "Monthly", yearly: "Yearly" } as const;
 const TYPES = [["all", "All"], ["expense", "Expenses"], ["income", "Income"]] as const;
 
 export function Transactions() {
@@ -113,14 +114,14 @@ export function Transactions() {
     focusRow((shown[at + 1] ?? shown[at - 1])?.id);
     open(null);
     setLanded(null);
-    setUndo(null);
-    restore.reset();
     const entry = toSpendEntry(t, new Map(categories.data?.map((c) => [c.id, c.kind])));
     const counts = b && !past && b.health !== "unconfigured" && t.reviewStatus === "approved" && entry.countsAgainstPocket;
     const left = counts ? computeBudget(b.settings, withoutSpend(b.spends, entry), b.today).remainingToday : null;
     try {
       await remove.mutateAsync({ id: t.id, month: t.localDate.slice(0, 7) });
       keep(t.id, null);
+      restore.reset();
+      // Only now: a delete that fails must not use up the Undo of the one before.
       setUndo({ t, detail: b && left !== null ? (left < 0 ? `Still ${formatMoney(-left, b.currency)} over today` : `Today's left is now ${formatMoney(left, b.currency)}`) : "Today's money doesn't change" });
     } catch {
       // the row comes back and the error shows below
@@ -172,7 +173,7 @@ export function Transactions() {
         {past && <button type="button" className="btn min-h-11! max-lg:w-full" onClick={() => go(thisMonth)}><Icon name="undo" />Back to {monthName(thisMonth)} · now</button>}
         {wide && <span className="flex items-center gap-1.5 text-caption text-text2"><kbd className="kbd h-6!">[</kbd><kbd className="kbd h-6!">]</kbd>change month{past && <><kbd className="kbd h-6!">T</kbd>back to now</>}</span>}
         {m && pocket !== undefined && list.data && (
-          <span className="num ml-auto text-[13px] text-text2 max-lg:ml-1"><span className="amt">Spent {formatMoney(pocket, m.currency)}{m.health === "unconfigured" ? "" : ` of ${formatMoney(m.pool, m.currency)}`}</span> · {all.length} {all.length === 1 ? "transaction" : "transactions"}</span>
+          <span className="num ml-auto text-[13px] text-text2 max-lg:ml-1">{!(past && all.length === 0) && <><span className="amt">Spent {formatMoney(pocket, m.currency)}{m.health === "unconfigured" ? "" : ` of ${formatMoney(m.pool, m.currency)}`}</span> · </>}{all.length} {all.length === 1 ? "transaction" : "transactions"}</span>
         )}
       </div>
 
@@ -256,7 +257,7 @@ export function Transactions() {
           <TransactionPanel
             key={editing.id} inline={wide} editing={editing} kept={drafts[editing.id]} currency={b.currency} timeZone={b.timezone}
             onClose={close} onDelete={(t) => void onDelete(t)} onViewReceipt={(t) => setViewing(t.id)}
-            onSaved={(t) => { setPanel(t); land(t); }}
+            onSaved={(t) => { setPanel(wide || t.localDate.slice(0, 7) === month ? t : null); land(t); }}
             onKeep={(v) => keep(editing.id, v)}
           />
         )}
@@ -275,16 +276,16 @@ export function Transactions() {
       {viewing && b && (
         <ReceiptViewer list={receipts} id={viewing} currency={b.currency} onMove={setViewing} onClose={() => setViewing(null)} about={(t) => [byId.get(t.categoryId ?? "")?.name ?? "No category", paymentLabel(t.paymentMethod)].filter(Boolean).join(" · ")} />
       )}
-      {undo && b && (
+      {undo && b && !remove.isError && (
         <UndoToast key={undo.t.id} title={`Deleted “${undo.t.title}”`} amount={formatMoney(undo.t.amount, b.currency)} detail={undo.detail} pending={restore.isPending} failed={restore.isError} onUndo={() => void onUndo()} onEnd={() => setUndo(null)} />
       )}
       {remove.isError ? (
         <Notice wrong onClose={() => remove.reset()}>Couldn't delete it. {errorText(remove.error, "Try again.")}</Notice>
       ) : landed && elsewhere && !undo && (
         elsewhere === "month" ? (
-          <Notice action={`Show ${monthName(landed.localDate.slice(0, 7))}`} onAction={() => { clear(); go(landed.localDate.slice(0, 7)); }} onClose={() => setLanded(null)}>“{landed.title}” is in {monthTitle(landed.localDate.slice(0, 7))}.</Notice>
+          <Notice action={`Show ${monthName(landed.localDate.slice(0, 7))}`} onAction={() => { clear(); go(landed.localDate.slice(0, 7)); }} onClose={() => setLanded(null)}>{quoted(landed.title)} is in {monthTitle(landed.localDate.slice(0, 7))}.</Notice>
         ) : (
-          <Notice action="Clear filters" onAction={() => { clear(); setLanded(null); }} onClose={() => setLanded(null)}>“{landed.title}” is saved, but your filters hide it.</Notice>
+          <Notice action="Clear filters" onAction={() => { clear(); setLanded(null); }} onClose={() => setLanded(null)}>{quoted(landed.title)} is saved, but your filters hide it.</Notice>
         )
       )}
     </Shell>

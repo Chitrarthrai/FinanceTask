@@ -530,6 +530,43 @@ describe("Desktop", () => {
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(row(/^Uber.*Draft/)).toBeTruthy());
   });
+  it("on a phone the sheet closes when the entry moved to another month, so the message can be read", async () => {
+    screenIs(false);
+    api.useUpdateTransaction.mockReturnValue(mutation(vi.fn(async () => tx({ id: "t2", title: "Uber", localDate: "2026-11-30", occurredAt: "2026-11-30T05:50:00Z" }))));
+    show(<Transactions />);
+    fireEvent.click(row(/^Uber/));
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    fireEvent.change(title(), { target: { value: "Uber x" } });
+    fireEvent.click(screen.getByRole("button", { name: /Save changes/ }));
+    expect(await screen.findByText("“Uber” is in November 2026.")).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+  it("a delete that fails leaves the earlier Undo usable", async () => {
+    const restore = mutation();
+    api.useRestoreTransaction.mockReturnValue(restore);
+    api.useDeleteTransaction.mockReturnValue(mutation(vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("nope"))));
+    show(<Transactions />);
+    for (const name of [/^Uber/, /^Chai/]) {
+      fireEvent.click(row(name));
+      fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+      await screen.findByRole("button", { name: /Undo/ });
+    }
+    await waitFor(() => expect(screen.getByText(/Deleted “Uber”/)).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: /Undo/ }));
+    expect(restore.mutateAsync).toHaveBeenCalledWith("t2");
+  });
+  it("an empty past month shows no totals anywhere, and a long title is shortened in the message", async () => {
+    api.useTransactions.mockReturnValue(ok([]));
+    show(<Transactions />, "/transactions?month=2026-05");
+    expect(screen.queryByText(/^Spent/)).toBeNull();
+    expect(screen.getByText(/0 transactions/)).toBeTruthy();
+    cleanup();
+    api.useCreateTransaction.mockReturnValue(mutation(vi.fn(async () => tx({ id: "new", title: "x".repeat(107), localDate: "2026-11-30" }))));
+    show(<Transactions />);
+    type("Amount", "10"); type("What was it?", "Tea");
+    fireEvent.click(screen.getByRole("button", { name: "Add expense" }));
+    expect((await screen.findByText(/is in November 2026/)).textContent!.length).toBeLessThan(70);
+  });
   it("explains a refused comma", () => {
     show(<Transactions />);
     type("Amount", "1,50"); type("What was it?", "Tea");
@@ -632,6 +669,15 @@ describe("Settings", () => {
     expect(salary().value).toBe("85000");
     expect(screen.queryByText(/unsaved/)).toBeNull();
   });
+  it("a cost with a misplaced comma is told so, and the bills hint names categories you have", () => {
+    api.useCategories.mockReturnValue(ok([{ id: "e", name: "Electricity", kind: "variable" }, { id: "i", name: "Internet", kind: "variable" }, { id: "b", name: "Bills", kind: "pocket" }]));
+    settings_("/settings/bills");
+    expect(screen.getByText(/filed under Electricity or Internet/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Edit Power" }));
+    fireEvent.change(screen.getByLabelText(/^Estimate/), { target: { value: "23,50" } });
+    fireEvent.click(screen.getByRole("button", { name: "Update" }));
+    expect(screen.getByRole("alert").textContent).toMatch(/^Check the comma/);
+  });
   it("turns a savings percentage into the same amount", () => {
     settings_("/settings/budget");
     fireEvent.change(screen.getByLabelText("Savings unit"), { target: { value: "amount" } });
@@ -681,6 +727,14 @@ describe("helpers", () => {
     expect(() => parseBudget(f)).toThrow(/^Rent:/);
     expect(parseBudget({ ...f, fixed: [{ key: "1", name: "", amount: "" }] })).toMatchObject({ monthlySalary: 8500000, fixed: [], emergencyFund: 0 });
     expect(() => parseBudget({ ...f, fixed: [], savings: "120" })).toThrow(/0 to 100/);
+  });
+  it("the budget reads amounts as every other form does", () => {
+    const f = { salary: "₹90,000", fixed: [], variable: [], mode: "amount" as const, savings: "Rs 2600", emergency: "0" };
+    expect(parseBudget(f)).toMatchObject({ monthlySalary: 9000000, savings: { mode: "amount", value: 260000 }, emergencyFund: 0 });
+    for (const [text, paise] of [["₹2,600", 260000], ["Rs 2600", 260000], ["2600.", 260000], [".5", 50]] as const) {
+      expect(parseBudget({ ...f, fixed: [{ key: "1", name: "Rent", amount: text }] }).fixed).toEqual([{ name: "Rent", amount: paise }]);
+    }
+    for (const salary of ["1,50", "90,00"]) expect(() => parseBudget({ ...f, salary })).toThrow(/^Salary: check the comma/);
   });
   it("greets by the profile's clock and tints the aurora by the hour", () => {
     expect(greeting(new Date("2026-12-21T13:00:00Z"), "Asia/Kolkata")).toBe("Good evening");

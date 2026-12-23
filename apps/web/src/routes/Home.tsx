@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { pocketSpendByCategory, useBudget, useCategories, useCompleteTask, useOpenTasks, useProfile, useTransactions, type BudgetData, type Transaction } from "@financetask/api";
 import { addDays, dayTitle, dueLabel, errorText, formatMoneyShort, greeting, heroView, longDate, monthName, monthTitle, shortDate, weekdayDate, type HeroState, type LocalDate } from "@financetask/core";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { categoryColor } from "../lib/format";
+import { categoryColor, quoted } from "../lib/format";
 import { usePrefs } from "../lib/prefs";
 import { useKeys } from "../lib/useKeys";
 import { useWide } from "../lib/useWide";
@@ -66,7 +66,7 @@ export function Home() {
       {adding && b && <TransactionPanel currency={b.currency} timeZone={b.timezone} onClose={() => setAdding(false)} onSaved={(t) => setLanded(t.localDate.slice(0, 7) === b.today.slice(0, 7) ? null : t)} />}
       {landed && (
         <Notice action={`Show ${monthName(landed.localDate.slice(0, 7))}`} onAction={() => navigate(`/transactions?month=${landed.localDate.slice(0, 7)}`)} onClose={() => setLanded(null)}>
-          “{landed.title}” is in {monthTitle(landed.localDate.slice(0, 7))}.
+          {quoted(landed.title)} is in {monthTitle(landed.localDate.slice(0, 7))}.
         </Notice>
       )}
     </Shell>

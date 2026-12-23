@@ -58,7 +58,7 @@ export function errorText(e: unknown, fallback: string): string {
   const known = BY_CODE.find(([codes]) => codes.test(String(code ?? "")));
   if (known) return known[1];
   if (status === 401) return "Your sign-in has ended. Sign in again.";
-  return status === 404 ? "It isn't there any more. Reload the page." : fallback;
+  return code === "PGRST116" ? "It isn't there any more. Reload the page." : fallback;
 }
 
 export function greeting(now: Date, timeZone: string): string {

@@ -1,6 +1,6 @@
 import { useId, useRef, useState, type FormEvent } from "react";
-import type { BudgetData } from "@financetask/api";
-import { computeBudget, formatMoney, monthName, parseAmount, type BudgetSettings } from "@financetask/core";
+import { useCategories, type BudgetData } from "@financetask/api";
+import { amountAdvice, computeBudget, formatMoney, monthName, parseAmount, type BudgetSettings } from "@financetask/core";
 import { Link } from "react-router-dom";
 import { changesIn, lineChanged, parseBudget, plain, type CostKind, type Form, type Line } from "../../lib/budgetForm";
 import { symbolOf } from "../../ui/entry";
@@ -121,7 +121,7 @@ function SaveBar({ state, changes, daily, onDiscard, onDone }: { state: SaveStat
 
 const WORDS = {
   fixed: { title: "Fixed costs", one: "fixed cost", amount: "Amount", meta: "Monthly", intro: null, none: "No fixed costs yet: rent, a maid, insurance, subscriptions." },
-  variable: { title: "Changing bills", one: "changing bill", amount: "Estimate", meta: "Monthly estimate", intro: "Bills that change each month. The estimate is held back from your pocket money, so a real bill filed under a bills category such as Utilities doesn't touch today's amount.", none: "No changing bills yet: electricity, internet, gas." },
+  variable: { title: "Changing bills", one: "changing bill", amount: "Estimate", meta: "Monthly estimate", intro: "Bills that change each month. The estimate is held back from your pocket money", none: "No changing bills yet: electricity, internet, gas." },
 };
 let added = 0;
 
@@ -132,6 +132,7 @@ export function CostsSection({ kind, b, form, change, state }: Props & { kind: C
   const [open, setOpen] = useState<Line | "new" | null>(null);
   const opener = useRef<HTMLButtonElement>(null);
   const lines = form[kind];
+  const filed = useCategories().data?.filter((c) => c.kind === "variable").map((c) => c.name) ?? [];
   const waiting = lines.filter(lineChanged).length;
   const put = (line: Line) => change({ [kind]: lines.some((l) => l.key === line.key) ? lines.map((l) => (l.key === line.key ? line : l)) : [...lines, line] });
   const close = () => { setOpen(null); setTimeout(() => opener.current?.focus()); };
@@ -139,7 +140,7 @@ export function CostsSection({ kind, b, form, change, state }: Props & { kind: C
   return (
     <>
       <Head title={w.title}><span className="num text-[13px] text-text2"><span className="amt">{money(total(b.settings[kind]))}</span> a month{waiting > 0 && ` · ${waiting} ${waiting === 1 ? "change" : "changes"} to save`}</span></Head>
-      {w.intro && <p className="text-small text-text2">{w.intro}</p>}
+      {w.intro && <p className="text-small text-text2">{w.intro}{filed.length > 0 ? `, so a real bill filed under ${filed.slice(0, 3).join(" or ")} doesn't touch today's amount.` : "."}</p>}
       <fieldset disabled={state.at === "saving"} className="flex flex-col gap-3 disabled:opacity-60">
         {lines.length === 0 ? <p className="text-small text-text2">{w.none}</p> : (
           <ul>
@@ -180,7 +181,7 @@ function CostCard({ line, words, sign, onKeep, onCancel }: { line: Line | null; 
   const [wrong, setWrong] = useState<{ name?: string; amount?: string }>({});
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
-    const w = { name: name.trim() ? undefined : "Give it a name", amount: parseAmount(amount) === null ? "Enter an amount above 0" : undefined };
+    const w = { name: name.trim() ? undefined : "Give it a name", amount: parseAmount(amount) === null ? amountAdvice(amount) : undefined };
     if (w.name || w.amount) setWrong(w);
     else onKeep(name.trim(), amount.trim());
   };

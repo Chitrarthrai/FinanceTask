@@ -58,5 +58,11 @@ export function parseAmount(text: string): Minor | null {
   return minor > 0 ? minor : null;
 }
 
+/** Why `parseAmount` refused a text. */
+export const amountAdvice = (text: string): string =>
+  /^\d{11}/.test(text.replace(/[,\s]/g, "")) ? "That amount is too large."
+  : text.includes(",") && parseAmount(text.replace(/,/g, "")) !== null ? "Check the comma: write 1,500 or 1.50."
+  : "Enter an amount above 0, with up to 2 decimals.";
+
 export const signedMoney = (t: { type: "expense" | "income"; amount: Minor }, currency: CurrencyCode): string =>
   `${t.type === "income" ? "+" : "−"}${formatMoney(t.amount, currency)}`;

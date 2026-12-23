@@ -16,8 +16,10 @@ describe("errorText", () => {
     const api = (message: string, more: object) => Object.assign(new Error(message), { name: "ApiError" }, more);
     expect(errorText(api('new row violates check constraint "x"', { code: "23514", status: 400 }), "x")).toMatch(/didn't accept/);
     expect(errorText(api("JWT expired", { code: "PGRST303", status: 401 }), "x")).toBe("Your sign-in has ended. Sign in again.");
-    expect(errorText(api("Transaction not found", { status: 404 }), "x")).toBe("It isn't there any more. Reload the page.");
+    expect(errorText(api("Transaction not found", { code: "PGRST116", status: 404 }), "x")).toBe("It isn't there any more. Reload the page.");
     expect(errorText(api("Request rate limit reached", { code: "over_request_rate_limit", status: 429 }), "x")).toMatch(/Too many tries/);
+    // Only a row that is gone is "not there": a missing address on sign-in or an add is not.
+    expect(errorText(api("requested path is invalid", { status: 404 }), "Try again.")).toBe("Try again.");
     expect(errorText(api("weird", { status: 400 }), "Try again.")).toBe("Try again.");
     expect(errorText(api("weird", {}), "Try again.")).toBe("Try again.");
   });

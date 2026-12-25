@@ -53,13 +53,16 @@ export function Settings() {
     if (!form || !b) return;
     let input: BudgetSettings;
     try { input = parseBudget(form); } catch (e) { return setState({ at: "wrong", why: errorText(e, "Check the amounts.") }); }
+    // Without a salary there is no budget: saving that would wipe it from tomorrow.
+    if (input.monthlySalary === 0) return setState({ at: "wrong", why: "Salary: enter an amount above 0." });
     setState({ at: "saving" });
     try {
       await saveBudget.mutateAsync(input);
       setDraft(null);
       setState({ at: "saved", time: clock(new Date().toISOString(), b.timezone) });
     } catch (e) {
-      setState({ at: "failed", why: errorText(e, "") });
+      // Only an answer from the server proves nothing was saved.
+      setState({ at: "failed", why: errorText(e, ""), refused: Number((e as { status?: number }).status) >= 400 });
     }
   };
 

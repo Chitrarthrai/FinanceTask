@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { useCategories, useCreateTransaction, useRepeats, useSetRepeat, useTransactions, useUpdateTransaction, type Transaction } from "@financetask/api";
-import { clock, errorText, formatMoney, fromMinor, guessCategory, nextOccurrence, parseAmount, PAYMENT_METHODS, paymentLabel, shortDate, toLocalDate, toLocalTime, type CurrencyCode, type Frequency, type LocalDate } from "@financetask/core";
+import { clock, errorText, formatMoney, fromMinor, guessCategory, nearDate, nextOccurrence, parseAmount, PAYMENT_METHODS, paymentLabel, shortDate, toLocalDate, toLocalTime, type CurrencyCode, type Frequency, type LocalDate } from "@financetask/core";
 import { dayName, forType, ordinal, symbolOf, toInput, type Draft, type Fields } from "./entry";
 import { Icon } from "./Icon";
 import { CategoryChips, PickSelect, PickTime, TypeSwitch } from "./Pick";
@@ -201,12 +201,14 @@ export function TransactionPanel({ editing, draft, kept, inline, defaultDate, cu
             <option value="yearly">Every year on {shortDate(v.date)}</option>
           </select>
         </label>
-        {next && <span className="text-caption text-text2">Next on {shortDate(next)}{next.slice(0, 4) === today.slice(0, 4) ? "" : ` ${next.slice(0, 4)}`}.{every === current ? " Changes here don't change what the repeat adds." : ""}</span>}
+        {next && <span className="text-caption text-text2">Next on {nearDate(next, today)}.{every === current ? " Changes here don't change what the repeat adds." : ""}</span>}
       </div>
       {editing && <label className="label">Notes<textarea className="field" rows={2} maxLength={500} placeholder="Optional" value={v.notes} onChange={(e) => set({ notes: e.target.value })} /></label>}
 
       {repeat.isError && dirty && <p role="alert" className="text-[13px] text-danger">Everything else is saved, but the repeat didn't change. {errorText(repeat.error, "Try again.")}</p>}
       {(create.error ?? update.error) && <p role="alert" className="text-[13px] text-danger">Not saved. {errorText(create.error ?? update.error, "Check your connection and try again.")}</p>}
+      {/* On a phone the header has scrolled away by now. */}
+      {!inline && saved && !dirty && !busy && <p aria-hidden="true" className="text-center text-small font-semibold text-success">✓ Saved</p>}
       <div className="flex gap-2">
         <button type="submit" className="btn min-w-0 flex-1" disabled={busy}>
           {busy ? "Saving…" : editing ? <>Save changes{inline && <kbd className="kbd h-[22px]! border-current! px-1.5! text-current!" aria-hidden="true">⌘↵</kbd>}</> : minor ? <span className="amt truncate">Add {formatMoney(minor, currency)}{every ? ` · ${every}` : category ? ` to ${category.name}` : ""}</span> : `Add ${noun}`}

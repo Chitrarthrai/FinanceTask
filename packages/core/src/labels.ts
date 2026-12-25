@@ -10,6 +10,9 @@ export const monthName = (month: string) => fmt(`${month}-01`, { month: "long" }
 export const monthTitle = (month: string) => fmt(`${month}-01`, { month: "long", year: "numeric" });
 export const shiftMonth = (month: string, n: number) => addMonthsClamped(`${month}-01`, n).slice(0, 7);
 
+/** "28 Dec", or "25 Dec 2027" when it isn't this year. */
+export const nearDate = (d: LocalDate, today: LocalDate) => `${shortDate(d)}${d.slice(0, 4) === today.slice(0, 4) ? "" : ` ${d.slice(0, 4)}`}`;
+
 /** 1st, 2nd, 3rd, 11th */
 export const nth = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? "st" : n % 10 === 2 && n !== 12 ? "nd" : n % 10 === 3 && n !== 13 ? "rd" : "th"}`;
 

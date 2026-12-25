@@ -1,13 +1,13 @@
 import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { lineCategory, useCategories, useTransactions, type BudgetData } from "@financetask/api";
-import { amountAdvice, budgetOn, costStatus, formatMoney, formatMoneyShort, monthlyShare, monthName, nth, parseAmount, planAfter, shortDate, type BudgetLine, type BudgetSettings, type LocalDate } from "@financetask/core";
+import { amountAdvice, budgetOn, costStatus, formatMoney, formatMoneyShort, monthlyShare, monthName, nearDate, nth, parseAmount, planAfter, shortDate, type BudgetLine, type BudgetSettings, type LocalDate } from "@financetask/core";
 import { Link } from "react-router-dom";
 import { changesIn, lineChanged, parseBudget, plain, type CostKind, type Form, type Line } from "../../lib/budgetForm";
 import { symbolOf } from "../../ui/entry";
 import { Icon } from "../../ui/Icon";
 import { Head, panel, toned } from "./parts";
 
-export type SaveState = { at: "idle" } | { at: "saving" } | { at: "saved"; time: string } | { at: "failed"; why: string } | { at: "wrong"; why: string };
+export type SaveState = { at: "idle" } | { at: "saving" } | { at: "saved"; time: string } | { at: "failed"; why: string; refused: boolean } | { at: "wrong"; why: string };
 interface Props { b: BudgetData; form: Form; change: (c: Partial<Form>) => void; state: SaveState }
 
 const total = (ls: { amount: number }[]) => ls.reduce((t, l) => t + l.amount, 0);
@@ -49,7 +49,7 @@ export function BudgetSection({ b, form, change, state, onSave, onDiscard, onDon
   const effects = after && [
     after.overCommittedBy > 0
       ? { k: "More than your salary by", from: before.overCommittedBy, to: after.overCommittedBy, bad: true }
-      : { k: `Pocket money for ${monthName(plan.startsOn.slice(0, 7))}`, from: before.pool, to: after.pool },
+      : { k: `Pocket money for ${monthName(plan.startsOn.slice(0, 7))}${first || plan.startsOn.endsWith("-01") ? "" : " · from tomorrow"}`, from: before.pool, to: after.pool },
     ...(first
       ? [{ k: "Today's amount", from: before.dailyAllowance, to: after.dailyAllowance }, ...(after.daysRemaining > 1 ? [{ k: "Tomorrow's daily amount", from: before.tomorrowAllowance, to: after.tomorrowAllowance }] : [])]
       : [{ k: "Tomorrow's daily amount", from: before.dailyAllowance, to: after.dailyAllowance }, { k: "Today", from: b.dailyAllowance, to: b.dailyAllowance, note: " · unchanged" }]),
@@ -91,6 +91,7 @@ export function BudgetSection({ b, form, change, state, onSave, onDiscard, onDon
           ))}
         </dl>
       )}
+      {after && after.overCommittedBy === 0 && after.poolRemaining < 0 && <p className="text-caption text-warning">You've already spent <span className="amt">{money(-after.poolRemaining)}</span> more than this budget has for {monthName(plan.startsOn.slice(0, 7))}.</p>}
       <p className="text-caption text-text2">{first ? "Your first budget counts from today. Later changes start the day after you save them." : <>Changes apply from tomorrow; today stays <span className="amt">{money(b.dailyAllowance)}</span>.</>}</p>
       <SaveBar state={state} changes={changes.total} saved={first ? <>Your amount for today is now <span className="amt">{money(b.dailyAllowance)}</span>.</> : <>From tomorrow your daily amount is <span className="amt">{money(before.dailyAllowance)}</span>. Today stays <span className="amt">{money(b.dailyAllowance)}</span>.</>} onDiscard={onDiscard} onDone={onDone} />
     </form>
@@ -111,7 +112,7 @@ function SaveBar({ state, changes, saved, onDiscard, onDone }: { state: SaveStat
   const [title, detail] =
     state.at === "saving" ? ["Saving…", "Fields are locked for a moment so nothing half-typed goes in."]
     : state.at === "saved" ? [`Saved at ${state.time}`, saved]
-    : state.at === "failed" ? ["Couldn't save", `Your edits are kept here so you can try again. ${state.why}`]
+    : state.at === "failed" ? ["Couldn't save", `${state.refused ? "Nothing changed. Your old budget still applies. " : ""}Your edits are kept here so you can try again. ${state.why}`]
     : state.at === "wrong" ? ["Check one thing first", state.why]
     : [`${changes} unsaved ${changes === 1 ? "change" : "changes"}`, "Your allowance won't change while you type. Save when the number is right."];
   return (
@@ -143,13 +144,14 @@ const monthDate = (month: number, day = 1) => shortDate(`2024-${String(month).pa
 const daysIn = (month: number) => new Date(Date.UTC(2024, month, 0)).getUTCDate();
 const dueText = (l: Line) => (!l.day ? "" : l.yearly ? (l.month ? ` · due ${monthDate(l.month, Math.min(l.day, daysIn(l.month)))}` : "") : ` · due ${nth(l.day)}`);
 
-/** Whether this month's payments cover a cost. Without a category to find them in, only a date still to come is certain. */
+/** Whether this month's payments cover a cost. `null`: there is no category to find them in, or two costs share it. */
 function costTag(line: BudgetLine, payments: { localDate: LocalDate; amount: number }[] | null, today: LocalDate, short: (m: number) => string) {
   const s = costStatus(line, payments ?? [], today);
   if (s.paidOn && s.expected === 0) return { tone: "var(--color-success)", text: `Paid ${shortDate(s.paidOn)}` };
   if (s.paidOn) return { tone: "var(--color-warning)", text: `${short(s.expected)} more expected`, amt: true };
-  if (!s.due || (s.due < today && !payments)) return null;
-  return { tone: "var(--color-warning)", text: `${s.due < today ? "Was due" : "Due"} ${shortDate(s.due)}${s.due.slice(0, 4) === today.slice(0, 4) ? "" : ` ${s.due.slice(0, 4)}`}` };
+  if (!s.due) return null;
+  if (s.due < today && !payments) return { tone: "var(--color-text2)", text: "Can't tell if it's paid" };
+  return { tone: "var(--color-warning)", text: `${s.due < today ? "Was due" : "Due"} ${nearDate(s.due, today)}` };
 }
 
 /** One list of monthly costs. Everything here waits for Save in Budget. */
@@ -163,7 +165,8 @@ export function CostsSection({ kind, b, form, change, state }: Props & { kind: C
   const transactions = useTransactions(b.today.slice(0, 7)).data;
   const paymentsOf = (line: BudgetLine) => {
     const c = categories && lineCategory(line, categories);
-    return c && transactions ? transactions.filter((t) => t.categoryId === c.id && t.type === "expense" && t.reviewStatus === "approved" && t.localDate <= b.today) : null;
+    const shared = c && [...b.settings.fixed, ...b.settings.variable].filter((l) => lineCategory(l, categories)?.id === c.id).length > 1;
+    return c && !shared && transactions ? transactions.filter((t) => t.categoryId === c.id && t.type === "expense" && t.reviewStatus === "approved" && t.localDate <= b.today) : null;
   };
   const filed = categories?.filter((c) => c.kind === "variable").map((c) => c.name) ?? [];
   const waiting = lines.filter(lineChanged).length;
@@ -205,7 +208,7 @@ export function CostsSection({ kind, b, form, change, state }: Props & { kind: C
           </ul>
         )}
         {open
-          ? <CostCard key={open === "new" ? "new" : open.key} line={open === "new" ? null : open} words={w} sign={symbolOf(b.currency)} today={b.today} short={(m) => formatMoneyShort(m, b.currency)} onCancel={close} onKeep={(edit) => { put(open === "new" ? { key: `new-${added++}`, ...edit } : { ...open, ...edit }); close(); }} />
+          ? <CostCard key={open === "new" ? "new" : open.key} line={open === "new" ? null : open} words={w} sign={symbolOf(b.currency)} today={b.today} taken={[...form.fixed, ...form.variable].filter((l) => !l.removed && (open === "new" || l.key !== open.key)).map((l) => l.name.trim().toLowerCase())} short={(m) => formatMoneyShort(m, b.currency)} onCancel={close} onKeep={(edit) => { put(open === "new" ? { key: `new-${added++}`, ...edit } : { ...open, ...edit }); close(); }} />
           : <button ref={opener} type="button" className="btn btn-outline min-h-11! self-start" onClick={() => setOpen("new")}><Icon name="plus" size={18} />Add a {w.one}</button>}
       </fieldset>
       <p className="text-caption text-text2">Adding, changing or removing waits for Save in Budget, like every other budget number.{waiting > 0 && <> <Link className="link text-caption!" to="/settings/budget">Review and save</Link></>}</p>
@@ -215,7 +218,7 @@ export function CostsSection({ kind, b, form, change, state }: Props & { kind: C
 }
 
 type Edit = Pick<Line, "name" | "amount" | "yearly" | "day" | "month">;
-function CostCard({ line, words, sign, today, short, onKeep, onCancel }: { line: Line | null; words: (typeof WORDS)[CostKind]; sign: string; today: LocalDate; short: (m: number) => string; onKeep: (edit: Edit) => void; onCancel: () => void }) {
+function CostCard({ line, words, sign, today, taken, short, onKeep, onCancel }: { line: Line | null; words: (typeof WORDS)[CostKind]; sign: string; today: LocalDate; /** Names in use, in small letters. Payments are found by name, so two costs can't share one. */ taken: string[]; short: (m: number) => string; onKeep: (edit: Edit) => void; onCancel: () => void }) {
   const id = useId();
   const [name, setName] = useState(line?.name ?? "");
   const [amount, setAmount] = useState(line?.amount ?? "");
@@ -228,7 +231,7 @@ function CostCard({ line, words, sign, today, short, onKeep, onCancel }: { line:
   const [wrong, setWrong] = useState<{ name?: string; amount?: string }>({});
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
-    const w = { name: name.trim() ? undefined : "Give it a name", amount: parseAmount(amount) === null ? amountAdvice(amount) : undefined };
+    const w = { name: !name.trim() ? "Give it a name" : taken.includes(name.trim().toLowerCase()) ? "You already have a cost with this name" : undefined, amount: parseAmount(amount) === null ? amountAdvice(amount) : undefined };
     if (w.name || w.amount) setWrong(w);
     else onKeep({ name: name.trim(), amount: amount.trim(), yearly, day: dueDay, month: yearly ? month : undefined });
   };

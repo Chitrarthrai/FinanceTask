@@ -57,6 +57,9 @@ export function AddLine({ start, onStarted, categories, past, spent, defaultDate
     amountRef.current?.focus();
     onStarted();
   }, [start, onStarted]);
+  // Opening the choices moves into them; otherwise Tab would reach "Add" first.
+  const choices = useRef<HTMLFieldSetElement>(null);
+  useEffect(() => { if (panel) (choices.current?.querySelector<HTMLElement>("input:checked") ?? choices.current?.querySelector("input"))?.focus(); }, [panel]);
   const [month, setMonth] = useState(defaultDate);
   if (month !== defaultDate) {
     setMonth(defaultDate);
@@ -109,7 +112,7 @@ export function AddLine({ start, onStarted, categories, past, spent, defaultDate
       onSubmit={submit} noValidate aria-label="Add a transaction" className={`glass-raised flex flex-col gap-2.5 px-4 py-3.5 ${started ? "border-primary!" : ""}`}
       onKeyDown={(e) => {
         if (e.key !== "Escape") return;
-        if (panel) setPanel(null);
+        if (panel) { setPanel(null); e.currentTarget.querySelector<HTMLElement>("[aria-expanded=true]")?.focus(); }
         else { clear(); setAdded(""); }
       }}
     >
@@ -137,7 +140,7 @@ export function AddLine({ start, onStarted, categories, past, spent, defaultDate
       </div>
 
       {panel === "category" && (
-        <fieldset className="glass-overlay flex flex-col gap-2.5 rounded-[20px]! p-3.5">
+        <fieldset ref={choices} className="glass-overlay flex flex-col gap-2.5 rounded-[20px]! p-3.5">
           <legend className="sr-only">Category</legend>
           <div className="flex items-center justify-between gap-3"><b className="text-small font-semibold" aria-hidden="true">Category</b><span className="truncate text-caption text-text2">{guess && picked === undefined ? `Suggested from “${title.trim()}” · ` : ""}← → to move</span></div>
           <CategoryChips name={`${id}-cat`} options={options} value={categoryId} onChange={setPicked}
@@ -145,7 +148,7 @@ export function AddLine({ start, onStarted, categories, past, spent, defaultDate
         </fieldset>
       )}
       {panel === "repeat" && (
-        <fieldset className="glass-overlay flex flex-col gap-2 rounded-[20px]! p-3.5">
+        <fieldset ref={choices} className="glass-overlay flex flex-col gap-2 rounded-[20px]! p-3.5">
           <legend className="sr-only">Repeat this {type}</legend>
           <b className="text-small font-semibold" aria-hidden="true">Repeat this {type}</b>
           {([

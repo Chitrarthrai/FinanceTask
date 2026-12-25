@@ -154,6 +154,17 @@ describe("Home", () => {
     api.useTransactions.mockReturnValue(ok([]));
     show(<Home />);
     expect(screen.getByText("Nothing received yet · salary due on the 25th")).toBeTruthy();
+    cleanup();
+    api.useBudget.mockReturnValue(ok(budgetData({ ...settings, salaryDay: 1 })));
+    show(<Home />);
+    expect(screen.getByText("Nothing received yet · salary was due on the 1st")).toBeTruthy();
+  });
+  it("says so when a saved budget waits for tomorrow, instead of crediting today's restraint", () => {
+    const lower = { ...settings, monthlySalary: 8000000 };
+    api.useBudget.mockReturnValue(ok(budgetData(lower, [{ startsOn: "2000-01-01", settings, alreadySpent: 0 }, { startsOn: "2026-12-22", settings: lower, alreadySpent: 0 }])));
+    show(<Home />);
+    expect(screen.getByText("Your new budget starts tomorrow: ₹478 a day")).toBeTruthy();
+    expect(screen.queryByText(/Stop here/)).toBeNull();
   });
   it("welcomes a new user with the four steps and no amount anywhere", () => {
     screenIs(true);
@@ -332,6 +343,28 @@ describe("Desktop", () => {
     fireEvent.click(screen.getByRole("button", { name: "Start the repeat" }));
     expect(repeat.mutate).toHaveBeenCalledWith(expect.objectContaining({ tx: saved, every: "monthly", date: "2026-12-21" }), expect.anything());
     expect(create.mutateAsync).toHaveBeenCalledTimes(1);
+  });
+  it("the repeat choices take the focus, and a yearly repeat that fails names the year", async () => {
+    api.useCreateTransaction.mockReturnValue(mutation(vi.fn(async () => tx({ id: "new" }))));
+    api.useSetRepeat.mockReturnValue(mutation(vi.fn(async () => { throw new Error("offline"); })));
+    show(<Transactions />);
+    type("Amount", "10");
+    type("What was it?", "Domain");
+    fireEvent.click(screen.getByRole("button", { name: "Doesn't repeat" }));
+    expect(document.activeElement).toBe(screen.getByRole("radio", { name: /^Doesn't repeat/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /^Every year/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Add expense" }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/Yearly repeat didn't start.*21 Dec 2027/);
+  });
+  it("a past month says whose budget it uses, or that there was none yet", () => {
+    show(<Transactions />, "/transactions?month=2026-11");
+    expect(screen.getByText("Compared with the budget you had in November.")).toBeTruthy();
+    cleanup();
+    const plan = [{ startsOn: "2026-12-05", settings, alreadySpent: 0 }];
+    api.useBudget.mockImplementation((day?: string) => ok(day ? { ...budgetData(settings, plan), ...budgetOn(plan, [], day) } : budgetData(settings, plan)));
+    show(<Transactions />, "/transactions?month=2026-11");
+    expect(screen.getByText("Your budget hadn't started yet.")).toBeTruthy();
+    api.useBudget.mockReset();
   });
   it("keeps an unsaved edit as a draft on its row", () => {
     show(<Transactions />);
@@ -675,7 +708,7 @@ describe("Settings", () => {
     settings_("/settings/budget");
     const row = (name: string) => screen.getByText(name).parentElement!.textContent;
     fireEvent.change(screen.getByLabelText(/^Salary/), { target: { value: "90000" } });
-    expect(row("Pocket money for December")).toBe("Pocket money for December₹36,300.00 → ₹40,300.00");
+    expect(row("Pocket money for December · from tomorrow")).toBe("Pocket money for December · from tomorrow₹36,300.00 → ₹40,300.00");
     expect(row("Tomorrow's daily amount")).toBe("Tomorrow's daily amount₹878.00 → ₹1,278.00");
     expect(row("Today")).toBe("Today₹836.36 · unchanged");
     cleanup();
@@ -695,6 +728,47 @@ describe("Settings", () => {
     cleanup();
     settings_("/settings/bills");
     expect(screen.getAllByRole("listitem").map((l) => l.textContent)).toEqual([expect.stringContaining("Estimate ₹2,200.00 · ₹1,440.00 billed so far₹760 more expected"), expect.stringContaining("Estimate · due 28thDue 28 Dec")]);
+  });
+  it("won't save an empty salary, and says when more is already spent than a new budget allows", () => {
+    const save = mutation();
+    api.useSaveBudget.mockReturnValue(save);
+    settings_("/settings/budget");
+    fireEvent.change(screen.getByLabelText(/^Salary/), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save budget" }));
+    expect(screen.getByRole("alert").textContent).toContain("Salary: enter an amount above 0");
+    expect(save.mutateAsync).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText(/^Salary/), { target: { value: "70000" } });
+    // 56,000 - 31,700 = 24,300, and 27,520 is spent
+    expect(screen.getByText((_, el) => el?.tagName === "P" && el.textContent === "You've already spent ₹3,220.00 more than this budget has for December.")).toBeTruthy();
+  });
+  it("a refused save says the old budget still applies; a lost answer doesn't claim to know", async () => {
+    for (const [error, sure] of [[Object.assign(new Error("x"), { name: "ApiError", status: 500 }), true], [new Error("Failed to fetch"), false]] as const) {
+      api.useSaveBudget.mockReturnValue(mutation(vi.fn(async () => { throw error; })));
+      settings_("/settings/budget");
+      fireEvent.change(screen.getByLabelText(/^Salary/), { target: { value: "90000" } });
+      fireEvent.click(screen.getByRole("button", { name: "Save budget" }));
+      expect((await screen.findByRole("alert")).textContent!.includes("Nothing changed. Your old budget still applies.")).toBe(sure);
+      cleanup();
+    }
+  });
+  it("one name, one cost; and a cost without a category says it can't tell", () => {
+    api.useBudget.mockReturnValue(ok(budgetData({ ...settings, fixed: [{ name: "Rent", amount: 100, dueDay: 1 }, { name: "Gym", amount: 100, dueDay: 20 }] })));
+    api.useCategories.mockReturnValue(ok([{ id: "r", name: "Rent", kind: "fixed" }]));
+    settings_("/settings/costs");
+    expect(screen.getByText("Can't tell if it's paid")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Add a fixed cost" }));
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "power " } });
+    fireEvent.change(screen.getByLabelText(/^Amount/), { target: { value: "5" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add power" }));
+    expect(screen.getByRole("alert").textContent).toBe("You already have a cost with this name");
+  });
+  it("two saved costs with one name never share a payment", () => {
+    api.useBudget.mockReturnValue(ok(budgetData({ ...settings, fixed: [{ name: "Rent", amount: 100, dueDay: 1 }, { name: "Rent", amount: 100, dueDay: 1 }] })));
+    api.useCategories.mockReturnValue(ok([{ id: "r", name: "Rent", kind: "fixed" }]));
+    api.useTransactions.mockReturnValue(ok([tx({ categoryId: "r", amount: 100, localDate: "2026-12-01" })]));
+    settings_("/settings/costs");
+    expect(screen.queryByText(/^Paid \d/)).toBeNull();
+    expect(screen.getAllByText("Can't tell if it's paid")).toHaveLength(2);
   });
   it("adds a yearly cost as a twelfth each month, and saves the salary day", async () => {
     const save = mutation();

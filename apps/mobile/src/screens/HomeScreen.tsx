@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { pocketSpendByCategory, signOut, useApiClient, useBudget, useCategories, useCompleteTask, useOpenTasks, useProfile, useTransactions, type BudgetData } from "@financetask/api";
-import { budgetOn, dayTitle, dueLabel, errorText, formatMoneyShort, greeting, heroView, longDate, monthName, settingsOn, shortDate, type HeroState, type LocalDate } from "@financetask/core";
+import { budgetOn, dayTitle, dueLabel, errorText, formatMoneyShort, greeting, heroView, longDate, monthName, settingsOn, shortDate, waitingBudget, type HeroState, type LocalDate } from "@financetask/core";
 import { Pressable, ScrollView, View } from "react-native";
 import { Button, Card, Loaded, T } from "../ui/kit";
 import { Orb } from "../ui/Orb";
@@ -36,6 +36,7 @@ function Modules({ b, onSeeAll }: { b: BudgetData; onSeeAll: () => void }) {
   const [day, setDay] = useState<LocalDate>(b.today);
   const asOf = day === b.today ? b : budgetOn(b.plan, b.spends, day);
   const hero = heroView(asOf, b.currency);
+  const waiting = day === b.today ? waitingBudget(b.plan, b.spends, b.today) : null;
   const short = (m: number) => formatMoneyShort(m, b.currency);
   const sum = (lines: { amount: number }[]) => lines.reduce((t, l) => t + l.amount, 0);
   const s = settingsOn(b.plan, b.today);
@@ -47,7 +48,7 @@ function Modules({ b, onSeeAll }: { b: BudgetData; onSeeAll: () => void }) {
         <T font="medium" className="text-text2">{day === b.today ? hero.label : `${hero.label.replace("today", "that day")} · ${shortDate(day)}`}</T>
         <T testID="hero-remaining" accessibilityLiveRegion="polite" adjustsFontSizeToFit numberOfLines={1} font={hero.state === "normal" ? "number" : "numberLight"} className={hero.state === "over" ? "text-danger" : "text-text"} style={{ fontSize: 48, lineHeight: 58 }}>{hero.amount}</T>
         <T className="text-center text-small text-text2">{hero.detail}</T>
-        {hero.state === "setup" ? <T className="text-center text-small text-text2">Set your salary and costs on the website, under Settings.</T> : hero.tip && <T font="semibold" className={`text-center text-small ${TIP[hero.state]}`}>{hero.tip}</T>}
+        {hero.state === "setup" ? <T className="text-center text-small text-text2">Set your salary and costs on the website, under Settings.</T> : waiting !== null && hero.state !== "exhausted" ? <T font="semibold" className="text-center text-small text-text2">{`Your new budget starts tomorrow: ${short(waiting)} a day`}</T> : hero.tip && <T font="semibold" className={`text-center text-small ${TIP[hero.state]}`}>{hero.tip}</T>}
       </Card>
       <Timeline days={b.timeline} today={b.today} selected={day} onSelect={setDay} currency={b.currency} />
       <View className="flex-row flex-wrap gap-s3">

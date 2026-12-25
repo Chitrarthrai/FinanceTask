@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { computeBudget, type BudgetSettings, type SpendEntry } from "./budget";
-import { budgetOn, costStatus, monthlyShare, planAfter, planTimeline, type BudgetVersion } from "./plan";
+import { budgetOn, costStatus, monthlyShare, planAfter, planTimeline, waitingBudget, type BudgetVersion } from "./plan";
 import { heroView } from "./hero";
 import { nextOccurrence } from "./recurrence";
 import { daysUnderBudget, monthTimeline } from "./timeline";
@@ -82,6 +82,14 @@ it("over today, but a bigger budget starts tomorrow: says the allowance rises", 
   const b = budgetOn([v("2000-01-01"), v("2026-12-22", { ...base, monthlySalary: 20000000 })], [spend("2026-12-10", 2710000), spend("2026-12-21", 95636)], "2026-12-21");
   expect(b.remainingToday).toBeLessThan(0);
   expect(heroView(b, "INR").tip).toMatch(/^Tomorrow's allowance rises to/);
+});
+
+it("a budget waiting for tomorrow gives its daily amount, also across a month's end; no difference is nothing to say", () => {
+  const old = v("2000-01-01");
+  expect(waitingBudget([old, v("2026-12-22", raised)], spends, "2026-12-21")).toBe(127800);
+  expect(waitingBudget([old, v("2027-01-01", raised)], spends, "2026-12-31")).toBe(130000);
+  expect(waitingBudget([old, v("2026-12-22")], spends, "2026-12-21")).toBeNull();
+  expect(waitingBudget([old], spends, "2026-12-21")).toBeNull();
 });
 
 describe("planTimeline", () => {

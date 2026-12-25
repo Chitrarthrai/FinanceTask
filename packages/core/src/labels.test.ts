@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { errorText } from "./labels";
+import { errorText, nearDate } from "./labels";
+
+it("nearDate names the year only when it isn't this one", () => {
+  expect(nearDate("2026-12-28", "2026-12-25")).toBe("28 Dec");
+  expect(nearDate("2027-12-25", "2026-12-25")).toBe("25 Dec 2027");
+});
 
 describe("errorText", () => {
   const status = (message: string, status: number) => Object.assign(new Error(message), { status });

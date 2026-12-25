@@ -55,6 +55,16 @@ export function budgetOn(plan: BudgetVersion[], spends: SpendEntry[], day: Local
   return { ...b, tomorrowAllowance: computeBudget(settingsOn(plan, next), spendsOn(plan, known, next), next).dailyAllowance };
 }
 
+/** Tomorrow's daily amount under a budget that is saved but hasn't started, or null when none waits or it changes nothing. */
+export function waitingBudget(plan: BudgetVersion[], spends: SpendEntry[], today: LocalDate): Minor | null {
+  const next = dayAfter(today);
+  const now = plan.filter((v) => v.startsOn <= today);
+  if (now.length === plan.length) return null;
+  const known = spends.filter((s) => s.localDate <= today);
+  const daily = budgetOn(plan, known, next).dailyAllowance;
+  return daily === budgetOn(now, known, next).dailyAllowance ? null : daily;
+}
+
 export function planTimeline(plan: BudgetVersion[], spends: SpendEntry[], today: LocalDate): TimelineDay[] {
   const { start, end } = monthRange(monthOf(today));
   const future = budgetOn(plan, spends, today).tomorrowAllowance;

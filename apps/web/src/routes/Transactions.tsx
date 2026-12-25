@@ -332,7 +332,7 @@ function MonthSummary({ b, past, month, income, bills, count }: { b: BudgetData;
           </>
         ))}
       </dl>
-      <p className="text-caption text-text2">{setup ? <>No budget yet. <Link className="link text-caption!" to="/settings/budget">Set it up</Link></> : past ? "Compared with your budget as it is now." : `${b.daysRemaining} ${b.daysRemaining === 1 ? "day" : "days"} left · ${shortDate(b.today)}`}</p>
+      <p className="text-caption text-text2">{setup && past && b.plan.some((v) => v.settings.monthlySalary > 0) ? "Your budget hadn't started yet." : setup ? <>No budget yet. <Link className="link text-caption!" to="/settings/budget">Set it up</Link></> : past ? `Compared with the budget you had in ${name}.` : `${b.daysRemaining} ${b.daysRemaining === 1 ? "day" : "days"} left · ${shortDate(b.today)}`}</p>
       {!setup && !past && (income ?? 0) > b.settings.monthlySalary && <p className="text-caption text-text2">Extra income is recorded but doesn't change your daily amount. That still comes from your budget in Settings.</p>}
       <p className="text-caption text-text2">Pick any row on the left to edit it here.</p>
     </div>

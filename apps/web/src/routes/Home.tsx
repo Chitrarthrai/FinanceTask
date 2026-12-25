@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { pocketSpendByCategory, useBudget, useCategories, useCompleteTask, useOpenTasks, useProfile, useTransactions, type BudgetData, type Transaction } from "@financetask/api";
-import { addDays, dayTitle, dueLabel, errorText, formatMoneyShort, greeting, heroView, longDate, monthName, monthTitle, nth, shortDate, weekdayDate, type HeroState, type LocalDate } from "@financetask/core";
+import { addDays, dayTitle, daysInMonth, dueLabel, errorText, formatMoneyShort, greeting, heroView, longDate, monthName, monthTitle, nth, shortDate, waitingBudget, weekdayDate, type HeroState, type LocalDate } from "@financetask/core";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { categoryColor, quoted } from "../lib/format";
 import { usePrefs } from "../lib/prefs";
@@ -103,6 +103,7 @@ function Dashboard({ b, past, onPick }: { b: BudgetData; past?: LocalDate; onPic
 function Today({ b }: { b: BudgetData }) {
   const hero = heroView(b, b.currency);
   const short = (m: number) => formatMoneyShort(m, b.currency);
+  const waiting = waitingBudget(b.plan, b.spends, b.today);
   return (
     <section aria-label="Today" className="glass-raised col-span-2 flex overflow-x-clip flex-wrap items-center justify-center gap-x-7 gap-y-5 p-7 lg:col-span-12 xl:col-span-6 xl:row-span-2">
       <Visual b={b} state={hero.state} fill={hero.fill} />
@@ -112,7 +113,8 @@ function Today({ b }: { b: BudgetData }) {
           <Rolling text={hero.amount} testId="hero-remaining" />
         </p>
         <p className="amt text-small text-text2">{hero.detail}</p>
-        {hero.tip && <p className={`glass amt mt-1 px-3 py-2 text-caption font-semibold ${TIP_TONE[hero.state]}`} style={{ borderRadius: 16 }}>{hero.state === "normal" || hero.state === "warm" ? `↗ ${hero.tip}` : hero.tip}</p>}
+        {waiting !== null && <p className="glass amt mt-1 px-3 py-2 text-caption font-semibold text-text2" style={{ borderRadius: 16 }}>Your new budget starts tomorrow: {short(waiting)} a day</p>}
+        {hero.tip && (waiting === null || hero.state === "exhausted") && <p className={`glass amt mt-1 px-3 py-2 text-caption font-semibold ${TIP_TONE[hero.state]}`} style={{ borderRadius: 16 }}>{hero.state === "normal" || hero.state === "warm" ? `↗ ${hero.tip}` : hero.tip}</p>}
         <dl className="mt-3 text-left flex flex-wrap gap-x-6 gap-y-3">
           {[
             ["Days left", String(b.daysRemaining)],
@@ -164,12 +166,18 @@ function Tile({ label, value, note }: { label: string; value: string; note: stri
   );
 }
 
+function salaryNote({ settings: { salaryDay }, today }: BudgetData) {
+  if (!salaryDay) return "";
+  const day = Math.min(salaryDay, daysInMonth(today)), now = Number(today.slice(8));
+  return day === now ? " · salary due today" : ` · salary ${day < now ? "was due" : "due"} on the ${nth(day)}`;
+}
+
 /** Money received this month, not the salary in the budget. */
 function Income({ b }: { b: BudgetData }) {
   const transactions = useTransactions(b.today.slice(0, 7));
   const income = transactions.data?.filter((t) => t.type === "income" && t.reviewStatus === "approved");
   const main = income?.reduce<(typeof income)[number] | undefined>((a, t) => (a && a.amount >= t.amount ? a : t), undefined);
-  const note = transactions.isError && !income ? "Couldn't load" : !income ? "Loading…" : main ? `${main.title} credited ${shortDate(main.localDate)}` : `Nothing received yet${b.settings.salaryDay ? ` · salary due on the ${nth(b.settings.salaryDay)}` : ""}`;
+  const note = transactions.isError && !income ? "Couldn't load" : !income ? "Loading…" : main ? `${main.title} credited ${shortDate(main.localDate)}` : `Nothing received yet${salaryNote(b)}`;
   return <Tile label="Income this month" value={income ? formatMoneyShort(income.reduce((s, t) => s + t.amount, 0), b.currency) : "—"} note={note} />;
 }
 

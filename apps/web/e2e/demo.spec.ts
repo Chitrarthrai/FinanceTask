@@ -50,3 +50,26 @@ test("without internet the app still opens, and offers what it loaded last", asy
   await expect.poll(() => left.innerText()).toBe(before);
   await context.setOffline(false);
 });
+
+test("without internet an old sign-in still shows the copy, and a real sign-out doesn't", async ({ page, context }) => {
+  test.setTimeout(60_000);
+  await page.goto("/login?demo=1");
+  await expect(page.getByTestId("hero-remaining")).toHaveText(/₹/);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await expect.poll(() => page.evaluate(() => Object.values(localStorage).some((v) => v.includes('"transactions"')))).toBe(true);
+  await context.setOffline(true);
+  // As if the page was last open some hours ago.
+  await page.evaluate(() => {
+    const key = Object.keys(localStorage).find((k) => k.endsWith("-auth-token"))!;
+    localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)!), expires_at: Math.floor(Date.now() / 1000) - 7200 }));
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Show what loaded at / }).click({ timeout: 5_000 });
+  await expect(page.getByTestId("hero-remaining")).toHaveText(/₹/);
+  await context.setOffline(false);
+  await expect(page.getByText(/^Couldn't refresh/)).toHaveCount(0, { timeout: 45_000 });
+  await page.goto("/settings/devices");
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  expect(await page.evaluate(() => localStorage.getItem("financetask.lastCopy"))).toBeNull();
+});

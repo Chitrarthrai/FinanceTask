@@ -7,6 +7,7 @@ import { categoryColor, quoted } from "../lib/format";
 import { isCopy, loadedAt } from "../lib/lastCopy";
 import { usePrefs } from "../lib/prefs";
 import { useKeys } from "../lib/useKeys";
+import { useOnline } from "../lib/useOnline";
 import { useWide } from "../lib/useWide";
 import { Icon } from "../ui/Icon";
 import { MilkyWay } from "../ui/MilkyWay";
@@ -32,6 +33,7 @@ export function Home() {
   const [adding, setAdding] = useState(false);
   const [landed, setLanded] = useState<Transaction | null>(null); // an entry that went into another month
   const wide = useWide();
+  const online = useOnline();
   const b = budget.data;
   const first = profile.data?.fullName?.trim().split(/\s+/)[0];
   const setup = b?.health === "unconfigured";
@@ -55,7 +57,7 @@ export function Home() {
       actions={wide && b && !past && !setup && <Link to="/transactions" className="glass flex h-11 items-center px-4 text-[13px] font-semibold" style={{ borderRadius: 999 }}>{monthTitle(b.today.slice(0, 7))}</Link>}
       onAdd={() => setAdding(true)}>
       {b && (budget.isError || isCopy(budget.dataUpdatedAt)) && <Stale time={budget.dataUpdatedAt ? loadedAt(budget.dataUpdatedAt, b.timezone) : null} onRetry={() => void qc.invalidateQueries()} />}
-      {budget.isError && !b ? (
+      {!b && (budget.isError || !online) ? (
         <LoadFailed what="your budget" error={budget.error} onRetry={() => void budget.refetch()} copy />
       ) : b && setup ? (
         <NewUser name={first} onAdd={() => (wide ? navigate("/transactions", { state: { add: "expense" } }) : setAdding(true))} />
@@ -102,7 +104,7 @@ function Dashboard({ b, past, onPick }: { b: BudgetData; past?: LocalDate; onPic
 }
 
 /** The month's money is gone. This is the only place that says by how much. */
-function RanOut({ b, on }: { b: BudgetData; on: LocalDate }) {
+function RanOut({ b, on, soon }: { b: BudgetData; on: LocalDate; /** A budget with money in it starts tomorrow. */ soon: boolean }) {
   const money = (m: number) => formatMoney(m, b.currency);
   const month = b.today.slice(0, 7);
   const next = addMonthsClamped(`${month}-01`, 1);
@@ -111,7 +113,7 @@ function RanOut({ b, on }: { b: BudgetData; on: LocalDate }) {
   const [title, detail] =
     fund === 0 ? ["There is no emergency fund to draw from", beyond > 0 ? `${money(beyond)} more is spent than the budget has.` : `${monthName(next.slice(0, 7))}'s budget starts on ${weekdayDate(next)}.`]
     : b.emergencyRemaining === 0 ? ["Your emergency fund is used up", beyond > 0 ? `${money(beyond)} more is spent than the budget and the fund together.` : `${monthName(next.slice(0, 7))}'s budget starts on ${weekdayDate(next)}.`]
-    : [b.emergencyUsed > 0 ? `${money(b.emergencyUsed)} used from your emergency fund this month` : "Your emergency fund is untouched so far", `${money(b.emergencyRemaining)} left in it. New spending comes from there until ${monthName(next.slice(0, 7))}'s budget starts on ${weekdayDate(next)}.`];
+    : [b.emergencyUsed > 0 ? `${money(b.emergencyUsed)} used from your emergency fund this month` : "Your emergency fund is untouched so far", `${money(b.emergencyRemaining)} left in it. New spending comes from there until ${soon ? "your new budget starts tomorrow" : `${monthName(next.slice(0, 7))}'s budget starts on ${weekdayDate(next)}`}.`];
   return (
     <>
       <p className="text-small text-text2">{monthName(month)}'s pocket money ran out on {weekdayDate(on)}.</p>
@@ -145,7 +147,7 @@ function Today({ b }: { b: BudgetData }) {
         <p className="num amt text-[clamp(40px,4.4vw,60px)] leading-tight tracking-tight" style={{ fontWeight: WEIGHT[hero.state], color: hero.state === "over" ? "var(--color-danger)" : undefined }} aria-live="polite">
           <Rolling text={hero.amount} testId="hero-remaining" />
         </p>
-        {ranOut ? <RanOut b={b} on={ranOut} /> : <p className="amt text-small text-text2">{hero.detail}</p>}
+        {ranOut ? <RanOut b={b} on={ranOut} soon={(waiting ?? 0) > 0} /> : <p className="amt text-small text-text2">{hero.detail}</p>}
         {waiting !== null && <p className="glass amt mt-1 px-3 py-2 text-caption font-semibold text-text2" style={{ borderRadius: 16 }}>Your new budget starts tomorrow: {short(waiting)} a day{waiting === 0 && <>. {whyNothing(b)} <Link className="link text-caption!" to="/settings/budget">See your budget</Link></>}</p>}
         {!ranOut && hero.tip && (waiting === null || hero.state === "exhausted") && <p className={`glass amt mt-1 px-3 py-2 text-caption font-semibold ${TIP_TONE[hero.state]}`} style={{ borderRadius: 16 }}>{hero.state === "normal" || hero.state === "warm" ? `↗ ${hero.tip}` : hero.tip}</p>}
         <dl className="mt-3 text-left flex flex-wrap gap-x-6 gap-y-3">

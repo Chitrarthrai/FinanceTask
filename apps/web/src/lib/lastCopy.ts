@@ -13,12 +13,18 @@ interface Copy { user: string; month: string; timezone: string; entries: Entry[]
 let user: string | null = null;
 let opened = Date.now();
 
+/** Whose sign-in this browser holds. supabase-js removes it at sign-out, but keeps one that it can't renew offline. */
+export function storedUser(): string | null {
+  const key = Object.keys(localStorage).find((k) => /^sb-.*-auth-token$/.test(k));
+  try { return (JSON.parse((key && localStorage.getItem(key)) ?? "null") as { user?: { id?: string } } | null)?.user?.id ?? null; } catch { return null; }
+}
+
 const read = (): Copy | null => { try { return JSON.parse(localStorage.getItem(KEY) ?? "null") as Copy | null; } catch { return null; } };
 const drop = () => localStorage.removeItem(KEY);
 const today = (timezone: string): LocalDate => toLocalDate(new Date(), timezone);
 const usable = () => {
   const copy = read();
-  return copy && copy.user === user && copy.month === today(copy.timezone).slice(0, 7) ? copy : null;
+  return copy && copy.user === (user ?? storedUser()) && copy.month === today(copy.timezone).slice(0, 7) ? copy : null;
 };
 const isKept = (key: QueryKey, month: string) => (key[0] === "budget" && key[1] === "auto") || key[0] === "categories" || key[0] === "repeats" || (key[0] === "transactions" && key[1] === month);
 
@@ -44,9 +50,11 @@ export function followSession(client: ApiClient, qc: QueryClient): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const { data } = client.auth.onAuthStateChange((event, session) => {
     user = session?.user.id ?? null;
-    const other = user !== null && (read()?.user ?? user) !== user;
-    // Offline, a session may only be missing because it couldn't be renewed.
-    if (event === "SIGNED_OUT" || other || (user === null && navigator.onLine)) { clearTimeout(timer); drop(); }
+    const copy = read();
+    const owner = user ?? storedUser();
+    const old = copy && copy.month !== today(copy.timezone).slice(0, 7);
+    // Without a session but with a stored sign-in, it only couldn't be renewed.
+    if (event === "SIGNED_OUT" || owner === null || old || (copy && copy.user !== owner)) { clearTimeout(timer); drop(); }
   });
   const unsubscribe = qc.getQueryCache().subscribe((e) => {
     if (e.type !== "updated" || e.action.type !== "success" || e.action.manual) return;

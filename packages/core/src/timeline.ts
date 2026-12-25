@@ -22,9 +22,9 @@ export function monthTimeline(settings: BudgetSettings, spends: SpendEntry[], to
   });
 }
 
-/** Days so far that ended within the allowance they started with. */
+/** Days so far that ended within the allowance they started with. A day that had nothing to spend is no achievement. */
 export const daysUnderBudget = (timeline: TimelineDay[]): number =>
-  timeline.filter((d) => !d.noBudget && d.spent !== null && d.spent <= d.allowance).length;
+  timeline.filter((d) => !d.noBudget && d.spent !== null && d.allowance > 0 && d.spent <= d.allowance).length;
 
 /** The spends with one matching entry taken out, to show the effect of a delete before the server answers. */
 export function withoutSpend(spends: SpendEntry[], gone: SpendEntry): SpendEntry[] {

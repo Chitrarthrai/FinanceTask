@@ -59,6 +59,8 @@ it("is gone in a new month, for another person, and after signing out", async ()
   await start();
   vi.setSystemTime(new Date("2027-01-01T06:00:00Z"));
   expect(copyTime()).toBeNull();
+  auth("TOKEN_REFRESHED", { user: { id: "a" } });
+  expect(JSON.stringify(localStorage)).not.toContain("Chai");
   await start();
   auth("SIGNED_IN", { user: { id: "b" } });
   expect(copyTime()).toBeNull();
@@ -74,9 +76,13 @@ it("a session that can't be checked offline doesn't throw the copy away", async 
   await everything();
   load();
   vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  localStorage.setItem("sb-x-auth-token", JSON.stringify({ user: { id: "a" } }));
   auth("INITIAL_SESSION", null);
-  expect(copyTime()).toBeNull(); // nobody is signed in, so nothing is shown
-  auth("TOKEN_REFRESHED", { user: { id: "a" } });
   expect(copyTime()).toBe("9:41 PM");
+  // Signed out elsewhere: the stored sign-in is gone, and so is the copy.
+  localStorage.removeItem("sb-x-auth-token");
+  auth("INITIAL_SESSION", null);
+  expect(copyTime()).toBeNull();
+  expect(JSON.stringify(localStorage)).not.toContain("Chai");
   vi.restoreAllMocks();
 });

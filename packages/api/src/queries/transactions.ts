@@ -18,12 +18,12 @@ export async function listTransactions(client: ApiClient, month: string): Promis
 
 export interface TransactionSearch { text: string; type?: Transaction["type"]; /** `null`: without a category. */ categoryId?: string | null; source?: Transaction["source"] }
 
-/** The search as PostgREST reads it. Special signs in the text are searched for, not obeyed. */
+/** The search as PostgREST reads it. Special signs in the text are searched for, not obeyed: ILIKE can't do that for `*`, a pattern can. */
 export function searchFilter(text: string): string {
-  const like = text.trim().replace(/[\\%_]/g, "\\$&");
-  const value = `"%${like.replace(/[\\"]/g, "\\$&")}%"`;
+  const pattern = text.trim().replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
+  const value = `"${pattern.replace(/[\\"]/g, "\\$&")}"`;
   const amount = parseAmount(text.replace(/₹/g, ""));
-  return [`title.ilike.${value}`, `notes.ilike.${value}`, ...(amount === null ? [] : [`amount.eq.${fromMinor(amount)}`])].join(",");
+  return [`title.imatch.${value}`, `notes.imatch.${value}`, ...(amount === null ? [] : [`amount.eq.${fromMinor(amount)}`])].join(",");
 }
 
 export const SEARCH_LIMIT = 50;

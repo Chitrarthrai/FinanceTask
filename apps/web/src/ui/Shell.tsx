@@ -81,7 +81,7 @@ export function Shell({ kicker, title, actions, home, back, onAdd, onNew, childr
             <Link to="/" className="group whitespace-nowrap text-[13px] font-semibold max-sm:order-first max-sm:flex max-sm:basis-full max-sm:justify-center">
               <span className="glass flex h-9 items-center gap-2 px-3.5" style={{ borderRadius: 999 }}>
               <span className={`size-2.5 rounded-full ${gone ? "bg-warning" : "bg-primary"}`} style={{ boxShadow: `0 0 8px var(--color-${gone ? "warning" : "primary"})` }} aria-hidden="true" />
-              <span><span className="num amt">{formatMoney(Math.abs(left), b.currency)}</span> {left < 0 ? "over today" : "left today"}{wide && gone && b.emergencyUsed > 0 && b.emergencyRemaining > 0 && " · using emergency fund"}</span>
+              <span><span className="num amt">{formatMoney(Math.abs(left), b.currency)}</span> {left < 0 ? "over today" : "left today"}{wide && gone && b.emergencyUsed > 0 && b.emergencyRemaining > 0 && <span className="max-xl:hidden"> · using emergency fund</span>}</span>
               </span>
             </Link>
           )}

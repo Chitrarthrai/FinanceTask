@@ -4,10 +4,11 @@ import { clock, errorText, type BudgetSettings } from "@financetask/core";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { useBudgetDraft } from "../lib/budgetDraft";
 import { changesIn, parseBudget, toForm, type Form } from "../lib/budgetForm";
+import { isCopy, loadedAt } from "../lib/lastCopy";
 import { useWide } from "../lib/useWide";
 import { Icon } from "../ui/Icon";
 import { Shell } from "../ui/Shell";
-import { LoadFailed, LoadingRows } from "../ui/States";
+import { LoadFailed, LoadingRows, Stale } from "../ui/States";
 import { DataSection, DevicesSection, PasswordSection, ProfileSection } from "./settings/Account";
 import { BudgetSection, CostsSection, type SaveState } from "./settings/Budget";
 import { card, Failure } from "./settings/parts";
@@ -101,6 +102,7 @@ export function Settings() {
         {at ? (
           <div className="flex min-w-0 flex-col gap-4">
             {p?.isDemo && <p role="note" className="flex flex-wrap items-center gap-2 text-caption text-text2"><span className="tag" style={{ "--tone": "var(--color-warning)" } as React.CSSProperties}>Demo account</span>Anyone can change it, and it resets every night.</p>}
+            {b && (budget.isError || isCopy(budget.dataUpdatedAt)) && <Stale time={budget.dataUpdatedAt ? loadedAt(budget.dataUpdatedAt, b.timezone) : null} onRetry={() => { void budget.refetch(); void profile.refetch(); }} />}
             <section className={card}>{body()}</section>
           </div>
         ) : <Menu unsaved={unsaved} />}

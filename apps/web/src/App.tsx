@@ -2,6 +2,8 @@ import { useSession } from "@financetask/api";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { BudgetDraftProvider } from "./lib/budgetDraft";
 import { demo } from "./lib/api";
+import { storedUser } from "./lib/lastCopy";
+import { useOnline } from "./lib/useOnline";
 import { RowDraftsProvider } from "./lib/rowDrafts";
 import { Home } from "./routes/Home";
 import { Login } from "./routes/Login";
@@ -12,8 +14,11 @@ import { LoadingRows } from "./ui/States";
 
 export function App() {
   const session = useSession();
-  if (session.status === "loading") return <LoadingRows what="FinanceTask" className="mx-auto max-w-[760px] p-6" />;
-  if (session.status === "signedOut") {
+  // A sign-in that can't be renewed without internet is still a sign-in: show the app, which offers the copy it kept.
+  const waiting = !useOnline() || session.status === "signedOut";
+  const kept = session.status !== "signedIn" && waiting && storedUser() !== null;
+  if (session.status === "loading" && !kept) return <LoadingRows what="FinanceTask" className="mx-auto max-w-[760px] p-6" />;
+  if (session.status === "signedOut" && !kept) {
     return (
       <Routes>
         <Route path="/login" element={<Login demo={demo} />} />

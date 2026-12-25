@@ -32,6 +32,8 @@ export function PastRibbon({ b, day, onBack }: { b: BudgetData; day: LocalDate; 
 export function PastHero({ b, day }: { b: BudgetData; day: TimelineDay }) {
   const wide = useWide();
   const hero = heroView(budgetOn(b.plan, b.spends, day.date), b.currency);
+  // Once the month's money is gone nothing says "over": Home shows what came from the emergency fund.
+  const gone = hero.state === "exhausted";
   const money = (m: number) => <span className="num amt">{formatMoney(m, b.currency)}</span>;
   const spent = day.spent ?? 0;
   const spare = day.allowance - spent;
@@ -44,7 +46,7 @@ export function PastHero({ b, day }: { b: BudgetData; day: TimelineDay }) {
       <p className="num amt text-[44px] leading-tight tracking-tight text-text2 lg:text-[52px]" style={{ fontWeight: 400 }} aria-live="polite">
         <Rolling text={formatMoney(spent, b.currency)} testId="hero-remaining" />
       </p>
-      {day.noBudget ? <p className="text-[13px] text-text2">Your budget hadn't started yet</p> : <p className="text-[13px] text-text2">of {money(day.allowance)} that day · {spare < 0 ? <>over by {money(-spare)}</> : spare === 0 ? "right on it ✓" : <>under by {money(spare)} ✓</>}</p>}
+      {day.noBudget ? <p className="text-[13px] text-text2">Your budget hadn't started yet</p> : gone && day.allowance === 0 ? <p className="text-[13px] text-text2">The month's pocket money was already used up</p> : <p className="text-[13px] text-text2">of {money(day.allowance)} that day · {gone ? "the month's money ran out" : spare < 0 ? <>over by {money(-spare)}</> : spare === 0 ? "right on it ✓" : <>under by {money(spare)} ✓</>}</p>}
       {wide && <p className="max-w-[300px] text-caption text-text2">Past days use a lighter number and a date tag. Only today gets the bold number and the word “left”.</p>}
     </section>
   );
@@ -55,6 +57,7 @@ export function PastDetails({ b, day }: { b: BudgetData; day: TimelineDay }) {
   const transactions = useTransactions(day.date.slice(0, 7));
   const categories = useCategories();
   const spent = day.spent ?? 0;
+  const gone = !day.noBudget && budgetOn(b.plan, b.spends, day.date).poolRemaining <= 0;
   const kinds = new Map(categories.data?.map((c) => [c.id, { kind: kindOn(c, day.date) }]));
   const rows = transactions.data?.filter((t) => t.localDate === day.date && t.type === "expense");
   const note = (transactions.isError && !rows) || (categories.isError && !categories.data) ? "Couldn't load that day's spending." : !rows || !categories.data ? "Loading…" : rows.length === 0 ? "Nothing spent that day." : null;
@@ -64,7 +67,7 @@ export function PastDetails({ b, day }: { b: BudgetData; day: TimelineDay }) {
         {[
           ["That day's allowance", day.noBudget ? "—" : formatMoney(day.allowance, b.currency), "amt"],
           ["Spent", formatMoney(spent, b.currency), "amt"],
-          ["Closed", day.noBudget ? "No budget yet" : spent > day.allowance ? "Over" : "Under · bloomed", ""],
+          ["Closed", day.noBudget ? "No budget yet" : gone ? "Money used up" : spent > day.allowance ? "Over" : "Under · bloomed", ""],
         ].map(([k, v, amt]) => (
           <div key={k} className="flex min-w-0 flex-col gap-0.5 rounded-2xl border border-border p-3">
             <dt className="text-caption text-text2">{k}</dt><dd className={`num text-[18px] font-bold ${amt}`}>{v}</dd>

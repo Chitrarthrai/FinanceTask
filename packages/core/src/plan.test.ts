@@ -25,6 +25,10 @@ describe("when the month's money is gone", () => {
     // The raise brought money back on the 20th, and the 21st used that up too.
     expect(ranOutOn([...plan, v("2026-12-20", raised)], [...gone, spend("2026-12-21", 400000)], "2026-12-21")).toBe("2026-12-21");
   });
+  it("doesn't count days with nothing to spend as under budget", () => {
+    const days = planTimeline(plan, [spend("2026-12-01", 3700000)], "2026-12-05");
+    expect(daysUnderBudget(days)).toBe(0);
+  });
   it("has 0 left, never less; a normal day can still be over", () => {
     expect(leftToday(budgetOn(plan, [spend("2026-12-21", 3700000)], "2026-12-21"))).toBe(0);
     expect(leftToday(budgetOn(plan, [spend("2026-12-21", 400000)], "2026-12-21"))).toBeLessThan(0);

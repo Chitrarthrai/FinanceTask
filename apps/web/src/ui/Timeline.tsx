@@ -60,7 +60,7 @@ export function Timeline({ days, today, selected, onSelect, currency, children }
           const color = i === at ? "var(--color-primary)" : d.spent === null ? "var(--track)" : over ? "var(--color-warning)" : "color-mix(in srgb, var(--color-primary) 55%, transparent)";
           return (
             <g key={d.date}>
-              {d.date < today && !over && !d.noBudget && <circle cx={mid(i)} cy={BASE - h} r="7" fill="var(--color-success)" opacity=".35" />}
+              {d.date < today && !over && !d.noBudget && d.allowance > 0 && <circle cx={mid(i)} cy={BASE - h} r="7" fill="var(--color-success)" opacity=".35" />}
               <rect x={i * step + step * 0.18} y={BASE - h} width={step * 0.64} height={h} rx="3" fill={color} />
             </g>
           );

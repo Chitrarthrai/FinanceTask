@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { budgetOn, computeBudget, greeting, groupByDay, parseAmount, planTimeline, timeOfDay, type BudgetSettings, type BudgetVersion, type SpendEntry } from "@financetask/core";
 import type { Transaction } from "@financetask/api";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useNavigate } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Home } from "./Home";
 import { Settings } from "./Settings";
@@ -190,6 +190,23 @@ describe("Home", () => {
     expect(screen.getByText("₹3,220.00 used from your emergency fund this month")).toBeTruthy();
     expect(screen.getByText("₹46,780.00 left in it. New spending comes from there until January's budget starts on Fri 1 Jan.")).toBeTruthy();
     expect(screen.getByText("⚠ Tomorrow also starts at ₹0.00")).toBeTruthy();
+  });
+  it("a used-up month points to the bigger budget that starts tomorrow", () => {
+    const low = { ...settings, monthlySalary: 7000000 };
+    api.useBudget.mockReturnValue(ok(budgetData(settings, [{ startsOn: "2000-01-01", settings: low, alreadySpent: 0 }, { startsOn: "2026-12-22", settings, alreadySpent: 0 }])));
+    show(<Home />);
+    expect(screen.getByText("₹46,780.00 left in it. New spending comes from there until your new budget starts tomorrow.")).toBeTruthy();
+  });
+  it("a past day after the money ran out isn't called over", () => {
+    api.useBudget.mockReturnValue(ok(budgetData({ ...settings, monthlySalary: 7000000 })));
+    screenIs(true);
+    show(<Home />, "/");
+    back(1);
+    expect(screen.getByText("The month's pocket money was already used up")).toBeTruthy();
+    expect(screen.getByText("Money used up")).toBeTruthy();
+    back(10);
+    expect(sentence("of ₹1,104.54 that day · the month's money ran out")).toBeTruthy(); // 24,300 over 22 days
+    expect(screen.queryByText(/over by|^Over$/)).toBeNull();
   });
   it("doesn't promise an emergency fund that is empty or used up", () => {
     api.useBudget.mockReturnValue(ok(budgetData({ ...settings, monthlySalary: 7000000, emergencyFund: 100000 })));
@@ -390,6 +407,43 @@ describe("Loading, failed, empty and no matches", () => {
     expect(screen.queryByRole("button", { name: /Show what loaded/ })).toBeNull();
     vi.restoreAllMocks();
   });
+  it("without internet the copy is offered at once, not after the tries run out", () => {
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    vi.spyOn(lastCopy, "copyTime").mockReturnValue("9:41 PM");
+    api.useBudget.mockReturnValue(waiting);
+    show(<Home />);
+    expect(screen.getByText(/^You're offline\./)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Show what loaded at 9:41 PM" })).toBeTruthy();
+    vi.restoreAllMocks();
+  });
+  it("Settings says when its numbers are a copy", () => {
+    api.useBudget.mockReturnValue({ ...ok(budgetData()), isError: true, error: new Error("Failed to fetch"), dataUpdatedAt: Date.parse("2026-12-21T16:11:00Z") });
+    show(<BudgetDraftProvider><Routes><Route path="/settings/:section?" element={<Settings />} /></Routes></BudgetDraftProvider>, "/settings/budget");
+    expect(screen.getByText("Couldn't refresh. This is what loaded at 9:41 PM.")).toBeTruthy();
+  });
+  it("in all months an amount has to be exact, and the page says so", () => {
+    show(<Transactions />);
+    fireEvent.change(screen.getByLabelText("Search transactions"), { target: { value: "102" } });
+    api.useSearchTransactions.mockReturnValue(ok([]));
+    fireEvent.click(screen.getByRole("button", { name: "Search all months" }));
+    expect(screen.getByText("Nothing in any month")).toBeTruthy();
+    expect(screen.getByText("Across all months an amount has to match exactly.")).toBeTruthy();
+    expect(document.activeElement!.textContent).toContain("Nothing in any month");
+  });
+  it("Back from a result returns to the search, without the other month's row", () => {
+    const old = tx({ id: "o", title: "Dentist", localDate: "2026-09-04", occurredAt: "2026-09-04T05:50:00Z" });
+    const BackButton = () => { const go = useNavigate(); return <button onClick={() => go(-1)}>browser back</button>; };
+    api.useSearchTransactions.mockReturnValue(ok([old]));
+    show(<><Transactions /><BackButton /></>);
+    fireEvent.change(screen.getByLabelText("Search transactions"), { target: { value: "dentist" } });
+    fireEvent.click(screen.getByRole("button", { name: "Search all months" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Dentist/ }));
+    expect(screen.getByLabelText("Title")).toBeTruthy();
+    fireEvent.click(screen.getByText("browser back"));
+    expect(screen.queryByLabelText("Title")).toBeNull();
+    expect((screen.getByLabelText("Search transactions") as HTMLInputElement).value).toBe("dentist");
+    expect(screen.getByText("1 match in all months")).toBeTruthy();
+  });
   it("Home says when its numbers are a copy", () => {
     api.useBudget.mockReturnValue({ ...ok(budgetData()), isError: true, error: new Error("Failed to fetch"), dataUpdatedAt: Date.parse("2026-12-21T16:11:00Z") });
     show(<Home />);
@@ -432,6 +486,7 @@ describe("Loading, failed, empty and no matches", () => {
     fireEvent.change(search, { target: { value: "ubre" } });
     fireEvent.click(screen.getByRole("button", { name: /Did you mean Uber ?\?.*1 in December/ }));
     expect(search.value).toBe("Uber");
+    expect(document.activeElement).toBe(search);
     fireEvent.change(screen.getByLabelText("Category"), { target: { value: "food" } });
     expect(screen.getByRole("heading", { name: "No transactions match “Uber” in Food" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Remove filter: Food" }));

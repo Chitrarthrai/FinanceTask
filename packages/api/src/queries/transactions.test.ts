@@ -14,12 +14,12 @@ const input = {
 
 describe("searchFilter", () => {
   it("looks in titles and notes, and in amounts when the text is one", () => {
-    expect(searchFilter("chai")).toBe('title.ilike."%chai%",notes.ilike."%chai%"');
-    expect(searchFilter("₹1,250.50")).toBe('title.ilike."%₹1,250.50%",notes.ilike."%₹1,250.50%",amount.eq.1250.5');
+    expect(searchFilter("chai")).toBe('title.imatch."chai",notes.imatch."chai"');
+    expect(searchFilter("₹1,250.50")).toBe('title.imatch."₹1,250\\\\.50",notes.imatch."₹1,250\\\\.50",amount.eq.1250.5');
   });
   it("treats every special sign as plain text", () => {
-    // LIKE's own escapes first, then the quotes around the value
-    expect(searchFilter('50%_a"b,c)')).toBe('title.ilike."%50\\\\%\\\\_a\\"b,c)%",notes.ilike."%50\\\\%\\\\_a\\"b,c)%"');
+    // The pattern's own escapes first, then the quotes around the value
+    expect(searchFilter('5*%_a"b,c)')).toBe('title.imatch."5\\\\*%_a\\"b,c\\\\)",notes.imatch."5\\\\*%_a\\"b,c\\\\)"');
   });
 });
 

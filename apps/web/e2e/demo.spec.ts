@@ -73,3 +73,23 @@ test("without internet an old sign-in still shows the copy, and a real sign-out 
   await expect(page).toHaveURL(/\/login$/);
   expect(await page.evaluate(() => localStorage.getItem("financetask.lastCopy"))).toBeNull();
 });
+
+test("the demo leads to a new account, and doesn't sign anyone else out", async ({ page, browser }) => {
+  const other = await (await browser.newContext()).newPage();
+  for (const p of [page, other]) { await p.goto("/login?demo=1"); await expect(p.getByTestId("hero-remaining")).toHaveText(/₹/); }
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/transactions");
+    await page.getByRole("button", { name: "Export CSV" }).click();
+    const card = (await page.getByRole("dialog", { name: "Export is off in the demo" }).boundingBox())!;
+    expect(card.x).toBeGreaterThanOrEqual(0);
+    expect(card.x + card.width).toBeLessThanOrEqual(width);
+    await page.getByRole("button", { name: "Keep exploring" }).click();
+  }
+  await page.getByRole("button", { name: "Create free account" }).click();
+  await expect(page).toHaveURL(/\/login\?signup=1$/);
+  await expect(page.getByRole("radio", { name: "Create account" })).toBeChecked();
+  await other.reload();
+  await expect(other.getByTestId("hero-remaining")).toHaveText(/₹/);
+  await other.context().close();
+});

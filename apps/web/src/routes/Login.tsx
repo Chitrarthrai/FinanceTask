@@ -21,7 +21,11 @@ function message(e: unknown): string {
 export function Login({ demo }: { demo: { email?: string; password?: string } }) {
   const client = useApiClient();
   const [params] = useSearchParams();
-  const [mode, setMode] = useState<Mode>("signin");
+  // "Create free account" in the demo leads here. The page may already be open by the time the address changes.
+  const wantsAccount = params.get("signup") === "1";
+  const [mode, setMode] = useState<Mode>(wantsAccount ? "signup" : "signin");
+  const [seen, setSeen] = useState(wantsAccount);
+  if (seen !== wantsAccount) { setSeen(wantsAccount); if (wantsAccount) setMode("signup"); }
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);

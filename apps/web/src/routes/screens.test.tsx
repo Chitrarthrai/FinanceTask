@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { budgetOn, computeBudget, greeting, groupByDay, parseAmount, planTimeline, timeOfDay, type BudgetSettings, type BudgetVersion, type SpendEntry } from "@financetask/core";
 import type { Transaction } from "@financetask/api";
-import { MemoryRouter, Route, Routes, useNavigate } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Home } from "./Home";
 import { Settings } from "./Settings";
@@ -14,14 +14,16 @@ import { goodPassword } from "../lib/password";
 import { Transactions } from "./Transactions";
 import { PrefsProvider } from "../lib/prefs";
 import { planets } from "../ui/galaxy";
+import * as csv from "../lib/csv";
 import { toCsv } from "../lib/csv";
+import { Login } from "./Login";
 import * as lastCopy from "../lib/lastCopy";
 
 const api = vi.hoisted(() => ({
   useBudget: vi.fn(), useProfile: vi.fn(), useTransactions: vi.fn(), useCategories: vi.fn(), useOpenTasks: vi.fn(),
   useCompleteTask: vi.fn(), useCreateTransaction: vi.fn(), useUpdateTransaction: vi.fn(), useDeleteTransaction: vi.fn(), useRestoreTransaction: vi.fn(),
   useSearchTransactions: vi.fn(), useSetReceipt: vi.fn(), useSetRepeat: vi.fn(), useRepeats: vi.fn(), useApiClient: vi.fn(() => ({})), useSaveBudget: vi.fn(), useSaveProfile: vi.fn(),
-  signOutEverywhere: vi.fn(), exportRows: vi.fn(),
+  signOut: vi.fn(), signOutEverywhere: vi.fn(), exportRows: vi.fn(),
 }));
 vi.mock("@financetask/api", async (original) => ({ ...(await original<object>()), ...api }));
 
@@ -362,6 +364,53 @@ describe("Phone sheet", () => {
     fireEvent.click(sheet.getByRole("button", { name: /^Add ₹10/ }));
     expect(await screen.findByText("“Old bill” is in November 2026.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Show November" })).toBeTruthy();
+  });
+});
+
+describe("Demo", () => {
+  const real = () => api.useProfile.mockReturnValue(ok({ fullName: "Asha Rao", timezone: "Asia/Kolkata", currency: "INR", isDemo: false, email: "a@b.in" }));
+  const Where = () => { const l = useLocation(); return <p>at {l.pathname + l.search}</p>; };
+  it("says whose numbers these are, and only there", () => {
+    show(<Transactions />);
+    expect(screen.getByRole("note", { name: "Demo account" }).textContent).toContain("You're exploring sample data for “Aarav”.");
+    cleanup();
+    real();
+    show(<Transactions />);
+    expect(screen.queryByRole("note", { name: "Demo account" })).toBeNull();
+  });
+  it("Create free account leaves the demo first, and stays when that fails", async () => {
+    api.signOut.mockRejectedValueOnce(new Error("Failed to fetch")).mockResolvedValue(undefined);
+    show(<><Transactions /><Where /></>);
+    fireEvent.click(screen.getByRole("button", { name: "Create free account" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Couldn't leave the demo.");
+    expect(screen.getByText("at /transactions")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Create free account" }));
+    expect(await screen.findByText("at /login?signup=1")).toBeTruthy();
+  });
+  it("export says why it is off, closes on Escape, and works on a real account", () => {
+    const save = vi.spyOn(csv, "download").mockImplementation(() => {});
+    show(<Transactions />);
+    const button = screen.getByRole("button", { name: "Export CSV" });
+    fireEvent.click(button);
+    const why = screen.getByRole("dialog", { name: "Export is off in the demo" });
+    expect(document.activeElement).toBe(why);
+    expect(save).not.toHaveBeenCalled();
+    fireEvent.keyDown(why, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(button);
+    fireEvent.click(button);
+    fireEvent.click(screen.getByRole("button", { name: "Keep exploring" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    cleanup();
+    real();
+    show(<Transactions />);
+    fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));
+    expect(save).toHaveBeenCalled();
+    save.mockRestore();
+  });
+  it("the sign-in page opens on a new account when asked", () => {
+    show(<Login demo={{}} />, "/login?signup=1");
+    expect((screen.getByRole("radio", { name: "Create account" }) as HTMLInputElement).checked).toBe(true);
   });
 });
 

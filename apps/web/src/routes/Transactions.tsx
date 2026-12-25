@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { kindOn, toSpendEntry, useBudget, useCategories, useDeleteTransaction, useRepeats, useRestoreTransaction, useSearchTransactions, useTransactions, SEARCH_LIMIT, type BudgetData, type Transaction, type TransactionSearch } from "@financetask/api";
+import { kindOn, toSpendEntry, useBudget, useCategories, useDeleteTransaction, useProfile, useRepeats, useRestoreTransaction, useSearchTransactions, useTransactions, SEARCH_LIMIT, type BudgetData, type Transaction, type TransactionSearch } from "@financetask/api";
 import { budgetOn, clock, closestWord, dayTitle, daysUnderBudget, errorText, formatMoney, fromMinor, groupByDay, leftToday, monthName, monthRange, monthTitle, paymentLabel, settingsOn, shiftMonth, shortDate, withoutSpend, type CurrencyCode } from "@financetask/core";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { download, toCsv } from "../lib/csv";
@@ -11,6 +11,7 @@ import { useOnline } from "../lib/useOnline";
 import { useWide } from "../lib/useWide";
 import { AddLine, type Start } from "../ui/AddLine";
 import type { Draft, EntryType } from "../ui/entry";
+import { DemoBanner, OffInDemo } from "../ui/Demo";
 import { Icon } from "../ui/Icon";
 import { Notice } from "../ui/Notice";
 import { PickSelect } from "../ui/Pick";
@@ -45,6 +46,7 @@ export function Transactions() {
   const before = useTransactions(shiftMonth(month, -1));
   const categories = useCategories();
   const repeats = useRepeats();
+  const demo = useProfile().data?.isDemo;
   const remove = useDeleteTransaction();
   const restore = useRestoreTransaction();
   const wide = useWide();
@@ -190,10 +192,11 @@ export function Transactions() {
   const m = past ? closed.data : b;
   const pocket = m && m.spentBeforeToday + m.spentToday;
   const categoryName = category === "none" ? "No category" : (byId.get(category)?.name ?? "All");
-  const exportButton = <button type="button" className="btn btn-outline min-h-11! lg:min-h-12!" disabled={!b || shown.length === 0} onClick={exportCsv}>{wide && <Icon name="download" />}Export CSV</button>;
+  const exportButton = demo ? <OffInDemo what="Export" why="It would download the sample data, not yours. With a free account you can export your own months as CSV." className="lg:min-h-12!">Export CSV</OffInDemo> : <button type="button" className="btn btn-outline min-h-11! lg:min-h-12!" disabled={!b || shown.length === 0} onClick={exportCsv}>{wide && <Icon name="download" />}Export CSV</button>;
 
   return (
     <Shell kicker={wide ? "Money" : undefined} title={wide ? "Transactions" : "Money"} actions={!wide && exportButton} onAdd={() => setAdding({})} onNew={(t) => setStart({ type: t })}>
+      <DemoBanner />
       <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2">
         <nav aria-label="Month" className="glass flex h-[52px] items-center gap-1 p-1 max-lg:w-full max-lg:justify-between" style={{ borderRadius: 999 }}>
           <button type="button" className="round" aria-label={`Previous month, ${monthTitle(shiftMonth(month, -1))}`} onClick={() => go(shiftMonth(month, -1))}><Icon name="back" /></button>

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { budgetOn, computeBudget, greeting, groupByDay, parseAmount, planTimeline, timeOfDay, type BudgetSettings, type BudgetVersion, type SpendEntry } from "@financetask/core";
 import type { Transaction } from "@financetask/api";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -179,6 +179,27 @@ describe("Home", () => {
     waiting({ monthlySalary: 3000000 });
     expect(sentence("Your new budget starts tomorrow: ₹0 a day. Its costs and savings are more than the salary. See your budget")).toBeTruthy();
   });
+  it("says when the month's money ran out, and what came from the emergency fund", () => {
+    const over = budgetData({ ...settings, monthlySalary: 7000000 }); // 24,300 to spend, 27,520 spent
+    api.useBudget.mockReturnValue(ok(over));
+    show(<Home />);
+    expect(screen.getByTestId("hero-remaining").textContent).toBe("₹0.00");
+    expect(screen.getByText("December's pocket money ran out on Thu 10 Dec.")).toBeTruthy();
+    expect(screen.getByText("₹3,220.00 used from your emergency fund this month")).toBeTruthy();
+    expect(screen.getByText("₹46,780.00 left in it. New spending comes from there until January's budget starts on Fri 1 Jan.")).toBeTruthy();
+    expect(screen.getByText("⚠ Tomorrow also starts at ₹0.00")).toBeTruthy();
+  });
+  it("doesn't promise an emergency fund that is empty or used up", () => {
+    api.useBudget.mockReturnValue(ok(budgetData({ ...settings, monthlySalary: 7000000, emergencyFund: 100000 })));
+    show(<Home />);
+    expect(screen.getByText("Your emergency fund is used up")).toBeTruthy();
+    expect(screen.getByText("₹2,220.00 more is spent than the budget and the fund together.")).toBeTruthy();
+    cleanup();
+    api.useBudget.mockReturnValue(ok(budgetData({ ...settings, monthlySalary: 7000000, emergencyFund: 0 })));
+    show(<Home />);
+    expect(screen.getByText("There is no emergency fund to draw from")).toBeTruthy();
+    expect(screen.queryByText(/New spending comes from there/)).toBeNull();
+  });
   it("doesn't call an emergency fund that was never filled untouched", () => {
     api.useBudget.mockReturnValue(ok(budgetData({ ...settings, emergencyFund: 0 })));
     show(<Home />);
@@ -232,7 +253,7 @@ describe("Transactions", () => {
     expect(screen.queryByText("Chai & samosa")).toBeNull();
     expect(screen.getByText("Uber")).toBeTruthy();
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "zzz" } });
-    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
     expect(screen.getByText("Chai & samosa")).toBeTruthy();
   });
   it("deletes from the panel, then Undo restores the same row", async () => {
@@ -322,6 +343,59 @@ describe("Phone sheet", () => {
     fireEvent.click(sheet.getByRole("button", { name: /^Add ₹10/ }));
     expect(await screen.findByText("“Old bill” is in November 2026.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Show November" })).toBeTruthy();
+  });
+});
+
+describe("Loading, failed, empty and no matches", () => {
+  const waiting = { ...ok(undefined), isSuccess: false, isPending: true };
+  const failed = (data?: unknown) => ({ ...ok(data), isSuccess: false, isError: true, error: new Error("Failed to fetch"), dataUpdatedAt: Date.parse("2026-12-21T16:11:00Z") });
+  it("shows shapes while loading, and says so after 8 seconds", () => {
+    vi.useRealTimers();
+    vi.useFakeTimers({ now: new Date("2026-12-21T12:00:00Z") });
+    api.useTransactions.mockReturnValue(waiting);
+    show(<Transactions />);
+    expect(screen.getByText("Loading December's transactions")).toBeTruthy();
+    expect(screen.queryByText(/taking longer/)).toBeNull();
+    act(() => { vi.advanceTimersByTime(8100); });
+    expect(screen.getByText(/This is taking longer than usual/)).toBeTruthy();
+  });
+  it("says what couldn't load, that nothing is lost, and tries again", () => {
+    const list = failed();
+    api.useTransactions.mockReturnValue(list);
+    show(<Transactions />);
+    expect(screen.getByRole("heading", { name: "Couldn't load December's transactions" })).toBeTruthy();
+    fireEvent.click(within(screen.getByRole("alert")).getByRole("button", { name: "Try again" }));
+    expect(list.refetch).toHaveBeenCalled();
+  });
+  it("keeps the rows when a refresh fails, and says from when they are", () => {
+    const list = failed([tx({})]);
+    api.useTransactions.mockReturnValue(list);
+    show(<Transactions />);
+    expect(screen.getByText("Couldn't refresh. This is what loaded at 9:41 PM.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Chai/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(list.refetch).toHaveBeenCalled();
+  });
+  it("an empty month offers the first expense", () => {
+    api.useTransactions.mockReturnValue(ok([]));
+    show(<Transactions />);
+    expect(screen.getByRole("heading", { name: "No expenses in December yet" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Add an expense" }));
+    expect(screen.getByRole("dialog")).toBeTruthy();
+  });
+  it("no matches: says what was searched, suggests the word meant, and drops one filter at a time", () => {
+    show(<Transactions />);
+    const search = screen.getByLabelText("Search transactions") as HTMLInputElement;
+    fireEvent.change(search, { target: { value: "ubre" } });
+    fireEvent.click(screen.getByRole("button", { name: /Did you mean Uber ?\?.*1 in December/ }));
+    expect(search.value).toBe("Uber");
+    fireEvent.change(screen.getByLabelText("Category"), { target: { value: "food" } });
+    expect(screen.getByRole("heading", { name: "No transactions match “Uber” in Food" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Remove filter: Food" }));
+    expect(screen.getByRole("button", { name: /^Uber/ })).toBeTruthy();
+    fireEvent.change(search, { target: { value: "qqqq" } });
+    fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+    expect(search.value).toBe("");
   });
 });
 
@@ -440,11 +514,15 @@ describe("Desktop", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add expense" }));
     await waitFor(() => expect(create.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ occurredAt: "2026-12-21T18:35:00.000Z" })));
   });
-  it("the pill says how far over today is, also when the month's money is gone", () => {
+  it("once the month's money is gone every place says ₹0.00 left, and never “over”", () => {
     const all: SpendEntry[] = [...spends, { amount: 2000000, localDate: "2026-12-21", countsAgainstPocket: true }];
     api.useBudget.mockReturnValue(ok({ ...budgetData(), ...computeBudget(settings, all, "2026-12-21"), spends: all }));
     show(<Transactions />);
-    expect(screen.getByRole("link", { name: "₹19,583.64 over today" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "₹0.00 left today · using emergency fund" })).toBeTruthy();
+    expect(screen.queryByText(/over today/)).toBeNull();
+    const side = within(screen.getByRole("complementary", { name: "Summary" }));
+    expect(side.getByText("From your emergency fund")).toBeTruthy();
+    expect(side.queryByText(/−₹/)).toBeNull();
   });
   it("changing month keeps the add line's type, never brings a saved entry back, and leaves the focus alone", async () => {
     api.useCreateTransaction.mockReturnValue(mutation(vi.fn(async () => tx({ id: "new" }))));

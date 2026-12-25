@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { kindOn, toSpendEntry, useBudget, useCategories, useDeleteTransaction, useRepeats, useRestoreTransaction, useTransactions, type BudgetData, type Transaction } from "@financetask/api";
-import { budgetOn, clock, dayTitle, daysUnderBudget, errorText, formatMoney, fromMinor, groupByDay, monthName, monthRange, monthTitle, paymentLabel, settingsOn, shiftMonth, shortDate, withoutSpend, type CurrencyCode } from "@financetask/core";
+import { budgetOn, clock, closestWord, dayTitle, daysUnderBudget, errorText, formatMoney, fromMinor, groupByDay, leftToday, monthName, monthRange, monthTitle, paymentLabel, settingsOn, shiftMonth, shortDate, withoutSpend, type CurrencyCode } from "@financetask/core";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { download, toCsv } from "../lib/csv";
 import { quoted } from "../lib/format";
@@ -15,6 +15,7 @@ import { PickSelect } from "../ui/Pick";
 import { ReceiptViewer } from "../ui/Receipt";
 import { RepeatFailed, type FailedRepeat } from "../ui/RepeatFailed";
 import { Shell } from "../ui/Shell";
+import { Empty, LoadFailed, LoadingRows, Stale } from "../ui/States";
 import { TransactionPanel, type EditValues } from "../ui/TransactionPanel";
 import { TransactionRow } from "../ui/TransactionRow";
 import { UndoToast } from "../ui/UndoToast";
@@ -118,7 +119,8 @@ export function Transactions() {
     setLanded(null);
     const entry = toSpendEntry(t, new Map(categories.data?.map((c) => [c.id, c])));
     const counts = b && !past && b.health !== "unconfigured" && t.reviewStatus === "approved" && (byId.get(t.categoryId ?? "")?.kind ?? "pocket") === "pocket" && t.type === "expense";
-    const left = counts ? budgetOn(b.plan, withoutSpend(b.spends, entry), b.today).remainingToday : null;
+    const after = counts ? budgetOn(b.plan, withoutSpend(b.spends, entry), b.today) : null;
+    const left = after && leftToday(after);
     try {
       await remove.mutateAsync({ id: t.id, month: t.localDate.slice(0, 7) });
       keep(t.id, null);
@@ -156,6 +158,7 @@ export function Transactions() {
   };
   // A failed refresh keeps what is already on screen.
   const loadError = (!b && budget.error) || (!list.data && list.error);
+  const reload = () => { void budget.refetch(); void list.refetch(); };
   const m = past ? closed.data : b;
   const pocket = m && m.spentBeforeToday + m.spentToday;
   const categoryName = category === "none" ? "No category" : (byId.get(category)?.name ?? "All");
@@ -218,19 +221,24 @@ export function Transactions() {
             {wide && exportButton}
           </div>
 
+          {!loadError && list.isError && b && <Stale time={list.dataUpdatedAt ? clock(new Date(list.dataUpdatedAt).toISOString(), b.timezone) : null} onRetry={reload} />}
           {loadError ? (
-            <div role="alert" className="glass flex flex-col items-start gap-3 p-6">
-              <p className="font-semibold">Couldn't load your transactions</p>
-              <p className="text-small text-text2">{errorText(loadError, "Check your connection and try again.")}</p>
-              <button type="button" className="btn btn-outline" onClick={() => { void budget.refetch(); void list.refetch(); }}>Try again</button>
-            </div>
+            <LoadFailed what={`${monthName(month)}'s transactions`} error={loadError} onRetry={reload} />
           ) : !list.data || !b ? (
-            <p role="status" className="glass p-6 text-text2">Loading transactions…</p>
+            <LoadingRows key={month} what={`${monthName(month)}'s transactions`} />
           ) : shown.length === 0 ? (
-            <div className="glass flex flex-col items-center gap-3 p-10 text-center">
-              <p className="font-semibold">{filtered ? "Nothing matches" : `Nothing in ${monthTitle(month)} yet`}</p>
-              {filtered ? <button type="button" className="btn btn-outline" onClick={clear}>Clear filters</button> : <button type="button" className="btn" onClick={() => (wide ? setStart({ type: "expense" }) : setAdding({}))}>Add an expense</button>}
-            </div>
+            filtered ? (
+              <NoMatch search={search.trim()} month={month} guess={closestWord(search, all.map((t) => t.title))} onSearch={setSearch} filters={[
+                ...(category ? [{ name: categoryName, clear: () => setCategory("") }] : []),
+                ...(type !== "all" ? [{ name: type === "expense" ? "Expenses" : "Income", clear: () => setType("all") }] : []),
+                ...(source ? [{ name: SOURCES[source as Transaction["source"]], clear: () => setSource("") }] : []),
+              ]} />
+            ) : (
+              <Empty title={past ? `Nothing was logged in ${monthName(month)}` : `No expenses in ${monthName(month)} yet`} action={<>
+                <button type="button" className="btn" onClick={() => (wide ? setStart({ type: "expense" }) : setAdding({}))}>Add an expense</button>
+                {wide && <span className="flex items-center gap-1.5 text-caption text-text2">or press <kbd className="kbd h-6!">N</kbd> anywhere</span>}
+              </>}>{past ? "You can still add something you missed." : "Each one becomes a planet in the Milky Way on Home. Add the first and today's number starts moving."}</Empty>
+            )
           ) : (
             <div className="glass px-5 pb-3 pt-3.5">
               <div className="flex justify-between gap-3 text-caption text-text2">
@@ -294,6 +302,25 @@ export function Transactions() {
   );
 }
 
+function NoMatch({ search, month, guess, filters, onSearch }: { search: string; month: string; guess: { word: string; count: number } | null; filters: { name: string; clear: () => void }[]; onSearch: (text: string) => void }) {
+  const names = filters.map((f) => f.name).join(", ");
+  return (
+    <div role="status" className="glass flex flex-col items-start gap-3 p-[22px] lg:p-9">
+      <h2 className="text-h3 font-semibold break-words">{search ? `No transactions match “${search}”${names && ` in ${names}`}` : `No transactions in ${names}`}</h2>
+      <p className="text-small text-text2">{search ? "Searched titles, notes and amounts" : "Looked"} in {monthName(month)}.</p>
+      {guess && (
+        <button type="button" className="flex min-h-[52px] w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-borderStrong px-3.5 text-left" onClick={() => onSearch(guess.word)}>
+          <span className="text-small">Did you mean <b>{guess.word}</b>?</span><span className="text-caption text-text2">{guess.count} in {monthName(month)}</span>
+        </button>
+      )}
+      <div className="flex flex-wrap gap-2">
+        {search && <button type="button" className="btn btn-outline min-h-11!" onClick={() => onSearch("")}>Clear search</button>}
+        {filters.map((f) => <button key={f.name} type="button" className="cp" data-on="true" aria-label={`Remove filter: ${f.name}`} onClick={f.clear}>{f.name}<Icon name="close" size={14} /></button>)}
+      </div>
+    </div>
+  );
+}
+
 const Line = ({ k, children }: { k: string; children: ReactNode }) => (
   <div className="flex min-h-10 items-center justify-between gap-3 border-t border-border"><dt className="text-small text-text2">{k}</dt><dd className="num amt text-small font-semibold">{children}</dd></div>
 );
@@ -326,9 +353,10 @@ function MonthSummary({ b, past, month, income, bills, count }: { b: BudgetData;
           </>
         ) : (
           <>
-            <Line k="Left this month">{money(b.poolRemaining)}</Line>
+            <Line k="Left this month">{money(Math.max(0, b.poolRemaining))}</Line>
+            {b.emergencyUsed > 0 && <Line k="From your emergency fund">{money(b.emergencyUsed)}</Line>}
             <Line k="Today's allowance">{money(b.dailyAllowance)}</Line>
-            <Line k="Left today">{money(b.remainingToday)}</Line>
+            <Line k="Left today">{money(leftToday(b))}</Line>
           </>
         ))}
       </dl>

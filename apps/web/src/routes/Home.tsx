@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { pocketSpendByCategory, useBudget, useCategories, useCompleteTask, useOpenTasks, useProfile, useTransactions, type BudgetData, type Transaction } from "@financetask/api";
-import { addDays, budgetOn, dayTitle, daysInMonth, dueLabel, errorText, formatMoneyShort, greeting, heroView, longDate, monthName, monthTitle, nth, shortDate, waitingBudget, weekdayDate, type HeroState, type LocalDate } from "@financetask/core";
+import { addDays, addMonthsClamped, budgetOn, dayTitle, daysInMonth, dueLabel, errorText, formatMoney, formatMoneyShort, greeting, heroView, longDate, monthName, monthTitle, nth, ranOutOn, shortDate, waitingBudget, weekdayDate, type HeroState, type LocalDate } from "@financetask/core";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { categoryColor, quoted } from "../lib/format";
 import { usePrefs } from "../lib/prefs";
@@ -12,6 +12,7 @@ import { Notice } from "../ui/Notice";
 import { Orb } from "../ui/Orb";
 import { Rolling } from "../ui/Rolling";
 import { Shell } from "../ui/Shell";
+import { LoadFailed, LoadingRows } from "../ui/States";
 import { Timeline } from "../ui/Timeline";
 import { TransactionPanel } from "../ui/TransactionPanel";
 import { TransactionRow } from "../ui/TransactionRow";
@@ -51,17 +52,13 @@ export function Home() {
       actions={wide && b && !past && !setup && <Link to="/transactions" className="glass flex h-11 items-center px-4 text-[13px] font-semibold" style={{ borderRadius: 999 }}>{monthTitle(b.today.slice(0, 7))}</Link>}
       onAdd={() => setAdding(true)}>
       {budget.isError && !b ? (
-        <div role="alert" className="glass flex flex-col items-start gap-3 p-6">
-          <p className="font-semibold">Couldn't load your budget</p>
-          <p className="text-small text-text2">{errorText(budget.error, "Check your connection and try again.")}</p>
-          <button type="button" className="btn btn-outline" onClick={() => void budget.refetch()}>Try again</button>
-        </div>
+        <LoadFailed what="your budget" error={budget.error} onRetry={() => void budget.refetch()} />
       ) : b && setup ? (
         <NewUser name={first} onAdd={() => (wide ? navigate("/transactions", { state: { add: "expense" } }) : setAdding(true))} />
       ) : b ? (
         <Dashboard b={b} past={past} onPick={pick} />
       ) : (
-        <p role="status" className="glass p-6 text-text2">Loading your budget…</p>
+        <LoadingRows what="your budget" />
       )}
       {adding && b && <TransactionPanel currency={b.currency} timeZone={b.timezone} onClose={() => setAdding(false)} onSaved={(t) => setLanded(t.localDate.slice(0, 7) === b.today.slice(0, 7) ? null : t)} />}
       {landed && (
@@ -100,6 +97,29 @@ function Dashboard({ b, past, onPick }: { b: BudgetData; past?: LocalDate; onPic
   );
 }
 
+/** The month's money is gone. This is the only place that says by how much. */
+function RanOut({ b, on }: { b: BudgetData; on: LocalDate }) {
+  const money = (m: number) => formatMoney(m, b.currency);
+  const month = b.today.slice(0, 7);
+  const next = addMonthsClamped(`${month}-01`, 1);
+  const beyond = -b.poolRemaining - b.emergencyUsed;
+  const fund = b.emergencyRemaining + b.emergencyUsed;
+  const [title, detail] =
+    fund === 0 ? ["There is no emergency fund to draw from", beyond > 0 ? `${money(beyond)} more is spent than the budget has.` : `${monthName(next.slice(0, 7))}'s budget starts on ${weekdayDate(next)}.`]
+    : b.emergencyRemaining === 0 ? ["Your emergency fund is used up", beyond > 0 ? `${money(beyond)} more is spent than the budget and the fund together.` : `${monthName(next.slice(0, 7))}'s budget starts on ${weekdayDate(next)}.`]
+    : [b.emergencyUsed > 0 ? `${money(b.emergencyUsed)} used from your emergency fund this month` : "Your emergency fund is untouched so far", `${money(b.emergencyRemaining)} left in it. New spending comes from there until ${monthName(next.slice(0, 7))}'s budget starts on ${weekdayDate(next)}.`];
+  return (
+    <>
+      <p className="text-small text-text2">{monthName(month)}'s pocket money ran out on {weekdayDate(on)}.</p>
+      <div className="flex flex-col gap-1 rounded-2xl border border-warning/40 bg-warning/15 px-3.5 py-3">
+        <b className="amt text-small font-semibold">{title}</b>
+        <span className="amt text-caption text-text2">{detail}</span>
+      </div>
+      {b.daysRemaining > 1 && b.tomorrowAllowance === 0 && <p className="text-small text-warning">⚠ Tomorrow also starts at {money(0)}</p>}
+    </>
+  );
+}
+
 /** Why a budget that starts tomorrow leaves nothing to spend. */
 function whyNothing(b: BudgetData) {
   const day = addDays(b.today, 1);
@@ -112,6 +132,7 @@ function Today({ b }: { b: BudgetData }) {
   const hero = heroView(b, b.currency);
   const short = (m: number) => formatMoneyShort(m, b.currency);
   const waiting = waitingBudget(b.plan, b.spends, b.today);
+  const ranOut = hero.state === "exhausted" && b.overCommittedBy === 0 ? ranOutOn(b.plan, b.spends, b.today) : null;
   return (
     <section aria-label="Today" className="glass-raised col-span-2 flex overflow-x-clip flex-wrap items-center justify-center gap-x-7 gap-y-5 p-7 lg:col-span-12 xl:col-span-6 xl:row-span-2">
       <Visual b={b} state={hero.state} fill={hero.fill} />
@@ -120,9 +141,9 @@ function Today({ b }: { b: BudgetData }) {
         <p className="num amt text-[clamp(40px,4.4vw,60px)] leading-tight tracking-tight" style={{ fontWeight: WEIGHT[hero.state], color: hero.state === "over" ? "var(--color-danger)" : undefined }} aria-live="polite">
           <Rolling text={hero.amount} testId="hero-remaining" />
         </p>
-        <p className="amt text-small text-text2">{hero.detail}</p>
+        {ranOut ? <RanOut b={b} on={ranOut} /> : <p className="amt text-small text-text2">{hero.detail}</p>}
         {waiting !== null && <p className="glass amt mt-1 px-3 py-2 text-caption font-semibold text-text2" style={{ borderRadius: 16 }}>Your new budget starts tomorrow: {short(waiting)} a day{waiting === 0 && <>. {whyNothing(b)} <Link className="link text-caption!" to="/settings/budget">See your budget</Link></>}</p>}
-        {hero.tip && (waiting === null || hero.state === "exhausted") && <p className={`glass amt mt-1 px-3 py-2 text-caption font-semibold ${TIP_TONE[hero.state]}`} style={{ borderRadius: 16 }}>{hero.state === "normal" || hero.state === "warm" ? `↗ ${hero.tip}` : hero.tip}</p>}
+        {!ranOut && hero.tip && (waiting === null || hero.state === "exhausted") && <p className={`glass amt mt-1 px-3 py-2 text-caption font-semibold ${TIP_TONE[hero.state]}`} style={{ borderRadius: 16 }}>{hero.state === "normal" || hero.state === "warm" ? `↗ ${hero.tip}` : hero.tip}</p>}
         <dl className="mt-3 text-left flex flex-wrap gap-x-6 gap-y-3">
           {[
             ["Days left", String(b.daysRemaining)],
@@ -157,7 +178,7 @@ function Visual({ b, state, fill }: { b: BudgetData; state: HeroState; fill: num
       </fieldset>
       {shown === "orb" ? <Orb state={state} fill={fill} size={wide ? 240 : 220} /> : (transactions.isError && !transactions.data) || (categories.isError && !categories.data) ? (
         <p role="alert" className="py-10 text-center text-[13px] text-text2">Couldn't load the month, so the Milky Way is empty. Your allowance below is right.</p>
-      ) : !transactions.data || !categories.data ? <div role="status" className="grid h-[260px] place-items-center text-[13px] text-text2">Loading…</div> : (
+      ) : !transactions.data || !categories.data ? <div role="status" className="grid h-[260px] place-items-center"><span className="sr-only">Loading the Milky Way</span><span className="skeleton size-40 rounded-full!" /></div> : (
         <MilkyWay rows={rows} transactions={transactions.data} colors={colors} state={state} fill={fill} dayOfMonth={Number(b.today.slice(8))} currency={b.currency} width={wide ? 320 : 300} height={wide ? 260 : 250} />
       )}
     </div>
@@ -195,6 +216,7 @@ const Head = ({ title, to, link }: { title: string; to?: string; link?: string }
   <div className="flex min-h-9 items-center justify-between"><h2 className="font-semibold">{title}</h2>{to && <Link className="link" to={to}>{link}</Link>}</div>
 );
 const Note = ({ children }: { children: React.ReactNode }) => <p className="border-t border-border py-4 text-small text-text2">{children}</p>;
+const Wait = ({ what }: { what: string }) => <LoadingRows what={what} rows={3} className="border-t border-border py-3" />;
 
 function WhereItWent({ b }: { b: BudgetData }) {
   const month = b.today.slice(0, 7);
@@ -205,7 +227,7 @@ function WhereItWent({ b }: { b: BudgetData }) {
   return (
     <section className={card}>
       <Head title="Where it went" />
-      {!rows && (transactions.isError || categories.isError) ? <Note>Couldn't load your spending.</Note> : !rows ? <Note>Loading…</Note> : rows.length === 0 ? <Note>No pocket money spent in {monthName(month)} yet.</Note> : (
+      {!rows && (transactions.isError || categories.isError) ? <Note>Couldn't load your spending.</Note> : !rows ? <Wait what="your spending" /> : rows.length === 0 ? <Note>No pocket money spent in {monthName(month)} yet.</Note> : (
         <ul className="mt-2 flex flex-col gap-2.5">
           {rows.slice(0, 8).map((r) => (
             <li key={r.id ?? "none"} className="grid grid-cols-[88px_1fr_auto] items-center gap-2.5 text-[13px]">
@@ -235,7 +257,7 @@ function NextUp({ b }: { b: BudgetData }) {
   return (
     <section className={card}>
       <Head title="Next up" />
-      {tasks.isError && !tasks.data ? <Note>Couldn't load your tasks.</Note> : !tasks.data ? <Note>Loading…</Note> : tasks.data.length === 0 ? <Note>Nothing waiting. Enjoy it.</Note> : tasks.data.map((t) => (
+      {tasks.isError && !tasks.data ? <Note>Couldn't load your tasks.</Note> : !tasks.data ? <Wait what="your tasks" /> : tasks.data.length === 0 ? <Note>Nothing waiting. Enjoy it.</Note> : tasks.data.map((t) => (
         <div key={t.id} className="flex min-h-[60px] items-center gap-1 border-t border-border">
           <button type="button" className="round -ml-3" aria-label={`Mark "${t.title}" done`} disabled={complete.isPending} onClick={() => complete.mutate(t.id)}>
             <span className={`grid size-5 place-items-center rounded-[7px] border-2 border-borderStrong ${complete.variables === t.id && complete.isPending ? "bg-primary text-primaryOn" : ""}`}>
@@ -260,7 +282,7 @@ function Recent({ b }: { b: BudgetData }) {
   return (
     <section className={card.replace("lg:col-span-6", "lg:col-span-12")}>
       <Head title="Recent" to="/transactions" link="Transactions" />
-      {transactions.isError && !transactions.data ? <Note>Couldn't load your transactions.</Note> : !transactions.data ? <Note>Loading…</Note> : transactions.data.length === 0 ? <Note>Nothing logged this month yet.</Note> : transactions.data.slice(0, 5).map((t) => (
+      {transactions.isError && !transactions.data ? <Note>Couldn't load your transactions.</Note> : !transactions.data ? <Wait what="your transactions" /> : transactions.data.length === 0 ? <Note>Nothing logged this month yet.</Note> : transactions.data.slice(0, 5).map((t) => (
         <TransactionRow key={t.id} t={t} category={categories.data?.find((c) => c.id === t.categoryId)} currency={b.currency} timeZone={b.timezone} when={t.localDate === b.today ? undefined : dayTitle(t.localDate, b.today).split(" · ")[0]} />
       ))}
     </section>

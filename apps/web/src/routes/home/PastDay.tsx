@@ -1,5 +1,5 @@
 import { kindOn, toSpendEntry, useCategories, useTransactions, type BudgetData } from "@financetask/api";
-import { budgetOn, formatMoney, heroView, shortDate, weekdayDate, type LocalDate, type TimelineDay } from "@financetask/core";
+import { budgetOn, formatMoney, heroView, leftToday, shortDate, weekdayDate, type LocalDate, type TimelineDay } from "@financetask/core";
 import { categoryColor } from "../../lib/format";
 import { useWide } from "../../lib/useWide";
 import { Icon } from "../../ui/Icon";
@@ -22,7 +22,7 @@ export function PastRibbon({ b, day, onBack }: { b: BudgetData; day: LocalDate; 
       <span className="flex-1 text-[13px]"><b>Looking back at {weekdayDate(day)}.</b> Numbers below are for that day, not today.</span>
       <button type="button" className="btn min-h-11!" onClick={onBack}>
         <Icon name="undo" />
-        <span>Back to today · <span className="num amt">{formatMoney(Math.abs(b.remainingToday), b.currency)}</span> {b.remainingToday < 0 ? "over" : "left"}</span>
+        <span>Back to today · <span className="num amt">{formatMoney(Math.abs(leftToday(b)), b.currency)}</span> {leftToday(b) < 0 ? "over" : "left"}</span>
         <kbd className="kbd h-[22px]! border-current! px-1.5! text-[11px]! text-inherit!" aria-hidden="true">T</kbd>
       </button>
     </div>

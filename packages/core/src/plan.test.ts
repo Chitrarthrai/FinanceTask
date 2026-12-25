@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { computeBudget, type BudgetSettings, type SpendEntry } from "./budget";
-import { budgetOn, costStatus, monthlyShare, planAfter, planTimeline, waitingBudget, type BudgetVersion } from "./plan";
+import { budgetOn, costStatus, leftToday, monthlyShare, planAfter, planTimeline, ranOutOn, waitingBudget, type BudgetVersion } from "./plan";
 import { heroView } from "./hero";
 import { nextOccurrence } from "./recurrence";
 import { daysUnderBudget, monthTimeline } from "./timeline";
@@ -14,6 +14,22 @@ const none = { ...base, monthlySalary: 0 };
 const v = (startsOn: string, settings = base, alreadySpent = 0): BudgetVersion => ({ startsOn, settings, alreadySpent });
 const spend = (localDate: string, amount: number): SpendEntry => ({ localDate, amount, countsAgainstPocket: true });
 const spends = [spend("2026-12-10", 2710000), spend("2026-12-21", 42000)];
+
+describe("when the month's money is gone", () => {
+  const plan = [v("2000-01-01")]; // 36,300 a month
+  it("knows the day it ran out, also after a refund-like delete or a bigger budget", () => {
+    expect(ranOutOn(plan, spends, "2026-12-21")).toBeNull();
+    const gone = [spend("2026-12-10", 3000000), spend("2026-12-19", 700000), spend("2026-12-21", 100)];
+    expect(ranOutOn(plan, gone, "2026-12-21")).toBe("2026-12-19");
+    expect(ranOutOn(plan, gone, "2026-12-18")).toBeNull();
+    // The raise brought money back on the 20th, and the 21st used that up too.
+    expect(ranOutOn([...plan, v("2026-12-20", raised)], [...gone, spend("2026-12-21", 400000)], "2026-12-21")).toBe("2026-12-21");
+  });
+  it("has 0 left, never less; a normal day can still be over", () => {
+    expect(leftToday(budgetOn(plan, [spend("2026-12-21", 3700000)], "2026-12-21"))).toBe(0);
+    expect(leftToday(budgetOn(plan, [spend("2026-12-21", 400000)], "2026-12-21"))).toBeLessThan(0);
+  });
+});
 
 describe("budgetOn", () => {
   it("equals the plain calculation when the budget never changed", () => {

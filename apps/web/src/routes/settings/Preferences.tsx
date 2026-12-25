@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useSaveProfile, type BudgetData, type Profile } from "@financetask/api";
-import { errorText, formatMoney, type CurrencyCode } from "@financetask/core";
+import { leftToday, errorText, formatMoney, type CurrencyCode } from "@financetask/core";
 import { ACCENTS, HEROES, THEMES, usePrefs, VISUALS } from "../../lib/prefs";
 import { symbolOf } from "../../ui/entry";
 import { Icon } from "../../ui/Icon";
@@ -57,7 +57,7 @@ export function PreferencesSection({ p, b }: { p: Profile; b?: BudgetData }) {
           <p className="text-small text-text2">If you've moved countries, update your budget numbers yourself.</p>
           {b && (
             <dl className="overflow-hidden rounded-[14px] border border-inherit">
-              {([["Salary", b.settings.monthlySalary], ["Left today", b.remainingToday], ["Emergency fund", b.settings.emergencyFund]] as const).map(([k, v], i) => (
+              {([["Salary", b.settings.monthlySalary], ["Left today", leftToday(b)], ["Emergency fund", b.settings.emergencyFund]] as const).map(([k, v], i) => (
                 <div key={k} className={`flex min-h-10 items-center justify-between gap-3 border-inherit px-3 ${i ? "border-t" : ""}`}><dt className="text-small text-text2">{k}</dt><dd className="num amt text-right text-small">{formatMoney(v, now)} → <b className="font-semibold">{formatMoney(v, next)}</b></dd></div>
               ))}
             </dl>

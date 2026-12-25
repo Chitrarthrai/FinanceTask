@@ -1,6 +1,6 @@
 import { useEffect, type ReactNode } from "react";
 import { useBudget } from "@financetask/api";
-import { formatMoney, heroView, moodOf } from "@financetask/core";
+import { formatMoney, heroView, leftToday, moodOf } from "@financetask/core";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { usePrefs } from "../lib/prefs";
 import { useKeys } from "../lib/useKeys";
@@ -38,6 +38,8 @@ export function Shell({ kicker, title, actions, home, back, onAdd, onNew, childr
   const wide = useWide();
   const b = useBudget().data;
   const hero = b && heroView(b, b.currency);
+  const left = b ? leftToday(b) : 0;
+  const gone = hero?.state === "exhausted";
   const mood = prefs.theme === "money" && b && hero ? moodOf(hero.state, b.timeline, b.today) : undefined;
 
   const navigate = useNavigate();
@@ -78,8 +80,8 @@ export function Shell({ kicker, title, actions, home, back, onAdd, onNew, childr
           {!home && b && hero && hero.state !== "setup" && (
             <Link to="/" className="group whitespace-nowrap text-[13px] font-semibold max-sm:order-first max-sm:flex max-sm:basis-full max-sm:justify-center">
               <span className="glass flex h-9 items-center gap-2 px-3.5" style={{ borderRadius: 999 }}>
-              <span className="size-2.5 rounded-full bg-primary" style={{ boxShadow: "0 0 8px var(--color-primary)" }} aria-hidden="true" />
-              <span><span className="num amt">{formatMoney(Math.abs(b.remainingToday), b.currency)}</span> {b.remainingToday < 0 ? "over today" : "left today"}</span>
+              <span className={`size-2.5 rounded-full ${gone ? "bg-warning" : "bg-primary"}`} style={{ boxShadow: `0 0 8px var(--color-${gone ? "warning" : "primary"})` }} aria-hidden="true" />
+              <span><span className="num amt">{formatMoney(Math.abs(left), b.currency)}</span> {left < 0 ? "over today" : "left today"}{wide && gone && b.emergencyUsed > 0 && b.emergencyRemaining > 0 && " · using emergency fund"}</span>
               </span>
             </Link>
           )}

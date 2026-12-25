@@ -232,6 +232,8 @@ body {
 .undo:is(:hover, :focus-within) .undo-left { animation-play-state: paused; }
 .working { width: 40%; animation: working 1.4s ease-in-out infinite; }
 @keyframes working { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+.skeleton { display: block; border-radius: 8px; background: var(--track); animation: skeleton 1.4s ease-in-out infinite alternate; }
+@keyframes skeleton { to { opacity: 0.45; } }
 .past-pulse { animation: past-pulse 3s ease-in-out infinite; }
 @keyframes past-pulse { 0%, 100% { opacity: 0.75; } 50% { opacity: 1; } }
 .spin { animation: spin 1s linear infinite; }

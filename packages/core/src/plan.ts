@@ -55,6 +55,19 @@ export function budgetOn(plan: BudgetVersion[], spends: SpendEntry[], day: Local
   return { ...b, tomorrowAllowance: computeBudget(settingsOn(plan, next), spendsOn(plan, known, next), next).dailyAllowance };
 }
 
+/** What may still be said to be left today. Once the month's money is gone that is 0, never less. */
+export const leftToday = (b: BudgetResult): Minor => (b.poolRemaining <= 0 ? 0 : b.remainingToday);
+
+/** The day this month's pocket money ran out, or null while some is left. */
+export function ranOutOn(plan: BudgetVersion[], spends: SpendEntry[], today: LocalDate): LocalDate | null {
+  let since: LocalDate | null = null;
+  for (let day = monthRange(monthOf(today)).start; day <= today; day = dayAfter(day)) {
+    const b = budgetOn(plan, spends, day);
+    since = b.health !== "unconfigured" && b.poolRemaining <= 0 ? (since ?? day) : null;
+  }
+  return since;
+}
+
 /** Tomorrow's daily amount under a budget that is saved but hasn't started, or null when none waits or it changes nothing. */
 export function waitingBudget(plan: BudgetVersion[], spends: SpendEntry[], today: LocalDate): Minor | null {
   const next = dayAfter(today);

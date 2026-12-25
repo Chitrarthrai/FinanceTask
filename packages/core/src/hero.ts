@@ -50,7 +50,7 @@ export function heroView(b: BudgetResult, currency: CurrencyCode): HeroView {
       label: "Over today's allowance",
       amount: `−${formatMoney(-b.remainingToday, currency)}`,
       detail,
-      tip: b.daysRemaining > 1 ? `Tomorrow's allowance drops to ${short(b.tomorrowAllowance)}` : null,
+      tip: b.daysRemaining > 1 ? `Tomorrow's allowance ${b.tomorrowAllowance > b.dailyAllowance ? "rises" : "drops"} to ${short(b.tomorrowAllowance)}` : null,
       fill: 0,
     };
   }

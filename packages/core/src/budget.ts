@@ -21,6 +21,8 @@ export interface BudgetSettings {
   variable: BudgetLine[];
   savings: Savings;
   emergencyFund: Minor;
+  /** Day of the month the salary arrives, 1 to 31. Budgets still run from the 1st. */
+  salaryDay?: number;
 }
 export interface SpendEntry {
   amount: Minor;

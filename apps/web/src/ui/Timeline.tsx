@@ -1,6 +1,6 @@
 import { useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { useWide } from "../lib/useWide";
-import { formatMoneyShort, monthName, shortDate, type CurrencyCode, type LocalDate, type TimelineDay } from "@financetask/core";
+import { daysUnderBudget, formatMoneyShort, monthName, shortDate, type CurrencyCode, type LocalDate, type TimelineDay } from "@financetask/core";
 
 /** The month as bars with the allowance line. A slider: drag, or use the arrow keys, to look back. */
 export function Timeline({ days, today, selected, onSelect, currency, children }: {
@@ -25,7 +25,7 @@ export function Timeline({ days, today, selected, onSelect, currency, children }
   const last = days.findIndex((d) => d.date === today);
   const at = days.findIndex((d) => d.date === selected);
   const day = days[at];
-  const closed = days.filter((d) => d.date < today && (d.spent ?? 0) <= d.allowance).length;
+  const closed = daysUnderBudget(days.filter((d) => d.date < today));
   const money = (v: number) => formatMoneyShort(v, currency);
   const pick = (i: number) => onSelect(days[Math.min(last, Math.max(0, i))].date);
 
@@ -51,21 +51,21 @@ export function Timeline({ days, today, selected, onSelect, currency, children }
       <svg
         viewBox={`0 0 ${W} ${H}`} className="block w-full cursor-ew-resize touch-pan-y overflow-visible rounded-md"
         role="slider" tabIndex={0} aria-labelledby="timeline-title" aria-valuemin={1} aria-valuemax={last + 1} aria-valuenow={at + 1}
-        aria-valuetext={`${shortDate(day.date)}: spent ${money(day.spent ?? 0)}, allowance ${money(day.allowance)}`}
+        aria-valuetext={`${shortDate(day.date)}: spent ${money(day.spent ?? 0)}, ${day.noBudget ? "no budget yet" : `allowance ${money(day.allowance)}`}`}
         onPointerDown={onPointer} onPointerMove={onPointer} onKeyDown={onKey}
       >
         {days.map((d, i) => {
           const h = d.spent === null ? 6 : Math.max(4, BASE - y(d.spent));
-          const over = d.spent !== null && d.spent > d.allowance;
+          const over = !d.noBudget && d.spent !== null && d.spent > d.allowance;
           const color = i === at ? "var(--color-primary)" : d.spent === null ? "var(--track)" : over ? "var(--color-warning)" : "color-mix(in srgb, var(--color-primary) 55%, transparent)";
           return (
             <g key={d.date}>
-              {d.date < today && !over && <circle cx={mid(i)} cy={BASE - h} r="7" fill="var(--color-success)" opacity=".35" />}
+              {d.date < today && !over && !d.noBudget && <circle cx={mid(i)} cy={BASE - h} r="7" fill="var(--color-success)" opacity=".35" />}
               <rect x={i * step + step * 0.18} y={BASE - h} width={step * 0.64} height={h} rx="3" fill={color} />
             </g>
           );
         })}
-        <polyline points={days.map((d, i) => `${mid(i)},${y(d.allowance)}`).join(" ")} fill="none" stroke="var(--color-text2)" strokeWidth="1.6" strokeDasharray="4 4" />
+        <polyline points={days.flatMap((d, i) => (d.noBudget ? [] : `${mid(i)},${y(d.allowance)}`)).join(" ")} fill="none" stroke="var(--color-text2)" strokeWidth="1.6" strokeDasharray="4 4" />
         <line x1={mid(at)} x2={mid(at)} y1="0" y2={BASE} stroke="var(--color-primary)" strokeWidth="2" />
         <circle cx={mid(at)} cy="6" r="6" fill="var(--color-primary)" stroke="var(--color-bg)" strokeWidth="2" />
       </svg>

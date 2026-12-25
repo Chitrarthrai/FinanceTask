@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { pocketSpendByCategory, useBudget, useCategories, useCompleteTask, useOpenTasks, useProfile, useTransactions, type BudgetData, type Transaction } from "@financetask/api";
-import { addDays, dayTitle, dueLabel, errorText, formatMoneyShort, greeting, heroView, longDate, monthName, monthTitle, shortDate, weekdayDate, type HeroState, type LocalDate } from "@financetask/core";
+import { addDays, dayTitle, dueLabel, errorText, formatMoneyShort, greeting, heroView, longDate, monthName, monthTitle, nth, shortDate, weekdayDate, type HeroState, type LocalDate } from "@financetask/core";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { categoryColor, quoted } from "../lib/format";
 import { usePrefs } from "../lib/prefs";
@@ -134,7 +134,7 @@ function Visual({ b, state, fill }: { b: BudgetData; state: HeroState; fill: num
   const month = b.today.slice(0, 7);
   const transactions = useTransactions(month);
   const categories = useCategories();
-  const rows = useMemo(() => (transactions.data && categories.data ? pocketSpendByCategory(transactions.data, categories.data) : []), [transactions.data, categories.data]);
+  const rows = useMemo(() => (transactions.data && categories.data ? pocketSpendByCategory(transactions.data, categories.data, b.today) : []), [transactions.data, categories.data, b.today]);
   const colors = useMemo(() => new Map(categories.data?.map((c) => [c.id, c.color])), [categories.data]);
   const shown = hero === "alternate" ? (Math.floor(Date.parse(b.today) / 86_400_000) % 2 ? "galaxy" : "orb") : hero;
   return (
@@ -169,7 +169,7 @@ function Income({ b }: { b: BudgetData }) {
   const transactions = useTransactions(b.today.slice(0, 7));
   const income = transactions.data?.filter((t) => t.type === "income" && t.reviewStatus === "approved");
   const main = income?.reduce<(typeof income)[number] | undefined>((a, t) => (a && a.amount >= t.amount ? a : t), undefined);
-  const note = transactions.isError && !income ? "Couldn't load" : !income ? "Loading…" : main ? `${main.title} credited ${shortDate(main.localDate)}` : "Nothing received yet";
+  const note = transactions.isError && !income ? "Couldn't load" : !income ? "Loading…" : main ? `${main.title} credited ${shortDate(main.localDate)}` : `Nothing received yet${b.settings.salaryDay ? ` · salary due on the ${nth(b.settings.salaryDay)}` : ""}`;
   return <Tile label="Income this month" value={income ? formatMoneyShort(income.reduce((s, t) => s + t.amount, 0), b.currency) : "—"} note={note} />;
 }
 
@@ -184,7 +184,7 @@ function WhereItWent({ b }: { b: BudgetData }) {
   const month = b.today.slice(0, 7);
   const transactions = useTransactions(month);
   const categories = useCategories();
-  const rows = transactions.data && categories.data ? pocketSpendByCategory(transactions.data, categories.data) : null;
+  const rows = transactions.data && categories.data ? pocketSpendByCategory(transactions.data, categories.data, b.today) : null;
   const near = rows?.filter((r) => r.limit && r.amount / r.limit >= 0.85) ?? [];
   return (
     <section className={card}>

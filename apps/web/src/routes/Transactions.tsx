@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { toSpendEntry, useBudget, useCategories, useDeleteTransaction, useRepeats, useRestoreTransaction, useTransactions, type BudgetData, type Transaction } from "@financetask/api";
-import { clock, computeBudget, dayTitle, daysUnderBudget, errorText, formatMoney, fromMinor, groupByDay, monthName, monthRange, monthTitle, paymentLabel, shiftMonth, shortDate, withoutSpend, type CurrencyCode } from "@financetask/core";
+import { kindOn, toSpendEntry, useBudget, useCategories, useDeleteTransaction, useRepeats, useRestoreTransaction, useTransactions, type BudgetData, type Transaction } from "@financetask/api";
+import { budgetOn, clock, dayTitle, daysUnderBudget, errorText, formatMoney, fromMinor, groupByDay, monthName, monthRange, monthTitle, paymentLabel, shiftMonth, shortDate, withoutSpend, type CurrencyCode } from "@financetask/core";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { download, toCsv } from "../lib/csv";
 import { quoted } from "../lib/format";
@@ -83,7 +83,9 @@ export function Transactions() {
   });
   // The list has the latest copy of the open row, for example with a receipt just added.
   const editing = panel ? (list.data?.find((t) => t.id === panel.id) ?? panel) : undefined;
-  const byId = useMemo(() => new Map(categories.data?.map((c) => [c.id, c])), [categories.data]);
+  // Each category in the group it was in then, so the "Not pocket money" tags always add up with "Spent".
+  const asOf = past ? lastDay : b?.today;
+  const byId = useMemo(() => new Map(categories.data?.map((c) => [c.id, asOf ? { ...c, kind: kindOn(c, asOf) } : c])), [categories.data, asOf]);
   const every = useMemo(() => new Map(repeats.data?.filter((r) => r.active).map((r) => [r.id, EVERY[r.frequency]])), [repeats.data]);
   const history = useMemo(() => [...(list.data ?? []), ...(before.data ?? [])], [list.data, before.data]);
   const spent = useMemo(() => {
@@ -114,9 +116,9 @@ export function Transactions() {
     focusRow((shown[at + 1] ?? shown[at - 1])?.id);
     open(null);
     setLanded(null);
-    const entry = toSpendEntry(t, new Map(categories.data?.map((c) => [c.id, c.kind])));
-    const counts = b && !past && b.health !== "unconfigured" && t.reviewStatus === "approved" && entry.countsAgainstPocket;
-    const left = counts ? computeBudget(b.settings, withoutSpend(b.spends, entry), b.today).remainingToday : null;
+    const entry = toSpendEntry(t, new Map(categories.data?.map((c) => [c.id, c])));
+    const counts = b && !past && b.health !== "unconfigured" && t.reviewStatus === "approved" && (byId.get(t.categoryId ?? "")?.kind ?? "pocket") === "pocket" && t.type === "expense";
+    const left = counts ? budgetOn(b.plan, withoutSpend(b.spends, entry), b.today).remainingToday : null;
     try {
       await remove.mutateAsync({ id: t.id, month: t.localDate.slice(0, 7) });
       keep(t.id, null);
@@ -320,7 +322,7 @@ function MonthSummary({ b, past, month, income, bills, count }: { b: BudgetData;
           <>
             <Line k="Pocket money">{money(b.pool)}</Line>
             <Line k={b.poolRemaining < 0 ? "Over by" : "Left over"}>{money(Math.abs(b.poolRemaining))}</Line>
-            <Line k="Days under budget">{daysUnderBudget(b.timeline)} of {b.timeline.length}</Line>
+            <Line k="Days under budget">{daysUnderBudget(b.timeline)} of {b.timeline.filter((d) => !d.noBudget).length}</Line>
           </>
         ) : (
           <>

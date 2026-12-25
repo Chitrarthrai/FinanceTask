@@ -54,7 +54,15 @@ export const TaskInputSchema = z
   });
 export type TaskInput = z.infer<typeof TaskInputSchema>;
 
-const budgetLine = z.object({ name: z.string().trim().min(1).max(80), amount: nonNegMinor });
+const dayOfMonth = z.number().int().min(1).max(31);
+const budgetLine = z.object({
+  name: z.string().trim().min(1).max(80),
+  amount: nonNegMinor,
+  yearly: nonNegMinor.optional(),
+  dueDay: dayOfMonth.optional(),
+  dueMonth: z.number().int().min(1).max(12).optional(),
+  categoryId: uuid.optional(),
+});
 
 const savings = z.discriminatedUnion("mode", [
   z.object({ mode: z.literal("percent"), value: z.number().finite().min(0).max(100) }),
@@ -67,6 +75,7 @@ export const BudgetSettingsInputSchema = z.object({
   variable: z.array(budgetLine),
   savings,
   emergencyFund: nonNegMinor,
+  salaryDay: dayOfMonth.optional(),
 });
 export type BudgetSettingsInput = z.infer<typeof BudgetSettingsInputSchema>;
 

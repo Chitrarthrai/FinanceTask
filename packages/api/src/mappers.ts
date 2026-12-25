@@ -2,6 +2,7 @@ import {
   toMinor,
   type BudgetLine,
   type BudgetSettings,
+  type BudgetVersion,
   type CurrencyCode,
   type LocalDate,
   type Minor,
@@ -30,6 +31,7 @@ export interface Transaction {
 
 export type TransactionRow = Database["public"]["Tables"]["transactions"]["Row"];
 export type BudgetSettingsRow = Database["public"]["Tables"]["budget_settings"]["Row"];
+export type BudgetVersionRow = Database["public"]["Tables"]["budget_versions"]["Row"];
 
 /** numeric(12,2) rupees (a JSON number from PostgREST) to paise, via the decimal string. */
 export const rupeesToMinor = (v: number | string): Minor => toMinor(String(v));
@@ -54,27 +56,51 @@ export function toTransaction(row: TransactionRow): Transaction {
 
 export function toSpendEntry(
   tx: Pick<Transaction, "type" | "amount" | "localDate" | "categoryId">,
-  categoryKindById: Map<string, CategoryKind>,
+  categories: Map<string, Grouped>,
 ): SpendEntry {
-  const kind = tx.categoryId === null ? null : (categoryKindById.get(tx.categoryId) ?? null);
+  const c = tx.categoryId === null ? undefined : categories.get(tx.categoryId);
+  const counts = (kind?: CategoryKind) => tx.type === "expense" && (kind === undefined || kind === "pocket");
   return {
     amount: tx.amount,
     localDate: tx.localDate,
-    countsAgainstPocket: tx.type === "expense" && (kind === null || kind === "pocket"),
+    countsAgainstPocket: counts(c?.kind),
+    ...(c?.kindHistory?.length ? { countedBefore: c.kindHistory.map((h) => ({ until: h.until, counts: counts(h.kind) })) } : {}),
   };
+}
+
+type Grouped = Pick<Category, "kind" | "kindHistory">;
+
+/** The group a category was in on `day`. */
+export const kindOn = (c: Grouped, day: LocalDate): CategoryKind =>
+  c.kindHistory?.filter((h) => h.until >= day).sort((a, b) => (a.until < b.until ? -1 : 1))[0]?.kind ?? c.kind;
+
+export const toKindHistory = (v: unknown): KindUntil[] => (Array.isArray(v) ? (v as KindUntil[]) : []);
+
+/** The category a cost's payments are filed under: the linked one, or else the bill category with the same name. */
+export function lineCategory(line: BudgetLine, categories: Category[]): Category | undefined {
+  const name = line.name.trim().toLowerCase();
+  return categories.find((c) => c.id === line.categoryId)
+    ?? categories.find((c) => (c.kind === "fixed" || c.kind === "variable") && c.name.trim().toLowerCase() === name);
 }
 
 function toLines(items: unknown): BudgetLine[] {
   if (!Array.isArray(items)) return [];
   return items.map((it) => {
-    const o = (it ?? {}) as { name?: unknown; amount?: unknown };
-    const amount = typeof o.amount === "number" || typeof o.amount === "string" ? o.amount : 0;
-    return { name: String(o.name ?? ""), amount: rupeesToMinor(amount) };
+    const o = (it ?? {}) as Record<string, unknown>;
+    const isAmount = (v: unknown) => typeof v === "number" || typeof v === "string";
+    return {
+      name: String(o.name ?? ""),
+      amount: isAmount(o.amount) ? rupeesToMinor(o.amount as number) : 0,
+      ...(isAmount(o.yearly) && { yearly: rupeesToMinor(o.yearly as number) }),
+      ...(typeof o.due_day === "number" && { dueDay: o.due_day }),
+      ...(typeof o.due_month === "number" && { dueMonth: o.due_month }),
+      ...(typeof o.category_id === "string" && { categoryId: o.category_id }),
+    };
   });
 }
 
 /** A user with no budget row yet gets a zeroed (unconfigured) budget. */
-export function toBudgetSettings(row: BudgetSettingsRow | null): BudgetSettings {
+export function toBudgetSettings(row: BudgetSettingsRow | BudgetVersionRow | null): BudgetSettings {
   if (!row) {
     return {
       monthlySalary: 0,
@@ -93,15 +119,27 @@ export function toBudgetSettings(row: BudgetSettingsRow | null): BudgetSettings 
         ? { mode: "amount", value: rupeesToMinor(row.savings_value) }
         : { mode: "percent", value: Number(row.savings_value) },
     emergencyFund: rupeesToMinor(row.emergency_fund),
+    ...("salary_day" in row && { salaryDay: row.salary_day }),
   };
 }
 
+export const toBudgetVersion = (row: BudgetVersionRow): BudgetVersion => ({
+  startsOn: row.starts_on,
+  settings: toBudgetSettings(row),
+  alreadySpent: rupeesToMinor(row.already_spent),
+});
+
 export const toCurrency = (c: string): CurrencyCode => c as CurrencyCode;
+
+/** The group a category was in, up to and including a day. */
+export interface KindUntil { kind: CategoryKind; until: LocalDate }
 
 export interface Category {
   id: string;
   name: string;
   kind: CategoryKind;
+  /** Missing or empty when it has always been in the same group. */
+  kindHistory?: KindUntil[];
   color: string | null;
   icon: string | null;
   monthlyLimit: Minor | null;
@@ -112,6 +150,7 @@ export const toCategory = (r: Tables["categories"]["Row"]): Category => ({
   id: r.id,
   name: r.name,
   kind: r.kind,
+  kindHistory: toKindHistory(r.kind_history),
   color: r.color,
   icon: r.icon,
   monthlyLimit: r.monthly_limit === null ? null : rupeesToMinor(r.monthly_limit),
@@ -148,10 +187,10 @@ export interface CategorySpend {
   limit: Minor | null;
 }
 
-/** Pocket-money spend per category, largest first. Spend without a category counts as pocket money. */
-export function pocketSpendByCategory(transactions: Transaction[], categories: Category[]): CategorySpend[] {
+/** Pocket-money spend per category, largest first, in the groups that counted on `day`. Spend without a category counts as pocket money. */
+export function pocketSpendByCategory(transactions: Transaction[], categories: Category[], day: LocalDate): CategorySpend[] {
   const byId = new Map(categories.map((c) => [c.id, c]));
-  const kinds = new Map(categories.map((c) => [c.id, c.kind]));
+  const kinds = new Map(categories.map((c) => [c.id, { kind: kindOn(c, day) }]));
   const out = new Map<string | null, CategorySpend>();
   for (const t of transactions) {
     if (t.reviewStatus !== "approved" || !toSpendEntry(t, kinds).countsAgainstPocket) continue;

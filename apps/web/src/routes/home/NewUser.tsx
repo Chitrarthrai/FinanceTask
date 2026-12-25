@@ -3,7 +3,7 @@ import { useWide } from "../../lib/useWide";
 import { Icon } from "../../ui/Icon";
 import { Orb } from "../../ui/Orb";
 
-const STEPS = ["Your monthly salary", "Fixed costs like rent and maid", "Bills that change, like electricity", "Savings and an emergency fund"];
+const STEPS = ["Your salary and the day it arrives", "Fixed costs like rent and maid", "Bills that change, like electricity", "Savings and an emergency fund"];
 const GHOSTS = Array.from({ length: 31 }, (_, i) => 30 + ((i * 37) % 70));
 
 /** Home before there is a budget: what to do first, and no made-up numbers. */

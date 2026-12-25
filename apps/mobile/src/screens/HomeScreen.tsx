@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { pocketSpendByCategory, signOut, useApiClient, useBudget, useCategories, useCompleteTask, useOpenTasks, useProfile, useTransactions, type BudgetData } from "@financetask/api";
-import { computeBudget, dayTitle, dueLabel, errorText, formatMoneyShort, greeting, heroView, longDate, monthName, shortDate, type HeroState, type LocalDate } from "@financetask/core";
+import { budgetOn, dayTitle, dueLabel, errorText, formatMoneyShort, greeting, heroView, longDate, monthName, settingsOn, shortDate, type HeroState, type LocalDate } from "@financetask/core";
 import { Pressable, ScrollView, View } from "react-native";
 import { Button, Card, Loaded, T } from "../ui/kit";
 import { Orb } from "../ui/Orb";
@@ -34,11 +34,11 @@ export function HomeScreen({ onSeeAll }: { onSeeAll: () => void }) {
 
 function Modules({ b, onSeeAll }: { b: BudgetData; onSeeAll: () => void }) {
   const [day, setDay] = useState<LocalDate>(b.today);
-  const asOf = day === b.today ? b : computeBudget(b.settings, b.spends, day);
+  const asOf = day === b.today ? b : budgetOn(b.plan, b.spends, day);
   const hero = heroView(asOf, b.currency);
   const short = (m: number) => formatMoneyShort(m, b.currency);
   const sum = (lines: { amount: number }[]) => lines.reduce((t, l) => t + l.amount, 0);
-  const s = b.settings;
+  const s = settingsOn(b.plan, b.today);
   const savings = b.savings;
   return (
     <>
@@ -81,7 +81,7 @@ function Spending({ b, onSeeAll }: { b: BudgetData; onSeeAll: () => void }) {
         <T font="semibold" accessibilityRole="header">Where it went</T>
         <Loaded query={query} what="your spending">
           {({ list, cats }) => {
-            const rows = pocketSpendByCategory(list, cats);
+            const rows = pocketSpendByCategory(list, cats, b.today);
             if (rows.length === 0) return <T className="text-small text-text2">{`No pocket money spent in ${monthName(month)} yet.`}</T>;
             return rows.slice(0, 8).map((r) => (
               <View key={r.id ?? "none"} accessible className="gap-s1">

@@ -16,11 +16,11 @@ export async function listRepeats(client: ApiClient): Promise<Repeat[]> {
 }
 
 /**
- * Repeats a saved transaction every month, from the first date after `today`, so an old date never back-fills.
+ * Repeats a saved transaction, from the first date after `today`, so an old date never back-fills.
  * The rule takes the transaction's own id, so trying again can't create a second one.
  */
-export async function startMonthly(
-  client: ApiClient, userId: string, tx: Pick<Transaction, "id" | "recurringRuleId">, input: TransactionInput, date: LocalDate, today: LocalDate,
+export async function startRepeat(
+  client: ApiClient, userId: string, tx: Pick<Transaction, "id" | "recurringRuleId">, input: TransactionInput, date: LocalDate, today: LocalDate, frequency: Frequency,
 ): Promise<void> {
   const v = TransactionInputSchema.parse(input);
   const id = tx.recurringRuleId ?? tx.id;
@@ -37,9 +37,9 @@ export async function startMonthly(
         payment_method: v.paymentMethod ?? null,
         notes: v.notes ?? null,
       },
-      frequency: "monthly",
+      frequency,
       anchor_date: date,
-      next_date: nextOccurrence({ frequency: "monthly", anchorDate: date }, date > today ? date : today),
+      next_date: nextOccurrence({ frequency, anchorDate: date }, date > today ? date : today),
       active: true,
     })
     .select("id");

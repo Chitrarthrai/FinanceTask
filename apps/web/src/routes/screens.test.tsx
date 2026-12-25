@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { computeBudget, greeting, groupByDay, monthTimeline, parseAmount, timeOfDay, type BudgetSettings, type SpendEntry } from "@financetask/core";
+import { budgetOn, computeBudget, greeting, groupByDay, parseAmount, planTimeline, timeOfDay, type BudgetSettings, type BudgetVersion, type SpendEntry } from "@financetask/core";
 import type { Transaction } from "@financetask/api";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -33,9 +33,9 @@ const spends: SpendEntry[] = [
   { amount: 7000, localDate: "2026-12-21", countsAgainstPocket: true },
   { amount: 35000, localDate: "2026-12-21", countsAgainstPocket: true },
 ];
-const budgetData = (s = settings) => ({
-  ...computeBudget(s, spends, "2026-12-21"), currency: "INR", timezone: "Asia/Kolkata", today: "2026-12-21",
-  timeline: monthTimeline(s, spends, "2026-12-21"), settings: s, spends,
+const budgetData = (s = settings, plan: BudgetVersion[] = [{ startsOn: "2000-01-01", settings: s, alreadySpent: 0 }]) => ({
+  ...budgetOn(plan, spends, "2026-12-21"), currency: "INR", timezone: "Asia/Kolkata", today: "2026-12-21",
+  timeline: planTimeline(plan, spends, "2026-12-21"), settings: s, plan, spends,
 });
 const tx = (over: Partial<Transaction>): Transaction => ({
   id: "t1", type: "expense", amount: 7000, title: "Chai & samosa", categoryId: "food", occurredAt: "2026-12-21T05:50:00Z", localDate: "2026-12-21",
@@ -137,6 +137,23 @@ describe("Home", () => {
     box.mockReturnValue({ left: -100, width: 410 } as DOMRect); // the past-day layout is wider
     at("pointermove", 194);
     expect(slider.getAttribute("aria-valuenow")).toBe("20");
+  });
+  it("a past day keeps the budget it had, and a day before the first budget says so", () => {
+    const plan = [{ startsOn: "2026-12-05", settings, alreadySpent: 0 }, { startsOn: "2026-12-20", settings: { ...settings, monthlySalary: 9000000 }, alreadySpent: 0 }];
+    api.useBudget.mockReturnValue(ok(budgetData(settings, plan)));
+    show(<Home />, "/");
+    back(11);
+    expect(sentence("of ₹1,650.00 that day · over by ₹25,450.00")).toBeTruthy();
+    back(9);
+    expect(screen.getByText("Your budget hadn't started yet")).toBeTruthy();
+    expect(screen.getByRole("slider").getAttribute("aria-valuetext")).toBe("1 Dec: spent ₹0, no budget yet");
+    expect(screen.queryByText(/that day · /)).toBeNull();
+  });
+  it("says when the salary is due while nothing has come in", () => {
+    api.useBudget.mockReturnValue(ok(budgetData({ ...settings, salaryDay: 25 })));
+    api.useTransactions.mockReturnValue(ok([]));
+    show(<Home />);
+    expect(screen.getByText("Nothing received yet · salary due on the 25th")).toBeTruthy();
   });
   it("welcomes a new user with the four steps and no amount anywhere", () => {
     screenIs(true);
@@ -313,7 +330,7 @@ describe("Desktop", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add expense" }));
     expect((await screen.findByRole("alert")).textContent).toMatch(/Expense saved.*Monthly repeat didn't start.*21 Jan/);
     fireEvent.click(screen.getByRole("button", { name: "Start the repeat" }));
-    expect(repeat.mutate).toHaveBeenCalledWith(expect.objectContaining({ tx: saved, on: true, date: "2026-12-21" }), expect.anything());
+    expect(repeat.mutate).toHaveBeenCalledWith(expect.objectContaining({ tx: saved, every: "monthly", date: "2026-12-21" }), expect.anything());
     expect(create.mutateAsync).toHaveBeenCalledTimes(1);
   });
   it("keeps an unsaved edit as a draft on its row", () => {
@@ -652,7 +669,51 @@ describe("Settings", () => {
     expect(screen.getByText("3 unsaved changes")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Save budget" }));
     expect(await screen.findByText(/^Saved at/)).toBeTruthy();
-    expect(save.mutateAsync).toHaveBeenCalledWith({ ...settings, monthlySalary: 9000000, fixed: [{ name: "Gym", amount: 150000 }] });
+    expect(save.mutateAsync).toHaveBeenCalledWith({ ...settings, salaryDay: 1, monthlySalary: 9000000, fixed: [{ name: "Gym", amount: 150000 }] });
+  });
+  it("a change starts tomorrow and today stays; a first budget starts today", async () => {
+    settings_("/settings/budget");
+    const row = (name: string) => screen.getByText(name).parentElement!.textContent;
+    fireEvent.change(screen.getByLabelText(/^Salary/), { target: { value: "90000" } });
+    expect(row("Pocket money for December")).toBe("Pocket money for December₹36,300.00 → ₹40,300.00");
+    expect(row("Tomorrow's daily amount")).toBe("Tomorrow's daily amount₹878.00 → ₹1,278.00");
+    expect(row("Today")).toBe("Today₹836.36 · unchanged");
+    cleanup();
+    api.useBudget.mockReturnValue(ok(budgetData({ ...settings, monthlySalary: 0 })));
+    settings_("/settings/budget");
+    fireEvent.change(screen.getByLabelText(/^Salary/), { target: { value: "85000" } });
+    expect(row("Today's amount")).toContain("→ ₹836.36");
+    expect(screen.getByText(/Your first budget counts from today/)).toBeTruthy();
+  });
+  it("says what is paid, partly billed and still due, from this month's payments", () => {
+    const costs = { ...settings, fixed: [{ name: "Rent", amount: 2200000, dueDay: 1 }, { name: "Maid", amount: 400000, dueDay: 1 }], variable: [{ name: "Power", amount: 220000 }, { name: "Internet", amount: 100000, dueDay: 28 }] };
+    api.useBudget.mockReturnValue(ok(budgetData(costs)));
+    api.useCategories.mockReturnValue(ok([{ id: "r", name: "Rent", kind: "fixed" }, { id: "m", name: "Maid", kind: "fixed" }, { id: "p", name: "Power", kind: "variable" }, { id: "i", name: "Internet", kind: "variable" }]));
+    api.useTransactions.mockReturnValue(ok([tx({ categoryId: "r", amount: 2200000, localDate: "2026-12-01" }), tx({ id: "t2", categoryId: "p", amount: 144000, localDate: "2026-12-10" }), tx({ id: "t3", categoryId: "m", amount: 400000, reviewStatus: "pending" })]));
+    settings_("/settings/costs");
+    expect(screen.getAllByRole("listitem").map((l) => l.textContent)).toEqual([expect.stringContaining("Monthly · due 1stPaid 1 Dec"), expect.stringContaining("Was due 1 Dec")]);
+    cleanup();
+    settings_("/settings/bills");
+    expect(screen.getAllByRole("listitem").map((l) => l.textContent)).toEqual([expect.stringContaining("Estimate ₹2,200.00 · ₹1,440.00 billed so far₹760 more expected"), expect.stringContaining("Estimate · due 28thDue 28 Dec")]);
+  });
+  it("adds a yearly cost as a twelfth each month, and saves the salary day", async () => {
+    const save = mutation();
+    api.useSaveBudget.mockReturnValue(save);
+    screenIs(true);
+    settings_("/settings/costs");
+    fireEvent.click(screen.getByRole("button", { name: "Add a fixed cost" }));
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Bike insurance" } });
+    fireEvent.change(screen.getByLabelText(/^Amount/), { target: { value: "2400" } });
+    fireEvent.change(screen.getByLabelText("Repeats"), { target: { value: "yearly" } });
+    fireEvent.change(screen.getByLabelText("Due month"), { target: { value: "2" } });
+    fireEvent.change(screen.getByLabelText("Due day"), { target: { value: "23" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add · about ₹200 a month" }));
+    go(/^Budget/);
+    fireEvent.change(screen.getByLabelText(/^Credited on/), { target: { value: "5" } });
+    expect(screen.getByText("2 unsaved changes")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Save budget" }));
+    expect(await screen.findByText(/^Saved at/)).toBeTruthy();
+    expect(save.mutateAsync).toHaveBeenCalledWith({ ...settings, salaryDay: 5, fixed: [...settings.fixed, { name: "Bike insurance", amount: 20000, yearly: 240000, dueDay: 23, dueMonth: 2 }] });
   });
   it("keeps the edits when saving fails, and Discard brings the saved numbers back", async () => {
     api.useSaveBudget.mockReturnValue(mutation(vi.fn(async () => { throw new Error("network down"); })));

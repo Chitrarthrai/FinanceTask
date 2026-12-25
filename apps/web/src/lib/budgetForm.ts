@@ -1,21 +1,26 @@
-import { amountAdvice, fromMinor, parseAmount, type BudgetLine, type BudgetSettings } from "@financetask/core";
+import { amountAdvice, fromMinor, monthlyShare, parseAmount, type BudgetLine, type BudgetSettings } from "@financetask/core";
 
 export interface Line {
   key: string;
   name: string;
+  /** The whole amount of a yearly cost; otherwise what it costs each month. */
   amount: string;
+  yearly?: boolean;
+  day?: number;
+  month?: number;
   /** What is saved now; missing on a cost that was only just added. */
   was?: BudgetLine;
   /** Crossed out, and gone once the budget is saved. */
   removed?: boolean;
 }
-export interface Form { salary: string; fixed: Line[]; variable: Line[]; mode: "percent" | "amount"; savings: string; emergency: string }
+export interface Form { salary: string; /** Day of the month the salary arrives. */ payday?: number; fixed: Line[]; variable: Line[]; mode: "percent" | "amount"; savings: string; emergency: string }
 export type CostKind = "fixed" | "variable";
 
 export const plain = (m: number) => (m === 0 ? "" : String(fromMinor(m)));
-const toLines = (kind: CostKind, ls: BudgetLine[]): Line[] => ls.map((l, i) => ({ key: `${kind}-${i}`, name: l.name, amount: plain(l.amount), was: l }));
+const toLines = (kind: CostKind, ls: BudgetLine[]): Line[] => ls.map((l, i) => ({ key: `${kind}-${i}`, name: l.name, amount: plain(l.yearly ?? l.amount), yearly: l.yearly !== undefined, day: l.dueDay, month: l.dueMonth, was: l }));
 export const toForm = (s: BudgetSettings): Form => ({
   salary: plain(s.monthlySalary),
+  payday: s.salaryDay,
   fixed: toLines("fixed", s.fixed),
   variable: toLines("variable", s.variable),
   mode: s.savings.mode,
@@ -42,7 +47,15 @@ export function parseBudget(f: Form): BudgetSettings {
   const lines = (ls: Line[]) =>
     ls.filter((l) => !l.removed && (l.name.trim() || l.amount.trim())).map((l) => {
       if (!l.name.trim()) throw new Error("Give every cost a name");
-      return { name: l.name.trim(), amount: amountOf(l.amount, l.name.trim()) };
+      const amount = amountOf(l.amount, l.name.trim());
+      return {
+        name: l.name.trim(),
+        amount: l.yearly ? monthlyShare(amount) : amount,
+        ...(l.yearly && { yearly: amount }),
+        ...(l.day && { dueDay: l.day }),
+        ...(l.yearly && l.month && { dueMonth: l.month }),
+        ...(l.was?.categoryId && { categoryId: l.was.categoryId }),
+      };
     });
   return {
     monthlySalary: amountOf(f.salary, "Salary"),
@@ -50,19 +63,21 @@ export function parseBudget(f: Form): BudgetSettings {
     variable: lines(f.variable),
     savings: savingsOf(f),
     emergencyFund: amountOf(f.emergency, "Emergency fund"),
+    salaryDay: f.payday ?? 1,
   };
 }
 
 /** Text that can't be read yet counts as different from what is saved. */
 const differs = (read: () => boolean) => { try { return read(); } catch { return true; } };
 
-export const lineChanged = (l: Line) => (l.was ? !!l.removed || l.name.trim() !== l.was.name || differs(() => amountOf(l.amount, l.name) !== l.was!.amount) : !l.removed);
+export const lineChanged = (l: Line) => (l.was ? !!l.removed || l.name.trim() !== l.was.name || differs(() => amountOf(l.amount, l.name) !== (l.was!.yearly ?? l.was!.amount)) || !!l.yearly !== (l.was.yearly !== undefined) || l.day !== l.was.dueDay || (!!l.yearly && l.month !== l.was.dueMonth) : !l.removed);
 
 export function changesIn(f: Form, saved: BudgetSettings) {
   const salary = differs(() => amountOf(f.salary, "") !== saved.monthlySalary);
+  const payday = (f.payday ?? 1) !== (saved.salaryDay ?? 1);
   const emergency = differs(() => amountOf(f.emergency, "") !== saved.emergencyFund);
   const savings = differs(() => { const s = savingsOf(f); return s.mode !== saved.savings.mode || s.value !== saved.savings.value; });
   const fixed = f.fixed.filter(lineChanged).length;
   const variable = f.variable.filter(lineChanged).length;
-  return { salary, savings, emergency, fixed, variable, total: Number(salary) + Number(savings) + Number(emergency) + fixed + variable };
+  return { salary, payday, savings, emergency, fixed, variable, total: Number(salary) + Number(payday) + Number(savings) + Number(emergency) + fixed + variable };
 }

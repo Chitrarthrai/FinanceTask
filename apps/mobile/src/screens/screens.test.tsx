@@ -20,7 +20,7 @@ const spends: SpendEntry[] = [
   { amount: 42000, localDate: "2026-12-21", countsAgainstPocket: true },
 ];
 const budget = (s = settings, sp = spends) => ({
-  data: { ...computeBudget(s, sp, "2026-12-21"), currency: "INR", timezone: "Asia/Kolkata", today: "2026-12-21", timeline: monthTimeline(s, sp, "2026-12-21"), settings: s, spends: sp },
+  data: { ...computeBudget(s, sp, "2026-12-21"), currency: "INR", timezone: "Asia/Kolkata", today: "2026-12-21", timeline: monthTimeline(s, sp, "2026-12-21"), settings: s, plan: [{ startsOn: "2000-01-01", settings: s, alreadySpent: 0 }], spends: sp },
   error: null, refetch: jest.fn(),
 });
 const ok = (data: unknown) => ({ data, error: null, isError: false, refetch: jest.fn() });

@@ -106,7 +106,11 @@ describe("useBudget", () => {
       variable_items: [{ name: "Electricity", amount: 2200 }, { name: "Internet", amount: 1000 }],
       savings_mode: "percent", savings_value: 20, emergency_fund: 50000,
     }],
-    categories: [{ id: "rent", kind: "fixed" }],
+    budget_versions: [{
+      user_id: "user-1", starts_on: "2000-01-01", monthly_salary: 85000, fixed_items: [{ name: "All", amount: 28500 }], variable_items: [{ name: "Bills", amount: 3200 }],
+      savings_mode: "percent", savings_value: 20, emergency_fund: 50000, already_spent: 0,
+    }],
+    categories: [{ id: "rent", kind: "fixed", kind_history: [] }],
     transactions: [
       tx("earlier", 27100, "2026-12-10"),
       tx("today", 420, "2026-12-21"),
@@ -122,6 +126,16 @@ describe("useBudget", () => {
     const { result } = renderHook(() => useBudget("2026-12-21"), { wrapper });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data).toMatchObject({ remainingToday: 41636, daysRemaining: 11, currency: "INR" });
+  });
+
+  it("a budget saved today counts from tomorrow; the form still gets the newest one", async () => {
+    const t = tables();
+    t.budget_settings[0]!.monthly_salary = 90000;
+    t.budget_versions.push({ ...t.budget_versions[0]!, starts_on: "2026-12-22", monthly_salary: 90000 });
+    const { wrapper } = setup(makeFakeClient({ tables: t }));
+    const { result } = renderHook(() => useBudget("2026-12-21"), { wrapper });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data).toMatchObject({ remainingToday: 41636, tomorrowAllowance: 127800, settings: { monthlySalary: 9000000 } });
   });
 
   it("fails with ApiError when signed out", async () => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { computeBudget, type BudgetSettings, type SpendEntry } from "./budget";
-import { budgetOn, costStatus, monthlyShare, planTimeline, type BudgetVersion } from "./plan";
+import { budgetOn, costStatus, monthlyShare, planAfter, planTimeline, type BudgetVersion } from "./plan";
+import { heroView } from "./hero";
 import { nextOccurrence } from "./recurrence";
 import { daysUnderBudget, monthTimeline } from "./timeline";
 
@@ -59,6 +60,28 @@ describe("budgetOn", () => {
     expect(b.tomorrowAllowance).toBe(76300); // the board: 878.00 -> 763.00
     expect(budgetOn([v("2000-01-01")], [...spends, moved], "2026-12-22").dailyAllowance).toBe(76300);
   });
+});
+
+// The same rule as record_budget_version() in the database.
+describe("planAfter", () => {
+  it("a change starts tomorrow and replaces one already waiting", () => {
+    const plan = [v("2000-01-01"), v("2026-12-22", { ...base, monthlySalary: 1 })];
+    expect(planAfter(plan, raised, "2026-12-21")).toEqual({ startsOn: "2026-12-22", plan: [v("2000-01-01"), v("2026-12-22", raised)] });
+  });
+  it("a first budget starts today, and can be corrected that day", () => {
+    expect(planAfter([v("2000-01-01", none)], base, "2026-12-21").startsOn).toBe("2026-12-21");
+    expect(planAfter([v("2000-01-01", none), v("2026-12-21")], raised, "2026-12-21")).toEqual({ startsOn: "2026-12-21", plan: [v("2000-01-01", none), v("2026-12-21", raised)] });
+    expect(planAfter([], base, "2026-12-21")).toEqual({ startsOn: "2026-12-21", plan: [v("2026-12-21")] });
+  });
+  it("keeps what was already spent before the budget began", () => {
+    expect(planAfter([v("2026-12-20", base, 500)], raised, "2026-12-24").plan[1]).toEqual(v("2026-12-25", raised, 500));
+  });
+});
+
+it("over today, but a bigger budget starts tomorrow: says the allowance rises", () => {
+  const b = budgetOn([v("2000-01-01"), v("2026-12-22", { ...base, monthlySalary: 20000000 })], [spend("2026-12-10", 2710000), spend("2026-12-21", 95636)], "2026-12-21");
+  expect(b.remainingToday).toBeLessThan(0);
+  expect(heroView(b, "INR").tip).toMatch(/^Tomorrow's allowance rises to/);
 });
 
 describe("planTimeline", () => {

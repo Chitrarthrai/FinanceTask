@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useCreateTransaction, useSetRepeat, type Category, type Transaction } from "@financetask/api";
-import { errorText, formatMoney, formatMoneyShort, fromMinor, guessCategory, nextOccurrence, PAYMENT_METHODS, paymentLabel, toLocalDate, toLocalTime, type CurrencyCode, type LocalDate } from "@financetask/core";
+import { errorText, formatMoney, formatMoneyShort, fromMinor, guessCategory, nextOccurrence, PAYMENT_METHODS, paymentLabel, shortDate, toLocalDate, toLocalTime, type CurrencyCode, type Frequency, type LocalDate } from "@financetask/core";
 import { categoryColor } from "../lib/format";
 import { dayName, forType, ordinal, symbolOf, toInput, type Draft, type EntryType } from "./entry";
 import { Icon } from "./Icon";
@@ -39,7 +39,7 @@ export function AddLine({ start, onStarted, categories, past, spent, defaultDate
   const [picked, setPicked] = useState<string | null>(); // undefined: follow the guess
   const [pickedDate, setDate] = useState<LocalDate>(); // undefined: follow the month on screen
   const [method, setMethod] = useState("upi");
-  const [monthly, setMonthly] = useState(false);
+  const [every, setEvery] = useState<Frequency | null>(null);
   const [panel, setPanel] = useState<"category" | "repeat" | null>(null);
   const [tried, setTried] = useState(false);
   const [added, setAdded] = useState("");
@@ -76,9 +76,9 @@ export function AddLine({ start, onStarted, categories, past, spent, defaultDate
   const started = Boolean(amount || title);
   const checked = toInput({ type, amount, title, categoryId, date, time: toLocalTime(new Date(), timeZone), method, notes: "" }, today, timeZone);
   const wrong = tried && !("input" in checked) ? checked : null;
-  const next = nextOccurrence({ frequency: "monthly", anchorDate: date }, today);
+  const next = (frequency: Frequency) => nextOccurrence({ frequency, anchorDate: date }, today);
 
-  const clear = () => { entryId.current = undefined; setDate(undefined); setAmount(""); setTitle(""); setPicked(undefined); setMonthly(false); setPanel(null); setTried(false); create.reset(); };
+  const clear = () => { entryId.current = undefined; setDate(undefined); setAmount(""); setTitle(""); setPicked(undefined); setEvery(null); setPanel(null); setTried(false); create.reset(); };
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (busy) return;
@@ -96,11 +96,11 @@ export function AddLine({ start, onStarted, categories, past, spent, defaultDate
     clear();
     setAdded(`Added ${tx.title} · ${formatMoney(tx.amount, currency)}`);
     amountRef.current?.focus();
-    if (!monthly) return;
+    if (!every) return;
     try {
-      await repeat.mutateAsync({ tx, input, date, today, on: true });
+      await repeat.mutateAsync({ tx, input, date, today, every });
     } catch {
-      onRepeatFailed({ tx, input, date });
+      onRepeatFailed({ tx, input, date, every });
     }
   };
 
@@ -132,7 +132,7 @@ export function AddLine({ start, onStarted, categories, past, spent, defaultDate
           {PAYMENT_METHODS.map((m) => <option key={m} value={m}>{paymentLabel(m)}</option>)}
           <option value="">Not set</option>
         </PickSelect>
-        <button type="button" className="cp square" aria-expanded={panel === "repeat"} data-on={monthly} onClick={() => setPanel(panel === "repeat" ? null : "repeat")}><Icon name="repeat" size={16} />{monthly ? "Every month" : "Doesn't repeat"}</button>
+        <button type="button" className="cp square" aria-expanded={panel === "repeat"} data-on={every !== null} onClick={() => setPanel(panel === "repeat" ? null : "repeat")}><Icon name="repeat" size={16} />{every === "yearly" ? "Every year" : every ? "Every month" : "Doesn't repeat"}</button>
         <button type="submit" className="btn ml-auto" disabled={busy}>{busy ? "Adding…" : income ? "Add income" : "Add expense"}<kbd className="kbd h-[22px]! border-current! px-1.5! text-current!" aria-hidden="true">↵</kbd></button>
       </div>
 
@@ -148,10 +148,14 @@ export function AddLine({ start, onStarted, categories, past, spent, defaultDate
         <fieldset className="glass-overlay flex flex-col gap-2 rounded-[20px]! p-3.5">
           <legend className="sr-only">Repeat this {type}</legend>
           <b className="text-small font-semibold" aria-hidden="true">Repeat this {type}</b>
-          {[["Doesn't repeat", "Just this once"], ["Every month", `On the ${ordinal(date)} · next ${dayName(next, today)}`]].map(([name, detail], i) => (
-            <label key={name} className="cp h-[52px]! rounded-[14px]!" data-on={monthly === (i === 1)}>
-              <input type="radio" name={`${id}-repeat`} aria-label={`${name}. ${detail}`} checked={monthly === (i === 1)} onChange={() => setMonthly(i === 1)} />
-              {monthly === (i === 1) && <Icon name="check" size={16} />}
+          {([
+            [null, "Doesn't repeat", "Just this once"],
+            ["monthly", "Every month", `On the ${ordinal(date)} · next ${dayName(next("monthly"), today)}`],
+            ["yearly", "Every year", `On ${shortDate(date)} · next in ${next("yearly").slice(0, 4)}`],
+          ] as const).map(([value, name, detail]) => (
+            <label key={name} className="cp h-[52px]! rounded-[14px]!" data-on={every === value}>
+              <input type="radio" name={`${id}-repeat`} aria-label={`${name}. ${detail}`} checked={every === value} onChange={() => setEvery(value)} />
+              {every === value && <Icon name="check" size={16} />}
               <span className="flex flex-col leading-tight"><span>{name}</span><span className="text-caption font-normal text-text2">{detail}</span></span>
             </label>
           ))}

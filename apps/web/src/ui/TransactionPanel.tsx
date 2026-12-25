@@ -1,13 +1,13 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { useCategories, useCreateTransaction, useRepeats, useSetRepeat, useTransactions, useUpdateTransaction, type Transaction } from "@financetask/api";
-import { clock, errorText, formatMoney, fromMinor, guessCategory, nextOccurrence, parseAmount, PAYMENT_METHODS, paymentLabel, shortDate, toLocalDate, toLocalTime, type CurrencyCode, type LocalDate } from "@financetask/core";
+import { clock, errorText, formatMoney, fromMinor, guessCategory, nextOccurrence, parseAmount, PAYMENT_METHODS, paymentLabel, shortDate, toLocalDate, toLocalTime, type CurrencyCode, type Frequency, type LocalDate } from "@financetask/core";
 import { dayName, forType, ordinal, symbolOf, toInput, type Draft, type Fields } from "./entry";
 import { Icon } from "./Icon";
 import { CategoryChips, PickSelect, PickTime, TypeSwitch } from "./Pick";
 import { ReceiptSlot } from "./Receipt";
 import { RepeatFailed, type FailedRepeat } from "./RepeatFailed";
 
-export type EditValues = Omit<Fields, "categoryId"> & { categoryId: string | null | undefined; monthly: boolean | undefined };
+export type EditValues = Omit<Fields, "categoryId"> & { categoryId: string | null | undefined; repeat: Frequency | null | undefined };
 
 const FROM = { manual: null, shared_sms: ["sms", "From a shared SMS"], ai: ["ai", "Added by AI"], recurring: ["repeat", "Added by its repeat"] } as const;
 
@@ -54,8 +54,9 @@ export function TransactionPanel({ editing, draft, kept, inline, defaultDate, cu
     time: toLocalTime(at, timeZone),
     method: editing ? (editing.paymentMethod ?? "") : "upi",
     notes: editing?.notes ?? "",
-    monthly: undefined,
+    repeat: undefined,
   };
+  const current = rule && rule.frequency !== "none" ? rule.frequency : null;
   const [changes, setChanges] = useState<Partial<EditValues>>(() => (kept ? kept : {}));
   const v = { ...base, ...changes };
   const [tried, setTried] = useState(false);
@@ -64,7 +65,7 @@ export function TransactionPanel({ editing, draft, kept, inline, defaultDate, cu
 
   const same = (a: EditValues, b: EditValues) =>
     a.type === b.type && (a.amount === b.amount || (parseAmount(a.amount) !== null && parseAmount(a.amount) === parseAmount(b.amount))) && a.title.trim() === b.title.trim() &&
-    a.categoryId === b.categoryId && a.date === b.date && a.time === b.time && a.method === b.method && a.notes.trim() === b.notes.trim() && (a.monthly ?? Boolean(rule)) === Boolean(rule);
+    a.categoryId === b.categoryId && a.date === b.date && a.time === b.time && a.method === b.method && a.notes.trim() === b.notes.trim() && (a.repeat === undefined || a.repeat === current);
   const dirty = Boolean(editing) && !same(v, base);
   const set = (c: Partial<EditValues>) => {
     const next = { ...changes, ...c };
@@ -87,8 +88,8 @@ export function TransactionPanel({ editing, draft, kept, inline, defaultDate, cu
   }, [inline, adding]);
   // On a phone the categories are one long strip: bring the chosen one into view.
   useEffect(() => { dialog.current?.querySelector("fieldset .strip input:checked")?.closest("label")?.scrollIntoView?.({ block: "nearest", inline: "center" }); }, [options.length]);
-  const monthly = v.monthly ?? Boolean(rule);
-  const next = nextOccurrence({ frequency: "monthly", anchorDate: v.date }, v.date > today ? v.date : today);
+  const every = v.repeat === undefined ? current : v.repeat;
+  const next = every && (every === current ? rule!.nextDate : nextOccurrence({ frequency: every, anchorDate: v.date }, v.date > today ? v.date : today));
   const checked = toInput({ ...v, categoryId }, today, timeZone, editing);
   const wrong = tried && !("input" in checked) ? checked : null;
   const busy = create.isPending || update.isPending || repeat.isPending;
@@ -108,13 +109,13 @@ export function TransactionPanel({ editing, draft, kept, inline, defaultDate, cu
     } catch {
       return; // shown below; the form keeps what was typed
     }
-    if (monthly !== Boolean(rule)) {
+    if (every !== current) {
       try {
-        await repeat.mutateAsync({ tx, input, date, today, on: monthly });
+        await repeat.mutateAsync({ tx, input, date, today, every });
       } catch {
-        if (!editing) return setFailed({ tx, input, date });
+        if (!editing && every) return setFailed({ tx, input, date, every });
         // The rest is saved; only the repeat stays as an unsaved change.
-        setChanges({ monthly });
+        setChanges({ repeat: every });
         onSaved?.(tx);
         return;
       }
@@ -193,12 +194,14 @@ export function TransactionPanel({ editing, draft, kept, inline, defaultDate, cu
       <div className="flex flex-col gap-1.5">
         <label className="label">
           Repeat
-          <select className="field" value={monthly ? "monthly" : ""} onChange={(e) => set({ monthly: e.target.value === "monthly" })}>
+          <select className="field" value={every ?? ""} onChange={(e) => set({ repeat: (e.target.value || null) as Frequency | null })}>
             <option value="">Doesn't repeat</option>
-            <option value="monthly">{rule && rule.frequency !== "monthly" ? `Every ${rule.frequency === "daily" ? "day" : "week"}` : `Every month on the ${ordinal(v.date)}`}</option>
+            {(current === "daily" || current === "weekly") && <option value={current}>{current === "daily" ? "Every day" : "Every week"}</option>}
+            <option value="monthly">Every month on the {ordinal(v.date)}</option>
+            <option value="yearly">Every year on {shortDate(v.date)}</option>
           </select>
         </label>
-        {monthly && <span className="text-caption text-text2">Next on {shortDate(rule?.nextDate ?? next)}.{rule ? " Changes here don't change what the repeat adds." : ""}</span>}
+        {next && <span className="text-caption text-text2">Next on {shortDate(next)}{next.slice(0, 4) === today.slice(0, 4) ? "" : ` ${next.slice(0, 4)}`}.{every === current ? " Changes here don't change what the repeat adds." : ""}</span>}
       </div>
       {editing && <label className="label">Notes<textarea className="field" rows={2} maxLength={500} placeholder="Optional" value={v.notes} onChange={(e) => set({ notes: e.target.value })} /></label>}
 
@@ -206,7 +209,7 @@ export function TransactionPanel({ editing, draft, kept, inline, defaultDate, cu
       {(create.error ?? update.error) && <p role="alert" className="text-[13px] text-danger">Not saved. {errorText(create.error ?? update.error, "Check your connection and try again.")}</p>}
       <div className="flex gap-2">
         <button type="submit" className="btn min-w-0 flex-1" disabled={busy}>
-          {busy ? "Saving…" : editing ? <>Save changes{inline && <kbd className="kbd h-[22px]! border-current! px-1.5! text-current!" aria-hidden="true">⌘↵</kbd>}</> : minor ? <span className="amt truncate">Add {formatMoney(minor, currency)}{monthly ? " · monthly" : category ? ` to ${category.name}` : ""}</span> : `Add ${noun}`}
+          {busy ? "Saving…" : editing ? <>Save changes{inline && <kbd className="kbd h-[22px]! border-current! px-1.5! text-current!" aria-hidden="true">⌘↵</kbd>}</> : minor ? <span className="amt truncate">Add {formatMoney(minor, currency)}{every ? ` · ${every}` : category ? ` to ${category.name}` : ""}</span> : `Add ${noun}`}
         </button>
         {editing && onDelete && <button type="button" className="btn btn-outline text-danger!" disabled={busy} onClick={() => onDelete(editing)}>Delete</button>}
       </div>

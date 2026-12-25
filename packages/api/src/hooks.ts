@@ -7,14 +7,17 @@ import {
 } from "@tanstack/react-query";
 import {
   addDays,
-  computeBudget,
+  budgetOn,
   fromLocalDateTime,
-  monthTimeline,
+  planAfter,
+  planTimeline,
   toLocalDate,
   type BudgetResult,
   type BudgetSettings,
   type BudgetSettingsInput,
+  type BudgetVersion,
   type CurrencyCode,
+  type Frequency,
   type LocalDate,
   type SpendEntry,
   type TimelineDay,
@@ -26,7 +29,7 @@ import type { Category, Profile, Task, Transaction } from "./mappers";
 import { fetchBudgetInputs, saveBudgetSettings } from "./queries/budget";
 import { saveProfile, type ProfileInput } from "./queries/account";
 import { replaceReceipt } from "./queries/receipts";
-import { listRepeats, startMonthly, stopRepeat, type Repeat } from "./queries/recurring";
+import { listRepeats, startRepeat, stopRepeat, type Repeat } from "./queries/recurring";
 import { completeTask, fetchProfile, listCategories, listOpenTasks } from "./queries/home";
 import {
   createTransaction,
@@ -63,7 +66,9 @@ export type BudgetData = BudgetResult & {
   timezone: string;
   today: LocalDate;
   timeline: TimelineDay[];
+  /** The newest budget, as the Settings form shows it. It may only count from tomorrow; `plan` says which counted when. */
   settings: BudgetSettings;
+  plan: BudgetVersion[];
   /** This month's spends, so a screen can recompute the budget "as of" an earlier day. */
   spends: SpendEntry[];
 };
@@ -84,14 +89,15 @@ export function useBudget(today?: LocalDate): UseQueryResult<BudgetData> {
       // "Today" depends on the profile's time zone, so when it isn't given it
       // takes one extra profile read first.
       const day = today ?? toLocalDate(new Date(), (await fetchProfile(client, userId)).timezone);
-      const { settings, spends, currency, timezone } = await fetchBudgetInputs(client, userId, day);
+      const { settings, plan, spends, currency, timezone } = await fetchBudgetInputs(client, userId, day);
       return {
-        ...computeBudget(settings, spends, day),
+        ...budgetOn(plan, spends, day),
         currency,
         timezone,
         today: day,
-        timeline: monthTimeline(settings, spends, day),
+        timeline: planTimeline(plan, spends, day),
         settings,
+        plan,
         spends,
       };
     },
@@ -105,7 +111,11 @@ export function useSaveBudget() {
     mutationFn: async (input) => saveBudgetSettings(client, await currentUserId(client), input),
     onSuccess: (_, input) => {
       // Show the saved budget at once: a slow or failed refetch must not bring the old numbers back after "Saved".
-      qc.setQueriesData<BudgetData>({ queryKey: ["budget"] }, (d) => d && { ...d, ...computeBudget(input, d.spends, d.today), timeline: monthTimeline(input, d.spends, d.today), settings: input });
+      qc.setQueriesData<BudgetData>({ queryKey: ["budget"] }, (d) => {
+        if (!d) return d;
+        const { plan } = planAfter(d.plan, input, d.today);
+        return { ...d, ...budgetOn(plan, d.spends, d.today), timeline: planTimeline(plan, d.spends, d.today), settings: input, plan };
+      });
       void qc.invalidateQueries({ queryKey: ["budget"] });
     },
   });
@@ -149,14 +159,14 @@ export function useRepeats(): UseQueryResult<Repeat[]> {
   return useQuery({ queryKey: ["repeats"], queryFn: () => listRepeats(client) });
 }
 
-/** Starts (or restarts) a transaction's monthly repeat; `on: false` pauses it. Safe to retry. */
+/** Starts, restarts or changes how often a transaction repeats; `every: null` pauses it. Safe to retry. */
 export function useSetRepeat() {
   const client = useApiClient();
   const qc = useQueryClient();
-  type Vars = { tx: Pick<Transaction, "id" | "recurringRuleId">; input: TransactionInput; date: LocalDate; today: LocalDate; on: boolean };
+  type Vars = { tx: Pick<Transaction, "id" | "recurringRuleId">; input: TransactionInput; date: LocalDate; today: LocalDate; every: Frequency | null };
   return useMutation<void, Error, Vars>({
-    mutationFn: async ({ tx, input, date, today, on }) => {
-      if (on) await startMonthly(client, await currentUserId(client), tx, input, date, today);
+    mutationFn: async ({ tx, input, date, today, every }) => {
+      if (every) await startRepeat(client, await currentUserId(client), tx, input, date, today, every);
       else if (tx.recurringRuleId) await stopRepeat(client, tx.recurringRuleId);
     },
     onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: ["repeats"] }), qc.invalidateQueries({ queryKey: ["transactions"] })]),

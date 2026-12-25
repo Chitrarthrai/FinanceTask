@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ApiClient } from "../client";
 import { changePassword, exportRows } from "./account";
+import { saveBudgetSettings } from "./budget";
 import { replaceReceipt, uploadReceipt } from "./receipts";
-import { startMonthly } from "./recurring";
+import { startRepeat } from "./recurring";
 
 describe("changePassword", () => {
   const client = (wrong: boolean) => {
@@ -76,7 +77,18 @@ describe("replaceReceipt", () => {
   });
 });
 
-describe("startMonthly", () => {
+it("saving a budget keeps due days, yearly costs and the salary day", async () => {
+  const upsert = vi.fn<(row: object) => object>(() => ({ select: async () => ({ data: [{ user_id: "u1" }], error: null, status: 200 }) }));
+  await saveBudgetSettings({ from: () => ({ upsert }) } as unknown as ApiClient, "u1", {
+    monthlySalary: 100, variable: [], savings: { mode: "percent", value: 0 }, emergencyFund: 0, salaryDay: 5,
+    fixed: [{ name: "Rent", amount: 2200000, dueDay: 1 }, { name: "Insurance", amount: 20000, yearly: 240000, dueDay: 23, dueMonth: 12 }],
+  });
+  expect(upsert).toHaveBeenCalledWith(expect.objectContaining({
+    salary_day: 5, fixed_items: [{ name: "Rent", amount: 22000, due_day: 1 }, { name: "Insurance", amount: 200, yearly: 2400, due_day: 23, due_month: 12 }],
+  }));
+});
+
+describe("startRepeat", () => {
   const input = { type: "expense" as const, amount: 2200000, title: "Rent", categoryId: null, occurredAt: "2026-01-31T06:30:00Z" };
   const setup = () => {
     const done = { select: async () => ({ data: [{ id: "t" }], error: null, status: 200 }) };
@@ -85,13 +97,18 @@ describe("startMonthly", () => {
   };
   it("starts the month after, and uses the transaction's id so a retry can't make a second rule", async () => {
     const f = setup();
-    await startMonthly(f.client, "u1", { id: "t", recurringRuleId: null }, input, "2026-01-31", "2026-01-31");
+    await startRepeat(f.client, "u1", { id: "t", recurringRuleId: null }, input, "2026-01-31", "2026-01-31", "monthly");
     expect(f.upsert).toHaveBeenCalledWith(expect.objectContaining({ id: "t", anchor_date: "2026-01-31", next_date: "2026-02-28", active: true, template: expect.objectContaining({ amount: 22000 }) }));
     expect(f.update).toHaveBeenCalledWith({ recurring_rule_id: "t" });
   });
+  it("repeats once a year", async () => {
+    const f = setup();
+    await startRepeat(f.client, "u1", { id: "t", recurringRuleId: "r" }, input, "2026-01-31", "2026-04-10", "yearly");
+    expect(f.upsert).toHaveBeenCalledWith(expect.objectContaining({ frequency: "yearly", next_date: "2027-01-31" }));
+  });
   it("never back-fills months that have already passed", async () => {
     const f = setup();
-    await startMonthly(f.client, "u1", { id: "t", recurringRuleId: "r" }, input, "2026-01-31", "2026-04-10");
+    await startRepeat(f.client, "u1", { id: "t", recurringRuleId: "r" }, input, "2026-01-31", "2026-04-10", "monthly");
     expect(f.upsert).toHaveBeenCalledWith(expect.objectContaining({ id: "r", next_date: "2026-04-30" }));
     expect(f.update).not.toHaveBeenCalled();
   });

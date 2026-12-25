@@ -21,6 +21,17 @@ export const settingsOn = (plan: BudgetVersion[], day: LocalDate): BudgetSetting
 
 const dayAfter = (day: LocalDate) => nextOccurrence({ frequency: "daily", anchorDate: day }, day);
 
+/**
+ * The plan once `settings` are saved, and the day they count from. A change starts tomorrow; a first budget
+ * starts today and can be corrected that day. The same rule as record_budget_version() in the database.
+ */
+export function planAfter(plan: BudgetVersion[], settings: BudgetSettings, today: LocalDate): { startsOn: LocalDate; plan: BudgetVersion[] } {
+  const running = settingsOn(plan, today).monthlySalary > 0 && plan.some((v) => v.startsOn < today && v.settings.monthlySalary > 0);
+  const startsOn = running ? dayAfter(today) : today;
+  const alreadySpent = plan.reduce<BudgetVersion | undefined>((a, v) => (a && a.startsOn > v.startsOn ? a : v), undefined)?.alreadySpent ?? 0;
+  return { startsOn, plan: [...plan.filter((v) => v.startsOn < startsOn), { startsOn, settings, alreadySpent }] };
+}
+
 /** The spends as they counted on `day`: a category may have changed group since. */
 function spendsOn(plan: BudgetVersion[], spends: SpendEntry[], day: LocalDate): SpendEntry[] {
   const seen = spends.map((s) => {

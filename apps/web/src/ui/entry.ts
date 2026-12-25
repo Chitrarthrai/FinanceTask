@@ -1,5 +1,5 @@
 import type { Category, Transaction } from "@financetask/api";
-import { amountAdvice, fromLocalDateTime, parseAmount, shortDate, toLocalDate, toLocalTime, type LocalDate, type TransactionInput } from "@financetask/core";
+import { amountAdvice, fromLocalDateTime, nth, parseAmount, shortDate, toLocalDate, toLocalTime, type LocalDate, type TransactionInput } from "@financetask/core";
 
 export interface Draft { amount: number; title: string }
 export type EntryType = Transaction["type"];
@@ -7,11 +7,7 @@ export type EntryType = Transaction["type"];
 export const forType = (categories: Category[], type: EntryType) => categories.filter((c) => (c.kind === "income") === (type === "income"));
 export const symbolOf = (currency: string) =>
   new Intl.NumberFormat("en-IN", { style: "currency", currency }).formatToParts(0).find((p) => p.type === "currency")?.value ?? currency;
-export const ordinal = (date: LocalDate) => {
-  const n = Number(date.slice(8));
-  const end = n % 10 === 1 && n !== 11 ? "st" : n % 10 === 2 && n !== 12 ? "nd" : n % 10 === 3 && n !== 13 ? "rd" : "th";
-  return `${n}${end}`;
-};
+export const ordinal = (date: LocalDate) => nth(Number(date.slice(8)));
 export const dayName = (date: LocalDate, today: LocalDate) => (date === today ? "Today" : shortDate(date));
 
 export interface Fields { type: EntryType; amount: string; title: string; categoryId: string | null; date: LocalDate; time: string; method: string; notes: string }

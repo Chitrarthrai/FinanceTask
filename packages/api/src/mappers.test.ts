@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ApiError, unwrap } from "./errors";
-import { pocketSpendByCategory, toBudgetSettings, toSpendEntry, toTransaction, type Category, type Transaction, type CategoryKind, type TransactionRow } from "./mappers";
+import { kindOn, lineCategory, pocketSpendByCategory, toBudgetSettings, toSpendEntry, toTransaction, type Category, type Transaction, type CategoryKind, type TransactionRow } from "./mappers";
 
 describe("unwrap", () => {
   it("throws ApiError carrying the PostgREST code", () => {
@@ -18,7 +18,7 @@ describe("unwrap", () => {
 });
 
 describe("toSpendEntry", () => {
-  const kinds = new Map<string, CategoryKind>([["rent", "fixed"], ["food", "pocket"]]);
+  const kinds = new Map<string, { kind: CategoryKind }>([["rent", { kind: "fixed" }], ["food", { kind: "pocket" }]]);
   const base = { amount: 100, localDate: "2026-12-01", type: "expense" as const };
   it("fixed expense does not count against pocket", () => {
     expect(toSpendEntry({ ...base, categoryId: "rent" }, kinds).countsAgainstPocket).toBe(false);
@@ -29,6 +29,29 @@ describe("toSpendEntry", () => {
   it("pocket expense counts; income does not", () => {
     expect(toSpendEntry({ ...base, categoryId: "food" }, kinds).countsAgainstPocket).toBe(true);
     expect(toSpendEntry({ ...base, type: "income", categoryId: null }, kinds).countsAgainstPocket).toBe(false);
+  });
+});
+
+describe("a category that changed group", () => {
+  const cat = { kind: "pocket" as const, kindHistory: [{ kind: "fixed" as const, until: "2026-12-10" }, { kind: "variable" as const, until: "2026-12-20" }] };
+  it("counts in the group it was in on that day", () => {
+    expect(["2026-12-10", "2026-12-11", "2026-12-20", "2026-12-21"].map((d) => kindOn(cat, d))).toEqual(["fixed", "variable", "variable", "pocket"]);
+  });
+  it("a spend remembers how it counted before", () => {
+    expect(toSpendEntry({ type: "expense", amount: 1, localDate: "2026-12-01", categoryId: "c" }, new Map([["c", cat]]))).toEqual({
+      amount: 1, localDate: "2026-12-01", countsAgainstPocket: true, countedBefore: [{ until: "2026-12-10", counts: false }, { until: "2026-12-20", counts: false }],
+    });
+  });
+});
+
+describe("lineCategory", () => {
+  const cat = (id: string, name: string, kind: CategoryKind): Category => ({ id, name, kind, color: null, icon: null, monthlyLimit: null });
+  const cats = [cat("1", "rent", "fixed"), cat("2", "Bills", "pocket"), cat("3", "Power", "variable")];
+  it("goes by the link, then by the same name, never by a pocket-money category", () => {
+    expect(lineCategory({ name: "Rent ", amount: 1 }, cats)?.id).toBe("1");
+    expect(lineCategory({ name: "Flat", amount: 1, categoryId: "1" }, cats)?.id).toBe("1");
+    expect(lineCategory({ name: "Bills", amount: 1 }, cats)).toBeUndefined();
+    expect(lineCategory({ name: "Gas", amount: 1 }, cats)).toBeUndefined();
   });
 });
 
@@ -45,12 +68,13 @@ describe("row mappers", () => {
   });
   it("converts budget settings, jsonb amounts included", () => {
     const s = toBudgetSettings({
-      user_id: "u", monthly_salary: 50000.5, fixed_items: [{ name: "Rent", amount: 12000 }],
+      user_id: "u", monthly_salary: 50000.5, fixed_items: [{ name: "Rent", amount: 12000, due_day: 1, category_id: "r" }, { name: "Insurance", amount: 200, yearly: 2400, due_day: 23, due_month: 12 }],
       variable_items: [{ name: "Food", amount: 3000.1 }], savings_mode: "percent", savings_value: 20,
-      emergency_fund: 10000, updated_at: "",
+      emergency_fund: 10000, updated_at: "", salary_day: 5, already_spent: 0,
     });
     expect(s.monthlySalary).toBe(5000050);
-    expect(s.fixed).toEqual([{ name: "Rent", amount: 1200000 }]);
+    expect(s.fixed).toEqual([{ name: "Rent", amount: 1200000, dueDay: 1, categoryId: "r" }, { name: "Insurance", amount: 20000, yearly: 240000, dueDay: 23, dueMonth: 12 }]);
+    expect(s.salaryDay).toBe(5);
     expect(s.variable[0]?.amount).toBe(300010);
     expect(s.savings).toEqual({ mode: "percent", value: 20 });
     expect(s.emergencyFund).toBe(1000000);
@@ -58,7 +82,7 @@ describe("row mappers", () => {
   it("maps amount-mode savings to minor units", () => {
     const s = toBudgetSettings({
       user_id: "u", monthly_salary: 1, fixed_items: [], variable_items: [], savings_mode: "amount",
-      savings_value: 500, emergency_fund: 0, updated_at: "",
+      savings_value: 500, emergency_fund: 0, updated_at: "", salary_day: 1, already_spent: 0,
     });
     expect(s.savings).toEqual({ mode: "amount", value: 50000 });
   });
@@ -73,7 +97,7 @@ describe("pocketSpendByCategory", () => {
   it("sums pocket spend, largest first, leaving out fixed costs, income and pending rows", () => {
     const out = pocketSpendByCategory(
       [tx("food", 100), tx("food", 50), tx(null, 400), tx("rent", 9999), tx("food", 77, { type: "income" }), tx("food", 88, { reviewStatus: "pending" })],
-      [cat("food", "pocket"), cat("rent", "fixed")],
+      [cat("food", "pocket"), cat("rent", "fixed")], "2026-12-21",
     );
     expect(out.map((c) => [c.name, c.amount, c.limit])).toEqual([["No category", 400, null], ["food", 150, 600000]]);
   });

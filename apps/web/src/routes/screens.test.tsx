@@ -166,6 +166,25 @@ describe("Home", () => {
     expect(screen.getByText("Your new budget starts tomorrow: ₹478 a day")).toBeTruthy();
     expect(screen.queryByText(/Stop here/)).toBeNull();
   });
+  it("a saved budget that leaves nothing a day says why, and leads to the budget", () => {
+    const waiting = (over: Partial<BudgetSettings>) => {
+      const s = { ...settings, ...over };
+      api.useBudget.mockReturnValue(ok(budgetData(s, [{ startsOn: "2000-01-01", settings, alreadySpent: 0 }, { startsOn: "2026-12-22", settings: s, alreadySpent: 0 }])));
+      show(<Home />);
+    };
+    waiting({ monthlySalary: 5000000 });
+    expect(sentence("Your new budget starts tomorrow: ₹0 a day. You've already spent more than it has for December. See your budget")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "See your budget" }).getAttribute("href")).toBe("/settings/budget");
+    cleanup();
+    waiting({ monthlySalary: 3000000 });
+    expect(sentence("Your new budget starts tomorrow: ₹0 a day. Its costs and savings are more than the salary. See your budget")).toBeTruthy();
+  });
+  it("doesn't call an emergency fund that was never filled untouched", () => {
+    api.useBudget.mockReturnValue(ok(budgetData({ ...settings, emergencyFund: 0 })));
+    show(<Home />);
+    expect(screen.getByText("Nothing set aside yet")).toBeTruthy();
+    expect(screen.queryByText(/Untouched/)).toBeNull();
+  });
   it("welcomes a new user with the four steps and no amount anywhere", () => {
     screenIs(true);
     api.useBudget.mockReturnValue(ok(budgetData({ ...settings, monthlySalary: 0 })));
@@ -272,6 +291,26 @@ describe("Phone sheet", () => {
     show(<Transactions />);
     fireEvent.click(screen.getByRole("button", { name: "Add transaction" }));
     expect(document.activeElement).toBe(within(screen.getByRole("dialog")).getByLabelText(/^Amount/));
+  });
+  it("says a repeat carries on when one entry is deleted", () => {
+    api.useRepeats.mockReturnValue(ok([{ id: "rule", frequency: "monthly", active: true, nextDate: "2027-01-21" }]));
+    api.useTransactions.mockReturnValue(ok([tx({ recurringRuleId: "rule" }), tx({ id: "t2", title: "Uber" })]));
+    show(<Transactions />);
+    fireEvent.click(screen.getByRole("button", { name: /^Uber/ }));
+    expect(screen.queryByText(/doesn't stop its repeat/)).toBeNull();
+    cleanup();
+    show(<Transactions />);
+    fireEvent.click(screen.getByRole("button", { name: /^Chai/ }));
+    expect(screen.getByText(/Deleting this one doesn't stop its repeat/)).toBeTruthy();
+  });
+  it("tapping the guessed category keeps it", () => {
+    show(<Transactions />);
+    fireEvent.click(screen.getByRole("button", { name: "Add transaction" }));
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Zomato" } });
+    const food = screen.getByRole("radio", { name: "Food" }) as HTMLInputElement;
+    expect(food.checked).toBe(true);
+    fireEvent.click(food);
+    expect(food.checked).toBe(true);
   });
   it("on Home, says when the entry went into another month", async () => {
     api.useCreateTransaction.mockReturnValue(mutation(vi.fn(async () => tx({ id: "new", title: "Old bill", localDate: "2026-11-02" }))));
@@ -444,6 +483,31 @@ describe("Desktop", () => {
     api.useTransactions.mockReturnValue(ok([tx({ id: "s", title: "Salary", type: "income", amount: 8500000 }), tx({ id: "f", title: "Freelance", type: "income", amount: 100 })]));
     show(<Transactions />);
     expect(screen.getByText(note)).toBeTruthy();
+  });
+  it("compares income with the budget that applies today, not one waiting for tomorrow", () => {
+    const waiting = (monthlySalary: number) => {
+      const s = { ...settings, monthlySalary };
+      api.useBudget.mockReturnValue(ok(budgetData(s, [{ startsOn: "2000-01-01", settings, alreadySpent: 0 }, { startsOn: "2026-12-22", settings: s, alreadySpent: 0 }])));
+      show(<Transactions />);
+    };
+    waiting(8000000);
+    expect(screen.queryByText(/doesn't change your daily amount/)).toBeNull();
+    cleanup();
+    api.useTransactions.mockReturnValue(ok([tx({ id: "s", title: "Salary", type: "income", amount: 9000000 })]));
+    waiting(9500000);
+    expect(screen.getByText(/doesn't change your daily amount/)).toBeTruthy();
+  });
+  it("clicking the guessed category confirms it; clicking it again clears it", async () => {
+    const create = mutation(vi.fn(async () => tx({ id: "new" })));
+    api.useCreateTransaction.mockReturnValue(create);
+    show(<Transactions />);
+    type("Amount", "10");
+    type("What was it?", "Zomato");
+    fireEvent.click(screen.getByRole("button", { name: "Category: Food" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Food" }));
+    expect(screen.getByRole("button", { name: "Category: Food" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: "Food" }));
+    expect(screen.getByRole("button", { name: "Category: none" })).toBeTruthy();
   });
   it("moves the focus into the editor, back to the row on Esc, and to the next row after a delete", async () => {
     show(<Transactions />);
@@ -769,6 +833,58 @@ describe("Settings", () => {
     settings_("/settings/costs");
     expect(screen.queryByText(/^Paid \d/)).toBeNull();
     expect(screen.getAllByText("Can't tell if it's paid")).toHaveLength(2);
+  });
+  it("Undo can't bring back a cost whose name was used again", () => {
+    settings_("/settings/costs");
+    const rents = () => screen.getAllByRole("button", { name: "Edit Rent" }).filter((e) => !(e as HTMLButtonElement).disabled).length;
+    const add = (name: string) => {
+      fireEvent.click(screen.getByRole("button", { name: "Add a fixed cost" }));
+      fireEvent.change(screen.getByLabelText("Name"), { target: { value: name } });
+      fireEvent.change(screen.getByLabelText(/^Amount/), { target: { value: "5" } });
+      fireEvent.click(screen.getByRole("button", { name: `Add ${name}` }));
+    };
+    fireEvent.click(screen.getByRole("button", { name: "Remove Rent" }));
+    add("Rent");
+    fireEvent.click(screen.getByRole("button", { name: "Undo removing Rent" }));
+    expect(screen.getByRole("alert").textContent).toBe("You already have a cost with this name. Remove or rename that one first.");
+    expect(rents()).toBe(1);
+    fireEvent.click(screen.getByRole("button", { name: "Remove Rent" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.click(screen.getAllByRole("button", { name: "Undo removing Rent" })[0]);
+    expect(rents()).toBe(1);
+    // The saved one is back, so the new one with its name can't be.
+    fireEvent.click(screen.getByRole("button", { name: "Undo removing Rent" }));
+    expect(screen.getByRole("alert").textContent).toContain("You already have a cost with this name");
+    expect(rents()).toBe(1);
+  });
+  it("two costs saved with one name can still be removed and brought back", () => {
+    api.useBudget.mockReturnValue(ok(budgetData({ ...settings, fixed: [{ name: "Rent", amount: 100 }, { name: "Rent", amount: 200 }] })));
+    settings_("/settings/costs");
+    fireEvent.click(screen.getAllByRole("button", { name: "Remove Rent" })[0]);
+    fireEvent.click(screen.getByRole("button", { name: "Undo removing Rent" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getAllByRole("button", { name: "Remove Rent" })).toHaveLength(2);
+  });
+  it("a cost whose due day changed says the old day, not an amount that is the same", () => {
+    api.useBudget.mockReturnValue(ok(budgetData({ ...settings, fixed: [{ name: "Rent", amount: 2200000, dueDay: 1 }, { name: "Insurance", amount: 100000, yearly: 1200000, dueDay: 1, dueMonth: 3 }, { name: "Gym", amount: 100 }] })));
+    settings_("/settings/costs");
+    const change = (name: string, label: string | RegExp, value: string) => {
+      fireEvent.click(screen.getByRole("button", { name: `Edit ${name}` }));
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+      fireEvent.click(screen.getByRole("button", { name: /^Update/ }));
+    };
+    const row = (name: string) => screen.getByRole("button", { name: `Edit ${name}` }).textContent;
+    change("Rent", "Due day", "5");
+    expect(row("Rent")).toContain("● Changed · due 5th, was 1st₹22,000.00");
+    change("Insurance", "Due day", "10");
+    expect(row("Insurance")).toContain("● Changed · due 10 Mar, was 1 Mar");
+    change("Gym", "Due day", "3");
+    expect(row("Gym")).toContain("● Changed · due 3rd, was no fixed day");
+    change("Rent", "Due day", "");
+    expect(row("Rent")).toContain("● Changed · no fixed due day, was 1st");
+    change("Rent", "Due day", "5");
+    change("Rent", /^Amount a month/, "23000");
+    expect(row("Rent")).toContain("● Changed · was ₹22,000.00 · due 5th, was 1st");
   });
   it("adds a yearly cost as a twelfth each month, and saves the salary day", async () => {
     const save = mutation();

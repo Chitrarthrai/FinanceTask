@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Fragment, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { lineCategory, useCategories, useTransactions, type BudgetData } from "@financetask/api";
 import { amountAdvice, budgetOn, costStatus, formatMoney, formatMoneyShort, monthlyShare, monthName, nearDate, nth, parseAmount, planAfter, shortDate, type BudgetLine, type BudgetSettings, type LocalDate } from "@financetask/core";
 import { Link } from "react-router-dom";
@@ -144,6 +144,19 @@ const monthDate = (month: number, day = 1) => shortDate(`2024-${String(month).pa
 const daysIn = (month: number) => new Date(Date.UTC(2024, month, 0)).getUTCDate();
 const dueText = (l: Line) => (!l.day ? "" : l.yearly ? (l.month ? ` · due ${monthDate(l.month, Math.min(l.day, daysIn(l.month)))}` : "") : ` · due ${nth(l.day)}`);
 
+const dueOf = (l: Pick<Line, "yearly" | "day" | "month">) => dueText(l as Line).replace(" · due ", "") || "no fixed day";
+/** What a changed cost was before: only the parts that differ. */
+function WasLine({ line: l, was, money }: { line: Line; was: BudgetLine; money: (m: number) => string }) {
+  const yearly = was.yearly !== undefined, old = was.yearly ?? was.amount;
+  const swapped = !!l.yearly !== yearly;
+  const now = dueOf(l), before = dueOf({ yearly, day: was.dueDay, month: was.dueMonth });
+  const parts: ReactNode[] = [];
+  if (l.name !== was.name) parts.push(`was ${was.name}`);
+  if (swapped || parseAmount(l.amount) !== old) parts.push(<>was <span className="amt">{money(old)}</span>{swapped && (yearly ? " a year" : " a month")}</>);
+  if (now !== before) parts.push(`${l.day ? `due ${now}` : "no fixed due day"}, was ${before}`);
+  return <>● Changed{parts.map((p, i) => <Fragment key={i}> · {p}</Fragment>)}</>;
+}
+
 /** Whether this month's payments cover a cost. `null`: there is no category to find them in, or two costs share it. */
 function costTag(line: BudgetLine, payments: { localDate: LocalDate; amount: number }[] | null, today: LocalDate, short: (m: number) => string) {
   const s = costStatus(line, payments ?? [], today);
@@ -159,6 +172,7 @@ export function CostsSection({ kind, b, form, change, state }: Props & { kind: C
   const w = WORDS[kind];
   const money = (m: number) => formatMoney(m, b.currency);
   const [open, setOpen] = useState<Line | "new" | null>(null);
+  const [clash, setClash] = useState<string | null>(null); // the removed cost that can't come back
   const opener = useRef<HTMLButtonElement>(null);
   const lines = form[kind];
   const categories = useCategories().data;
@@ -170,7 +184,18 @@ export function CostsSection({ kind, b, form, change, state }: Props & { kind: C
   };
   const filed = categories?.filter((c) => c.kind === "variable").map((c) => c.name) ?? [];
   const waiting = lines.filter(lineChanged).length;
-  const put = (line: Line) => change({ [kind]: lines.some((l) => l.key === line.key) ? lines.map((l) => (l.key === line.key ? line : l)) : [...lines, line] });
+  // Payments are found by name. Two that were already saved with one name stay as they are.
+  const savedAs = (l: Line) => l.was?.name.trim().toLowerCase();
+  const nameTaken = (line: Line) => {
+    const name = line.name.trim().toLowerCase();
+    return [...form.fixed, ...form.variable].some((l) => l.key !== line.key && !l.removed && l.name.trim().toLowerCase() === name && !(savedAs(line) === name && savedAs(l) === name));
+  };
+  const toggle = (l: Line) => {
+    if (l.removed && nameTaken(l)) return setClash(l.key);
+    put({ ...l, removed: !l.removed });
+    if (open !== "new" && open?.key === l.key) setOpen(null);
+  };
+  const put = (line: Line) => { setClash(null); change({ [kind]: lines.some((l) => l.key === line.key) ? lines.map((l) => (l.key === line.key ? line : l)) : [...lines, line] }); };
   const close = () => { setOpen(null); setTimeout(() => opener.current?.focus()); };
 
   return (
@@ -193,15 +218,16 @@ export function CostsSection({ kind, b, form, change, state }: Props & { kind: C
                     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <span className={`truncate text-small font-semibold ${l.removed ? "text-text2 line-through" : ""}`}>{l.name}</span>
                       <span className={`text-caption ${changed && !l.removed ? "text-warning" : "text-text2"}`}>
-                        {l.removed ? (l.was ? "Removed · counts until you save" : "Removed · it was never saved") : !l.was ? "● New · counts once you save" : changed ? <>● Changed · was {l.was.name !== l.name && `${l.was.name}, `}<span className="amt">{money(l.was.yearly ?? l.was.amount)}</span></> : billed > 0 ? <>{l.yearly ? w.yearly : w.meta} <span className="amt">{money(amount)}</span> · <span className="amt">{money(billed)}</span> billed so far</> : `${l.yearly ? w.yearly : w.meta}${dueText(l)}`}
+                        {l.removed ? (l.was ? "Removed · counts until you save" : "Removed · it was never saved") : !l.was ? "● New · counts once you save" : changed ? <WasLine line={l} was={l.was} money={money} /> : billed > 0 ? <>{l.yearly ? w.yearly : w.meta} <span className="amt">{money(amount)}</span> · <span className="amt">{money(billed)}</span> billed so far</> : `${l.yearly ? w.yearly : w.meta}${dueText(l)}`}
                       </span>
+                      {clash === l.key && <span role="alert" className="text-caption text-danger">You already have a cost with this name. Remove or rename that one first.</span>}
                       {l.yearly && !l.removed && <span className="text-caption text-text2"><span className="amt">{money(monthlyShare(amount))}</span> held back each month</span>}
                       {tag && <span className={`tag self-start ${tag.amt ? "amt" : ""}`} style={{ "--tone": tag.tone } as React.CSSProperties}>{tag.text}</span>}
                     </span>
                     <span className={`num amt whitespace-nowrap text-small font-semibold ${l.removed ? "text-text2" : ""}`}>{money(amount)}</span>
                   </button>
                   {/* One button in both states, so keyboard focus stays put after removing. */}
-                  <button type="button" className={l.removed ? "btn btn-text" : "round text-text2"} aria-label={`${l.removed ? "Undo removing" : "Remove"} ${l.name}`} onClick={() => { put({ ...l, removed: !l.removed }); if (open !== "new" && open?.key === l.key) setOpen(null); }}>{l.removed ? "Undo" : <Icon name="close" size={18} />}</button>
+                  <button type="button" className={l.removed ? "btn btn-text" : "round text-text2"} aria-label={`${l.removed ? "Undo removing" : "Remove"} ${l.name}`} onClick={() => toggle(l)}>{l.removed ? "Undo" : <Icon name="close" size={18} />}</button>
                 </li>
               );
             })}

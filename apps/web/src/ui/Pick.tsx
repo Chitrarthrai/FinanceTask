@@ -49,7 +49,7 @@ export function CategoryChips({ name, options, value, onChange, note, className 
         const extra = note?.(c);
         return (
           <label key={c.id} className="cp flex-none" data-on={value === c.id}>
-            {/* Clicking the chosen one again clears it. */}
+            {/* Clicking the chosen one again clears it. While it is only a guess, the caller takes that click as a yes. */}
             <input type="radio" name={name} aria-label={c.name} checked={value === c.id} onChange={() => onChange(c.id)} onClick={() => value === c.id && onChange(null)} />
             <span className="bead size-3.5" style={{ "--c": categoryColor(c.color) } as React.CSSProperties} aria-hidden="true" />
             {value === c.id && <Icon name="check" size={14} />}

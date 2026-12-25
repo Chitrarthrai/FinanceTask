@@ -143,7 +143,7 @@ export function AddLine({ start, onStarted, categories, past, spent, defaultDate
         <fieldset ref={choices} className="glass-overlay flex flex-col gap-2.5 rounded-[20px]! p-3.5">
           <legend className="sr-only">Category</legend>
           <div className="flex items-center justify-between gap-3"><b className="text-small font-semibold" aria-hidden="true">Category</b><span className="truncate text-caption text-text2">{guess && picked === undefined ? `Suggested from “${title.trim()}” · ` : ""}← → to move</span></div>
-          <CategoryChips name={`${id}-cat`} options={options} value={categoryId} onChange={setPicked}
+          <CategoryChips name={`${id}-cat`} options={options} value={categoryId} onChange={(c) => setPicked(c === null && picked === undefined ? guess : c)}
             note={(c) => c.monthlyLimit === null ? null : (([left]) => left >= 0 ? `${formatMoneyShort(left, currency)} left` : `${formatMoneyShort(-left, currency)} over`)([c.monthlyLimit - (spent.get(c.id) ?? 0)])} />
         </fieldset>
       )}

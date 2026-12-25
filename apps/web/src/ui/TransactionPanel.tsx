@@ -166,7 +166,7 @@ export function TransactionPanel({ editing, draft, kept, inline, defaultDate, cu
       <fieldset className="min-w-0">
         <legend className="mb-1.5 text-[13px] font-medium text-text2">Category</legend>
         {categories.isError && !categories.data && <p className="text-[13px] text-danger">Couldn't load categories. You can still save without one.</p>}
-        <CategoryChips name={`${id}-cat`} options={options} value={categoryId} onChange={(c) => set({ categoryId: c })} className={inline ? "flex-wrap" : "strip -mx-4 px-4 py-1"} />
+        <CategoryChips name={`${id}-cat`} options={options} value={categoryId} onChange={(c) => set({ categoryId: c === null && v.categoryId === undefined ? categoryId : c })} className={inline ? "flex-wrap" : "strip -mx-4 px-4 py-1"} />
       </fieldset>
 
       {inline ? (
@@ -215,7 +215,7 @@ export function TransactionPanel({ editing, draft, kept, inline, defaultDate, cu
         </button>
         {editing && onDelete && <button type="button" className="btn btn-outline text-danger!" disabled={busy} onClick={() => onDelete(editing)}>Delete</button>}
       </div>
-      {editing && inline && <p className="text-caption text-text2">Delete works straight away, with a 6-second Undo. Esc closes and keeps an unsaved edit as a draft on this row.{rule && " Deleting this one doesn't stop its repeat: set Repeat to “Doesn't repeat” first."}</p>}
+      {editing && (inline || rule) && <p className="text-caption text-text2">{inline && "Delete works straight away, with a 6-second Undo while you stay on this page. Esc closes and keeps an unsaved edit as a draft on this row. "}{rule && "Deleting this one doesn't stop its repeat: set Repeat to “Doesn't repeat” first."}</p>}
     </form>
   );
   if (inline) return <aside className="panel glass-overlay" aria-labelledby={`${id}-title`}>{form}</aside>;

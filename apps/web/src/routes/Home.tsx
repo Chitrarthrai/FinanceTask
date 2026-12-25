@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { pocketSpendByCategory, useBudget, useCategories, useCompleteTask, useOpenTasks, useProfile, useTransactions, type BudgetData, type Transaction } from "@financetask/api";
-import { addDays, dayTitle, daysInMonth, dueLabel, errorText, formatMoneyShort, greeting, heroView, longDate, monthName, monthTitle, nth, shortDate, waitingBudget, weekdayDate, type HeroState, type LocalDate } from "@financetask/core";
+import { addDays, budgetOn, dayTitle, daysInMonth, dueLabel, errorText, formatMoneyShort, greeting, heroView, longDate, monthName, monthTitle, nth, shortDate, waitingBudget, weekdayDate, type HeroState, type LocalDate } from "@financetask/core";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { categoryColor, quoted } from "../lib/format";
 import { usePrefs } from "../lib/prefs";
@@ -89,7 +89,7 @@ function Dashboard({ b, past, onPick }: { b: BudgetData; past?: LocalDate; onPic
         {!day && (
           <>
             <Income b={b} />
-            <Tile label="Emergency fund" value={formatMoneyShort(b.emergencyRemaining, b.currency)} note={b.emergencyUsed > 0 ? `${formatMoneyShort(b.emergencyUsed, b.currency)} used this month` : "Untouched · used only if pocket money runs out"} />
+            <Tile label="Emergency fund" value={formatMoneyShort(b.emergencyRemaining, b.currency)} note={b.emergencyUsed > 0 ? `${formatMoneyShort(b.emergencyUsed, b.currency)} used this month` : b.emergencyRemaining === 0 ? "Nothing set aside yet" : "Untouched · used only if pocket money runs out"} />
             <WhereItWent b={b} />
             <NextUp b={b} />
             <Recent b={b} />
@@ -98,6 +98,14 @@ function Dashboard({ b, past, onPick }: { b: BudgetData; past?: LocalDate; onPic
       </div>
     </>
   );
+}
+
+/** Why a budget that starts tomorrow leaves nothing to spend. */
+function whyNothing(b: BudgetData) {
+  const day = addDays(b.today, 1);
+  const next = budgetOn(b.plan, b.spends.filter((s) => s.localDate <= b.today), day);
+  if (next.overCommittedBy > 0) return "Its costs and savings are more than the salary.";
+  return next.poolRemaining < 0 ? `You've already spent more than it has for ${monthName(day.slice(0, 7))}.` : "It has no pocket money left.";
 }
 
 function Today({ b }: { b: BudgetData }) {
@@ -113,7 +121,7 @@ function Today({ b }: { b: BudgetData }) {
           <Rolling text={hero.amount} testId="hero-remaining" />
         </p>
         <p className="amt text-small text-text2">{hero.detail}</p>
-        {waiting !== null && <p className="glass amt mt-1 px-3 py-2 text-caption font-semibold text-text2" style={{ borderRadius: 16 }}>Your new budget starts tomorrow: {short(waiting)} a day</p>}
+        {waiting !== null && <p className="glass amt mt-1 px-3 py-2 text-caption font-semibold text-text2" style={{ borderRadius: 16 }}>Your new budget starts tomorrow: {short(waiting)} a day{waiting === 0 && <>. {whyNothing(b)} <Link className="link text-caption!" to="/settings/budget">See your budget</Link></>}</p>}
         {hero.tip && (waiting === null || hero.state === "exhausted") && <p className={`glass amt mt-1 px-3 py-2 text-caption font-semibold ${TIP_TONE[hero.state]}`} style={{ borderRadius: 16 }}>{hero.state === "normal" || hero.state === "warm" ? `↗ ${hero.tip}` : hero.tip}</p>}
         <dl className="mt-3 text-left flex flex-wrap gap-x-6 gap-y-3">
           {[

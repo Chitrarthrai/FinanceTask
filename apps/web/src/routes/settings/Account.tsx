@@ -105,7 +105,7 @@ export function DevicesSection({ demo }: { demo: boolean }) {
         <span className="flex min-w-[150px] flex-1 flex-col"><b className="text-small font-semibold">{deviceName()}</b><span className="text-caption text-text2">This device · now</span></span>
         <button type="button" className="btn btn-outline min-h-11!" disabled={at !== null} onClick={() => void run("here", () => signOut(client), "Couldn't sign out")}>{at === "here" ? "Signing out…" : "Sign out"}</button>
       </div>
-      <p className="text-caption text-text2">{demo ? "This only signs you out. Other visitors keep using the demo." : "Routine. You'll stay signed in everywhere else."}</p>
+      <p className="text-caption text-text2">{demo ? "This only signs you out. Other visitors keep using the demo." : "Routine. You'll stay signed in everywhere else."} This browser keeps a copy of this month's money, so you can still see it without internet. Signing out here removes it.</p>
       {!demo && (
         <div className={`${panel} mt-1.5`} style={toned("bad")}>
           <b className="text-small font-semibold">Something feels wrong?</b>

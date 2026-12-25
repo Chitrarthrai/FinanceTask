@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { kindOn, toSpendEntry, useBudget, useCategories, useDeleteTransaction, useRepeats, useRestoreTransaction, useTransactions, type BudgetData, type Transaction } from "@financetask/api";
+import { kindOn, toSpendEntry, useBudget, useCategories, useDeleteTransaction, useRepeats, useRestoreTransaction, useSearchTransactions, useTransactions, SEARCH_LIMIT, type BudgetData, type Transaction, type TransactionSearch } from "@financetask/api";
 import { budgetOn, clock, closestWord, dayTitle, daysUnderBudget, errorText, formatMoney, fromMinor, groupByDay, leftToday, monthName, monthRange, monthTitle, paymentLabel, settingsOn, shiftMonth, shortDate, withoutSpend, type CurrencyCode } from "@financetask/core";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { download, toCsv } from "../lib/csv";
 import { quoted } from "../lib/format";
+import { isCopy, loadedAt } from "../lib/lastCopy";
 import { useRowDrafts } from "../lib/rowDrafts";
 import { useKeys } from "../lib/useKeys";
 import { useWide } from "../lib/useWide";
@@ -221,14 +222,16 @@ export function Transactions() {
             {wide && exportButton}
           </div>
 
-          {!loadError && list.isError && b && <Stale time={list.dataUpdatedAt ? clock(new Date(list.dataUpdatedAt).toISOString(), b.timezone) : null} onRetry={reload} />}
+          {!loadError && b && (list.isError || isCopy(list.dataUpdatedAt)) && <Stale time={list.dataUpdatedAt ? loadedAt(list.dataUpdatedAt, b.timezone) : null} onRetry={reload} />}
           {loadError ? (
-            <LoadFailed what={`${monthName(month)}'s transactions`} error={loadError} onRetry={reload} />
+            <LoadFailed what={`${monthName(month)}'s transactions`} error={loadError} onRetry={reload} copy={!past} />
           ) : !list.data || !b ? (
             <LoadingRows key={month} what={`${monthName(month)}'s transactions`} />
           ) : shown.length === 0 ? (
             filtered ? (
-              <NoMatch search={search.trim()} month={month} guess={closestWord(search, all.map((t) => t.title))} onSearch={setSearch} filters={[
+              <NoMatch key={search} search={search.trim()} query={{ text: search.trim(), type: type === "all" ? undefined : type, categoryId: !category ? undefined : category === "none" ? null : category, source: (source || undefined) as Transaction["source"] | undefined }}
+                row={(t) => <TransactionRow key={t.id} t={t} category={byId.get(t.categoryId ?? "")} currency={b.currency} timeZone={b.timezone} when={`${shortDate(t.localDate)} ${t.localDate.slice(0, 4)}`} onOpen={() => { clear(); go(t.localDate.slice(0, 7)); open(t); }} />}
+                month={month} guess={closestWord(search, all.map((t) => t.title))} onSearch={setSearch} filters={[
                 ...(category ? [{ name: categoryName, clear: () => setCategory("") }] : []),
                 ...(type !== "all" ? [{ name: type === "expense" ? "Expenses" : "Income", clear: () => setType("all") }] : []),
                 ...(source ? [{ name: SOURCES[source as Transaction["source"]], clear: () => setSource("") }] : []),
@@ -302,8 +305,10 @@ export function Transactions() {
   );
 }
 
-function NoMatch({ search, month, guess, filters, onSearch }: { search: string; month: string; guess: { word: string; count: number } | null; filters: { name: string; clear: () => void }[]; onSearch: (text: string) => void }) {
+function NoMatch({ search, query, row, month, guess, filters, onSearch }: { search: string; query: TransactionSearch; row: (t: Transaction) => ReactNode; month: string; guess: { word: string; count: number } | null; filters: { name: string; clear: () => void }[]; onSearch: (text: string) => void }) {
   const names = filters.map((f) => f.name).join(", ");
+  const [everywhere, setEverywhere] = useState(false);
+  const found = useSearchTransactions(everywhere ? query : null);
   return (
     <div role="status" className="glass flex flex-col items-start gap-3 p-[22px] lg:p-9">
       <h2 className="text-h3 font-semibold break-words">{search ? `No transactions match “${search}”${names && ` in ${names}`}` : `No transactions in ${names}`}</h2>
@@ -312,6 +317,21 @@ function NoMatch({ search, month, guess, filters, onSearch }: { search: string; 
         <button type="button" className="flex min-h-[52px] w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-borderStrong px-3.5 text-left" onClick={() => onSearch(guess.word)}>
           <span className="text-small">Did you mean <b>{guess.word}</b>?</span><span className="text-caption text-text2">{guess.count} in {monthName(month)}</span>
         </button>
+      )}
+      {search && !everywhere && (
+        <button type="button" className="flex min-h-[52px] w-full cursor-pointer items-center rounded-2xl border border-borderStrong px-3.5 text-left text-small" onClick={() => setEverywhere(true)}>Search all months</button>
+      )}
+      {everywhere && (
+        <div className="w-full">
+          {found.data ? (
+            <>
+              <p className="text-small font-semibold">{found.data.length === 0 ? "Nothing in any month" : found.data.length === SEARCH_LIMIT ? `The newest ${SEARCH_LIMIT} matches in all months` : `${found.data.length} ${found.data.length === 1 ? "match" : "matches"} in all months`}</p>
+              {found.data.map(row)}
+            </>
+          ) : found.isError ? (
+            <p role="alert" className="flex flex-wrap items-center gap-2 text-small">Couldn't search the other months. {errorText(found.error, "")}<button type="button" className="btn btn-text" onClick={() => void found.refetch()}>Try again</button></p>
+          ) : <LoadingRows what="matches from all months" rows={3} className="" />}
+        </div>
       )}
       <div className="flex flex-wrap gap-2">
         {search && <button type="button" className="btn btn-outline min-h-11!" onClick={() => onSearch("")}>Clear search</button>}

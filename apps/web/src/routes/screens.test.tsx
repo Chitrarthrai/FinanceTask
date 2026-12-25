@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Home } from "./Home";
 import { Settings } from "./Settings";
-import { onlineManager } from "@tanstack/react-query";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BudgetDraftProvider } from "../lib/budgetDraft";
 import { queryClient } from "../lib/queryClient";
 import { RowDraftsProvider } from "../lib/rowDrafts";
@@ -15,11 +15,12 @@ import { Transactions } from "./Transactions";
 import { PrefsProvider } from "../lib/prefs";
 import { planets } from "../ui/galaxy";
 import { toCsv } from "../lib/csv";
+import * as lastCopy from "../lib/lastCopy";
 
 const api = vi.hoisted(() => ({
   useBudget: vi.fn(), useProfile: vi.fn(), useTransactions: vi.fn(), useCategories: vi.fn(), useOpenTasks: vi.fn(),
   useCompleteTask: vi.fn(), useCreateTransaction: vi.fn(), useUpdateTransaction: vi.fn(), useDeleteTransaction: vi.fn(), useRestoreTransaction: vi.fn(),
-  useSetReceipt: vi.fn(), useSetRepeat: vi.fn(), useRepeats: vi.fn(), useApiClient: vi.fn(() => ({})), useSaveBudget: vi.fn(), useSaveProfile: vi.fn(),
+  useSearchTransactions: vi.fn(), useSetReceipt: vi.fn(), useSetRepeat: vi.fn(), useRepeats: vi.fn(), useApiClient: vi.fn(() => ({})), useSaveBudget: vi.fn(), useSaveProfile: vi.fn(),
   signOutEverywhere: vi.fn(), exportRows: vi.fn(),
 }));
 vi.mock("@financetask/api", async (original) => ({ ...(await original<object>()), ...api }));
@@ -58,11 +59,12 @@ beforeEach(() => {
     { id: "pay", name: "Salary", kind: "income", color: "#10B981", icon: null, monthlyLimit: null },
   ]));
   api.useRepeats.mockReturnValue(ok([]));
+  api.useSearchTransactions.mockReturnValue({ ...ok(undefined), isSuccess: false });
   api.useOpenTasks.mockReturnValue(ok([{ id: "k", title: "Pay electricity bill", status: "todo", priority: "high", dueAt: "2026-12-21T12:30:00Z" }]));
   for (const h of [api.useCompleteTask, api.useCreateTransaction, api.useUpdateTransaction, api.useDeleteTransaction, api.useRestoreTransaction, api.useSetReceipt, api.useSetRepeat, api.useSaveBudget, api.useSaveProfile]) h.mockReturnValue(mutation());
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); localStorage.clear(); });
-const show = (ui: React.ReactElement, at = "/transactions") => render(<PrefsProvider><RowDraftsProvider><MemoryRouter initialEntries={[at]}>{ui}</MemoryRouter></RowDraftsProvider></PrefsProvider>);
+const show = (ui: React.ReactElement, at = "/transactions") => render(<QueryClientProvider client={new QueryClient()}><PrefsProvider><RowDraftsProvider><MemoryRouter initialEntries={[at]}>{ui}</MemoryRouter></RowDraftsProvider></PrefsProvider></QueryClientProvider>);
 
 describe("Home", () => {
   /** A sentence whose amounts sit in their own spans. */
@@ -375,6 +377,47 @@ describe("Loading, failed, empty and no matches", () => {
     expect(screen.getByRole("button", { name: /^Chai/ })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(list.refetch).toHaveBeenCalled();
+  });
+  it("offers the copy kept on this device when the month can't load", () => {
+    const show_ = vi.spyOn(lastCopy, "showCopy").mockReturnValue(true);
+    vi.spyOn(lastCopy, "copyTime").mockReturnValue("9:41 PM");
+    api.useTransactions.mockReturnValue(failed());
+    show(<Transactions />);
+    fireEvent.click(screen.getByRole("button", { name: "Show what loaded at 9:41 PM" }));
+    expect(show_).toHaveBeenCalled();
+    cleanup();
+    show(<Transactions />, "/transactions?month=2026-10"); // only this month is kept
+    expect(screen.queryByRole("button", { name: /Show what loaded/ })).toBeNull();
+    vi.restoreAllMocks();
+  });
+  it("Home says when its numbers are a copy", () => {
+    api.useBudget.mockReturnValue({ ...ok(budgetData()), isError: true, error: new Error("Failed to fetch"), dataUpdatedAt: Date.parse("2026-12-21T16:11:00Z") });
+    show(<Home />);
+    expect(screen.getByText("Couldn't refresh. This is what loaded at 9:41 PM.")).toBeTruthy();
+  });
+  it("searches every month on request, and opens a result in its own month", () => {
+    const old = tx({ id: "o", title: "Dentist", localDate: "2026-09-04", occurredAt: "2026-09-04T05:50:00Z" });
+    show(<Transactions />);
+    fireEvent.change(screen.getByLabelText("Search transactions"), { target: { value: "dentist" } });
+    expect(api.useSearchTransactions).toHaveBeenLastCalledWith(null);
+    api.useSearchTransactions.mockReturnValue(ok([old]));
+    fireEvent.click(screen.getByRole("button", { name: "Search all months" }));
+    expect(api.useSearchTransactions).toHaveBeenLastCalledWith({ text: "dentist", type: undefined, categoryId: undefined, source: undefined });
+    expect(screen.getByText("1 match in all months")).toBeTruthy();
+    api.useTransactions.mockReturnValue(ok([old]));
+    fireEvent.click(screen.getByRole("button", { name: /^Dentist/ }));
+    expect(screen.getByText("September 2026")).toBeTruthy();
+    expect((screen.getByLabelText("Title") as HTMLInputElement).value).toBe("Dentist");
+  });
+  it("Settings waits with shapes, and says what couldn't load", () => {
+    const at = () => show(<BudgetDraftProvider><Routes><Route path="/settings/:section?" element={<Settings />} /></Routes></BudgetDraftProvider>, "/settings/budget");
+    api.useBudget.mockReturnValue(waiting);
+    at();
+    expect(screen.getByText("Loading your budget")).toBeTruthy();
+    cleanup();
+    api.useBudget.mockReturnValue(failed());
+    at();
+    expect(screen.getByRole("heading", { name: "Couldn't load your budget" })).toBeTruthy();
   });
   it("an empty month offers the first expense", () => {
     api.useTransactions.mockReturnValue(ok([]));

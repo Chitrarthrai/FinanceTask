@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ZodError } from "zod";
 import { ApiError } from "../errors";
 import { makeFakeClient } from "../fakeClient";
-import { createTransaction, listTransactions, restoreTransaction, softDeleteTransaction, updateTransaction } from "./transactions";
+import { createTransaction, listTransactions, restoreTransaction, searchFilter, softDeleteTransaction, updateTransaction } from "./transactions";
 
 const input = {
   type: "expense" as const,
@@ -11,6 +11,17 @@ const input = {
   categoryId: null,
   occurredAt: "2026-12-05T10:00:00+05:30",
 };
+
+describe("searchFilter", () => {
+  it("looks in titles and notes, and in amounts when the text is one", () => {
+    expect(searchFilter("chai")).toBe('title.ilike."%chai%",notes.ilike."%chai%"');
+    expect(searchFilter("₹1,250.50")).toBe('title.ilike."%₹1,250.50%",notes.ilike."%₹1,250.50%",amount.eq.1250.5');
+  });
+  it("treats every special sign as plain text", () => {
+    // LIKE's own escapes first, then the quotes around the value
+    expect(searchFilter('50%_a"b,c)')).toBe('title.ilike."%50\\\\%\\\\_a\\"b,c)%",notes.ilike."%50\\\\%\\\\_a\\"b,c)%"');
+  });
+});
 
 describe("transactions queries", () => {
   it("rejects amount 0 with a zod error before any client call", async () => {

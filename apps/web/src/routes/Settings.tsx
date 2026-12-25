@@ -7,6 +7,7 @@ import { changesIn, parseBudget, toForm, type Form } from "../lib/budgetForm";
 import { useWide } from "../lib/useWide";
 import { Icon } from "../ui/Icon";
 import { Shell } from "../ui/Shell";
+import { LoadFailed, LoadingRows } from "../ui/States";
 import { DataSection, DevicesSection, PasswordSection, ProfileSection } from "./settings/Account";
 import { BudgetSection, CostsSection, type SaveState } from "./settings/Budget";
 import { card, Failure } from "./settings/parts";
@@ -135,7 +136,5 @@ function Menu({ unsaved }: { unsaved: boolean }) {
 }
 
 const Waiting = ({ query, what }: { query: { error: Error | null; refetch: () => unknown }; what: string }) => (
-  <div role={query.error ? "alert" : "status"} className="flex flex-col gap-3">
-    {query.error ? <><p>{`Couldn't load ${what}. ${errorText(query.error, "Check your connection.")}`}</p><button type="button" className="btn btn-outline self-start" onClick={() => void query.refetch()}>Try again</button></> : `Loading ${what}…`}
-  </div>
+  query.error ? <LoadFailed what={what} error={query.error} onRetry={() => void query.refetch()} className="" /> : <LoadingRows what={what} rows={4} className="" />
 );

@@ -35,6 +35,8 @@ import {
   createTransaction,
   listTransactions,
   restoreTransaction,
+  searchTransactions,
+  type TransactionSearch,
   softDeleteTransaction,
   updateTransaction,
 } from "./queries/transactions";
@@ -198,6 +200,13 @@ export function useTransactions(month: string): UseQueryResult<Transaction[]> {
     queryKey: ["transactions", month],
     queryFn: () => listTransactions(client, month),
   });
+}
+
+/** Looks through every month; `null` doesn't search. */
+export function useSearchTransactions(search: TransactionSearch | null): UseQueryResult<Transaction[]> {
+  const client = useApiClient();
+  // Under "transactions", so an edit or a delete refreshes it too.
+  return useQuery({ queryKey: ["transactions", "search", search], queryFn: () => searchTransactions(client, search!), enabled: search !== null });
 }
 
 type Snapshot = { month: string; prev: Transaction[] | undefined };

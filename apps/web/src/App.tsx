@@ -8,10 +8,11 @@ import { Login } from "./routes/Login";
 import { ResetPassword } from "./routes/ResetPassword";
 import { Settings } from "./routes/Settings";
 import { Transactions } from "./routes/Transactions";
+import { LoadingRows } from "./ui/States";
 
 export function App() {
   const session = useSession();
-  if (session.status === "loading") return <p role="status" className="p-6">Loading…</p>;
+  if (session.status === "loading") return <LoadingRows what="FinanceTask" className="mx-auto max-w-[760px] p-6" />;
   if (session.status === "signedOut") {
     return (
       <Routes>

@@ -1,5 +1,7 @@
 import { errorText } from "@financetask/core";
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
+import { copyTime, showCopy } from "../lib/lastCopy";
 import { Icon } from "./Icon";
 
 const SLOW = 8000;
@@ -24,15 +26,24 @@ export function LoadingRows({ what, rows = 6, className = "glass p-[18px]" }: { 
   );
 }
 
-export function LoadFailed({ what, error, onRetry }: { what: string; error: unknown; onRetry: () => void }) {
+export function LoadFailed({ what, error, onRetry, copy, className = "glass p-[22px] lg:p-9" }: { what: string; error: unknown; onRetry: () => void; /** Offer the copy kept on this device, if there is one. */ copy?: boolean; className?: string }) {
+  const time = copy ? copyTime() : null;
   return (
-    <div role="alert" className="glass flex flex-col items-start gap-3 p-[22px] lg:p-9">
+    <div role="alert" className={`flex flex-col items-start gap-3 ${className}`}>
       <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="var(--color-danger)" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><path d="M3 3l18 18M17.5 17.5H7a5 5 0 0 1-1-9.9M10 5.2A6 6 0 0 1 18 9a4 4 0 0 1 3 6.5" /></svg>
       <h2 className="font-display text-[22px] font-semibold">Couldn't load {what}</h2>
       <p className="max-w-[520px] text-small text-text2">Your data is safe, it just couldn't be reached. {errorText(error, "Check your connection and try again.")}</p>
-      <button type="button" className="btn" onClick={onRetry}>Try again</button>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="btn" onClick={onRetry}>Try again</button>
+        {time && <ShowCopy time={time} />}
+      </div>
     </div>
   );
+}
+
+function ShowCopy({ time }: { time: string }) {
+  const qc = useQueryClient();
+  return <button type="button" className="btn btn-outline" onClick={() => showCopy(qc)}>Show what loaded at {time}</button>;
 }
 
 /** Rows from earlier are still on screen, but the latest ones didn't arrive. */

@@ -1,8 +1,10 @@
 import { useMemo, useState } from "react";
 import { pocketSpendByCategory, useBudget, useCategories, useCompleteTask, useOpenTasks, useProfile, useTransactions, type BudgetData, type Transaction } from "@financetask/api";
 import { addDays, addMonthsClamped, budgetOn, dayTitle, daysInMonth, dueLabel, errorText, formatMoney, formatMoneyShort, greeting, heroView, longDate, monthName, monthTitle, nth, ranOutOn, shortDate, waitingBudget, weekdayDate, type HeroState, type LocalDate } from "@financetask/core";
+import { useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { categoryColor, quoted } from "../lib/format";
+import { isCopy, loadedAt } from "../lib/lastCopy";
 import { usePrefs } from "../lib/prefs";
 import { useKeys } from "../lib/useKeys";
 import { useWide } from "../lib/useWide";
@@ -12,7 +14,7 @@ import { Notice } from "../ui/Notice";
 import { Orb } from "../ui/Orb";
 import { Rolling } from "../ui/Rolling";
 import { Shell } from "../ui/Shell";
-import { LoadFailed, LoadingRows } from "../ui/States";
+import { LoadFailed, LoadingRows, Stale } from "../ui/States";
 import { Timeline } from "../ui/Timeline";
 import { TransactionPanel } from "../ui/TransactionPanel";
 import { TransactionRow } from "../ui/TransactionRow";
@@ -24,6 +26,7 @@ const TIP_TONE: Record<HeroState, string> = { normal: "text-success", warm: "tex
 const PRIORITY = { low: "var(--color-success)", medium: "var(--color-text2)", high: "var(--color-warning)", urgent: "var(--color-danger)" };
 
 export function Home() {
+  const qc = useQueryClient();
   const budget = useBudget();
   const profile = useProfile();
   const [adding, setAdding] = useState(false);
@@ -51,8 +54,9 @@ export function Home() {
     <Shell kicker={past && wide ? "Viewing a past day" : b && longDate(b.today)} title={past && wide ? `Home · ${weekdayDate(past)}` : setup && wide ? "Home" : first ? `${hello}, ${first}` : hello} home={!past}
       actions={wide && b && !past && !setup && <Link to="/transactions" className="glass flex h-11 items-center px-4 text-[13px] font-semibold" style={{ borderRadius: 999 }}>{monthTitle(b.today.slice(0, 7))}</Link>}
       onAdd={() => setAdding(true)}>
+      {b && (budget.isError || isCopy(budget.dataUpdatedAt)) && <Stale time={budget.dataUpdatedAt ? loadedAt(budget.dataUpdatedAt, b.timezone) : null} onRetry={() => void qc.invalidateQueries()} />}
       {budget.isError && !b ? (
-        <LoadFailed what="your budget" error={budget.error} onRetry={() => void budget.refetch()} />
+        <LoadFailed what="your budget" error={budget.error} onRetry={() => void budget.refetch()} copy />
       ) : b && setup ? (
         <NewUser name={first} onAdd={() => (wide ? navigate("/transactions", { state: { add: "expense" } }) : setAdding(true))} />
       ) : b ? (

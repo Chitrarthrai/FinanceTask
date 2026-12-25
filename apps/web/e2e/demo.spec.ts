@@ -33,3 +33,20 @@ for (const width of [390, 1440]) {
     }
   });
 }
+
+test("without internet the app still opens, and offers what it loaded last", async ({ page, context }) => {
+  test.setTimeout(60_000);
+  await page.goto("/login?demo=1");
+  const left = page.getByTestId("hero-remaining");
+  await expect(left).toHaveText(/₹[\d,]+\.\d{2}/);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await expect.poll(() => page.evaluate(() => Object.values(localStorage).some((v) => v.includes('"transactions"')))).toBe(true);
+  await page.waitForTimeout(1000); // the number rolls in
+  const before = await left.innerText();
+  await context.setOffline(true);
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Show what loaded at / }).click({ timeout: 40_000 });
+  await expect(page.getByText(/^Couldn't refresh\. This is what loaded at /)).toBeVisible();
+  await expect.poll(() => left.innerText()).toBe(before);
+  await context.setOffline(false);
+});

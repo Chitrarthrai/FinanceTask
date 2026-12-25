@@ -1,4 +1,4 @@
-import { monthRange, TransactionInputSchema, fromMinor, type TransactionInput } from "@financetask/core";
+import { monthRange, parseAmount, TransactionInputSchema, fromMinor, type TransactionInput } from "@financetask/core";
 import type { ApiClient } from "../client";
 import type { Database } from "../database.types";
 import { ApiError, unwrap } from "../errors";
@@ -14,6 +14,27 @@ export async function listTransactions(client: ApiClient, month: string): Promis
     .is("deleted_at", null)
     .order("occurred_at", { ascending: false });
   return unwrap(res).map(toTransaction);
+}
+
+export interface TransactionSearch { text: string; type?: Transaction["type"]; /** `null`: without a category. */ categoryId?: string | null; source?: Transaction["source"] }
+
+/** The search as PostgREST reads it. Special signs in the text are searched for, not obeyed. */
+export function searchFilter(text: string): string {
+  const like = text.trim().replace(/[\\%_]/g, "\\$&");
+  const value = `"%${like.replace(/[\\"]/g, "\\$&")}%"`;
+  const amount = parseAmount(text.replace(/₹/g, ""));
+  return [`title.ilike.${value}`, `notes.ilike.${value}`, ...(amount === null ? [] : [`amount.eq.${fromMinor(amount)}`])].join(",");
+}
+
+export const SEARCH_LIMIT = 50;
+
+/** Newest first, from every month. */
+export async function searchTransactions(client: ApiClient, { text, type, categoryId, source }: TransactionSearch): Promise<Transaction[]> {
+  let q = client.from("transactions").select("*").is("deleted_at", null).neq("review_status", "rejected").or(searchFilter(text));
+  if (type) q = q.eq("type", type);
+  if (source) q = q.eq("source", source);
+  if (categoryId !== undefined) q = categoryId === null ? q.is("category_id", null) : q.eq("category_id", categoryId);
+  return unwrap(await q.order("occurred_at", { ascending: false }).limit(SEARCH_LIMIT)).map(toTransaction);
 }
 
 // local_date is required by the generated Insert type, but the

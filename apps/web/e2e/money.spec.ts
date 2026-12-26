@@ -56,3 +56,53 @@ for (const width of [320, 390, 768, 1024, 1440]) {
     await expect(card.getByText(/Not added\. Check your connection/)).toBeVisible();
   });
 }
+
+for (const width of [320, 390, 768, 1024, 1440]) {
+  test(`Repeats fits ${width}px, and changes, pauses and stops`, async ({ page, context }) => {
+    // The demo's own repeats, changed only in this browser.
+    let rows: Record<string, unknown>[] | null = null;
+    await context.route(/rest\/v1\/recurring_rules/, async (r) => {
+      const q = r.request(), url = new URL(q.url());
+      try {
+        rows ??= (await (await r.fetch({ method: "GET", url: `${url.origin}${url.pathname}?select=*`, postData: undefined })).json()) as Record<string, unknown>[];
+        if (q.method() === "GET") return await r.fulfill({ json: rows.filter((x) => !x.end_date), headers: { "access-control-allow-origin": "*" } });
+        if (q.method() !== "PATCH") return await r.fallback();
+        const row = rows.find((x) => `eq.${String(x.id)}` === url.searchParams.get("id"))!;
+        Object.assign(row, q.postDataJSON());
+        await r.fulfill({ json: [row], headers: { "access-control-allow-origin": "*" } });
+      } catch { /* the page moved on */ }
+    });
+    await page.setViewportSize({ width, height: 900 });
+    const shot = async (name: string) => { if (process.env.SHOTS) for (const colorScheme of ["dark", "light"] as const) { await page.emulateMedia({ colorScheme }); await page.screenshot({ path: `${process.env.SHOTS}/${name}-${width}-${colorScheme}.png`, fullPage: true }); } };
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: "Bills coming up" })).toBeVisible();
+    await expect(page.getByText("Loading your bills")).toHaveCount(0);
+    expect(await over(page)).toBeLessThanOrEqual(0);
+    await shot("home");
+    await page.goto("/transactions");
+    await page.getByRole("link", { name: /^Repeats/ }).click();
+    const list = page.getByRole("region", { name: "Repeats" });
+    const change = list.getByRole("button", { name: /^Change / }).first();
+    const name = (await change.getAttribute("aria-label"))!.slice(7);
+    expect(await over(page)).toBeLessThanOrEqual(0);
+    await shot("repeats");
+    await change.click();
+    await page.getByLabel("Amount", { exact: true }).fill("123.45");
+    await expect(page.getByText(/● Changed · was/)).toBeVisible();
+    expect(await over(page)).toBeLessThanOrEqual(0);
+    await shot("repeats-change");
+    await page.getByRole("button", { name: "Save change" }).click();
+    await expect(list.getByText("123.45").first()).toBeVisible();
+    await page.getByRole("button", { name: /Undo/ }).click();
+    await expect(list.getByText("123.45")).toHaveCount(0);
+    await list.getByRole("button", { name: `Pause ${name}` }).click();
+    await expect(list.getByRole("button", { name: `Resume ${name}` })).toBeVisible();
+    await list.getByRole("button", { name: `Resume ${name}` }).click();
+    await list.getByRole("button", { name: `Stop ${name}` }).click();
+    await shot("repeats-stop");
+    await page.getByRole("button", { name: "Stop repeating" }).click();
+    await expect(page.getByRole("button", { name: `Stop ${name}` })).toHaveCount(0);
+    await page.getByRole("button", { name: /Undo/ }).click();
+    await expect(page.getByRole("button", { name: `Stop ${name}` })).toBeVisible();
+  });
+}

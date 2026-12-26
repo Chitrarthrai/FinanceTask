@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { fromLocalDateTime, isDueDate } from "./dates";
 import { dueLabel } from "./labels";
 import { calendarDays, dueParts, dueText, groupTasks, matchesDue, NO_TIME, toDue } from "./tasks";
 
@@ -52,4 +53,11 @@ it("a calendar page is whole weeks around the month", () => {
   expect([dec[0], dec.at(-1), dec.length]).toEqual(["2026-11-30", "2027-01-03", 35]);
   expect(calendarDays("2027-02").length).toBe(28); // starts on a Monday and ends on a Sunday
   expect(calendarDays("2026-12", 0)[0]).toBe("2026-11-29");
+});
+it("a mistyped year is refused, and one that got stored still shows", () => {
+  expect(["0202-01-05", "0027-01-05", "1999-12-31", "2101-01-01", "12027-01-05", "2026-02-30", ""].map(isDueDate)).toEqual(Array(7).fill(false));
+  expect(isDueDate("2027-01-05")).toBe(true);
+  const stored = fromLocalDateTime("0202-01-05", "10:00", "Asia/Kolkata");
+  expect(dueText(stored, "Asia/Kolkata", "2026-12-26")).toMatch(/days late$/);
+  expect(groupTasks([{ dueAt: stored }], "Asia/Kolkata", "2026-12-26").overdue).toHaveLength(1);
 });

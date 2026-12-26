@@ -173,6 +173,8 @@ export interface Task {
   updatedAt: string;
   /** The task this one follows: the one before in a series, or the one it was rescheduled from. */
   followsId: string | null;
+  /** The day a repeating task counts from: one from the 31st goes back to the 31st after a short month. */
+  seriesAnchor: string | null;
 }
 export const toTask = (r: Tables["tasks"]["Row"]): Task => ({
   id: r.id,
@@ -189,6 +191,7 @@ export const toTask = (r: Tables["tasks"]["Row"]): Task => ({
   completedAt: r.completed_at,
   updatedAt: r.updated_at,
   followsId: r.repeats_task_id,
+  seriesAnchor: r.series_anchor,
 });
 
 export interface Profile {

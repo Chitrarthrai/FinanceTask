@@ -2,6 +2,7 @@ import { Fragment, useId, useRef, useState, type FormEvent, type ReactNode } fro
 import { lineCategory, useCategories, useTransactions, type BudgetData } from "@financetask/api";
 import { amountAdvice, budgetOn, costStatus, formatMoney, formatMoneyShort, monthlyShare, monthName, nearDate, nth, parseAmount, planAfter, shortDate, type BudgetLine, type BudgetSettings, type LocalDate } from "@financetask/core";
 import { Link } from "react-router-dom";
+import { useLeaveWarning } from "../../lib/useLeaveWarning";
 import { changesIn, lineChanged, parseBudget, plain, type CostKind, type Form, type Line } from "../../lib/budgetForm";
 import { symbolOf } from "../../ui/entry";
 import { Icon } from "../../ui/Icon";
@@ -237,6 +238,7 @@ export function CostsSection({ kind, b, form, change, state }: Props & { kind: C
           ? <CostCard key={open === "new" ? "new" : open.key} line={open === "new" ? null : open} words={w} sign={symbolOf(b.currency)} today={b.today} taken={[...form.fixed, ...form.variable].filter((l) => !l.removed && (open === "new" || l.key !== open.key)).map((l) => l.name.trim().toLowerCase())} short={(m) => formatMoneyShort(m, b.currency)} onCancel={close} onKeep={(edit) => { put(open === "new" ? { key: `new-${added++}`, ...edit } : { ...open, ...edit }); close(); }} />
           : <button ref={opener} type="button" className="btn btn-outline min-h-11! self-start" onClick={() => setOpen("new")}><Icon name="plus" size={18} />Add a {w.one}</button>}
       </fieldset>
+      {kind === "fixed" && <p className="text-caption text-text2">These are held back from your money, not added as payments. <Link className="link text-caption!" to="/repeats">See what adds itself</Link></p>}
       <p className="text-caption text-text2">Adding, changing or removing waits for Save in Budget, like every other budget number.{waiting > 0 && <> <Link className="link text-caption!" to="/settings/budget">Review and save</Link></>}</p>
       {lines.some((l) => l.was) && <p className="text-caption text-text2">“Paid” comes from this month's expenses in the category with the same name as the cost.</p>}
     </>
@@ -251,6 +253,7 @@ function CostCard({ line, words, sign, today, taken, short, onKeep, onCancel }: 
   const [yearly, setYearly] = useState(line?.yearly ?? false);
   const [day, setDay] = useState(line?.day);
   const [month, setMonth] = useState(line?.month ?? Number(today.slice(5, 7)));
+  useLeaveWarning(name !== (line?.name ?? "") || amount !== (line?.amount ?? "") || yearly !== (line?.yearly ?? false) || day !== line?.day || month !== (line?.month ?? Number(today.slice(5, 7))));
   const share = yearly ? parseAmount(amount) : null;
   // A yearly cost needs its date: that is the month it is paid in.
   const dueDay = yearly ? Math.min(day ?? Number(today.slice(8)), daysIn(month)) : day;

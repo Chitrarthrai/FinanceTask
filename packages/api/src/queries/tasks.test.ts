@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import type { ApiClient } from "../client";
-import { createTask, markNotDone, updateTask } from "./tasks";
+import { createTask, markNotDone, statusOf, updateTask } from "./tasks";
 
 const row = { id: "9b2f7a52-52a0-4a3b-8f0a-0d8c5d1d2e10", title: "Gym", status: "not_done", priority: "low", due_at: null, tags: [], repeat: "none" };
 /** Records each request: table, verb, body and filters. */
@@ -45,6 +45,16 @@ it("not done with a new date keeps the old one and adds one that follows it, onc
   await markNotDone(client, "u1", task, "No time", "2026-12-22T01:30:00Z");
   expect(calls[0]).toMatchObject({ verb: "update", id: row.id, body: { status: "not_done", not_done_reason: "No time" } });
   expect(calls[1]).toMatchObject({ verb: "upsert", body: { user_id: "u1", title: "Gym", description: "Legs", due_at: "2026-12-22T01:30:00Z", remind_minutes_before: 60, tags: ["health"], repeats_task_id: row.id }, o: { onConflict: "user_id,repeats_task_id", ignoreDuplicates: true } });
+});
+it("a new day that can't be saved puts the task back, or says what did happen", async () => {
+  const task = { id: row.id, title: "Gym", status: "done", completedAt: "2026-12-19T05:00:00Z", notDoneReason: null, repeat: "none", tags: [] } as never;
+  const down = { error: { message: "down", code: "500" } };
+  const back = fake([{ data: [row] }, down, { data: [row] }]);
+  await expect(markNotDone(back.client, "u1", task, "No time", "2026-12-22T01:30:00Z")).rejects.toThrow("down");
+  expect(back.calls[2]).toMatchObject({ verb: "update", body: { status: "done", completed_at: "2026-12-19T05:00:00Z" } });
+  const stuck = fake([{ data: [row] }, down, down]);
+  await expect(markNotDone(stuck.client, "u1", task, "No time", "2026-12-22T01:30:00Z")).rejects.toMatchObject({ plain: true });
+  expect(statusOf({ status: "todo", notDoneReason: null, completedAt: null })).toEqual({ status: "todo" });
 });
 it("without a new date, or when the task repeats by itself, nothing is added", async () => {
   const { client, calls } = fake([{ data: [row] }, { data: [row] }]);

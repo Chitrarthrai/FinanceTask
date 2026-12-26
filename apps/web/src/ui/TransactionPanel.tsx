@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent 
 import { useCategories, useCreateTransaction, useRepeats, useSetRepeat, useTransactions, useUpdateTransaction, type Transaction } from "@financetask/api";
 import { clock, errorText, formatMoney, fromMinor, guessCategory, nearDate, nextOccurrence, parseAmount, PAYMENT_METHODS, paymentLabel, shortDate, toLocalDate, toLocalTime, type CurrencyCode, type Frequency, type LocalDate } from "@financetask/core";
 import { dayName, forType, ordinal, symbolOf, toInput, type Draft, type Fields } from "./entry";
+import { Link } from "react-router-dom";
 import { Icon } from "./Icon";
 import { CategoryChips, PickSelect, PickTime, TypeSwitch } from "./Pick";
 import { ReceiptSlot } from "./Receipt";
@@ -201,7 +202,7 @@ export function TransactionPanel({ editing, draft, kept, inline, defaultDate, cu
             <option value="yearly">Every year on {shortDate(v.date)}</option>
           </select>
         </label>
-        {next && <span className="text-caption text-text2">Next on {nearDate(next, today)}.{every === current ? " Changes here don't change what the repeat adds." : ""}</span>}
+        {next && <span className="text-caption text-text2">Next on {nearDate(next, today)}.{every === current ? " Changes here don't change what the repeat adds." : ""}{rule && <> <Link className="link text-caption!" to="/repeats" state={{ repeat: rule.id }}>Manage this repeat</Link></>}</span>}
       </div>
       {editing && <label className="label">Notes<textarea className="field" rows={2} maxLength={500} placeholder="Optional" value={v.notes} onChange={(e) => set({ notes: e.target.value })} /></label>}
 

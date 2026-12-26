@@ -31,7 +31,7 @@ import type { Category, Profile, Task, Transaction } from "./mappers";
 import { fetchBudgetInputs, saveBudgetSettings } from "./queries/budget";
 import { saveProfile, type ProfileInput } from "./queries/account";
 import { replaceReceipt } from "./queries/receipts";
-import { listRepeats, startRepeat, stopRepeat, type Repeat } from "./queries/recurring";
+import { changeRepeat, listRepeats, startRepeat, stopRepeat, type Repeat, type RepeatChange } from "./queries/recurring";
 import { createTask, listTasks, listTasksDue, markNotDone, setTaskDeleted, updateTask, type TaskPatch } from "./queries/tasks";
 import { countInCategory, createCategory, deleteCategory, updateCategory, type AfterDelete } from "./queries/categories";
 import { decide, findTwins, listPayees, listWaiting, rememberPayee, undecide, type Payee, type Waiting } from "./queries/review";
@@ -166,7 +166,17 @@ export function useRepeats(): UseQueryResult<Repeat[]> {
   return useQuery({ queryKey: ["repeats"], queryFn: () => listRepeats(client) });
 }
 
-/** Starts, restarts or changes how often a transaction repeats; `every: null` pauses it. Safe to retry. */
+/** Pauses, resumes or changes a repeat (`change`), or stops it for good (`null`). */
+export function useChangeRepeat() {
+  const client = useApiClient();
+  const qc = useQueryClient();
+  return useMutation<void, Error, { repeat: Repeat; change: RepeatChange | null; today: LocalDate }>({
+    mutationFn: ({ repeat, change, today }) => (change ? changeRepeat(client, repeat, change) : stopRepeat(client, repeat, today)),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ["repeats"] }); },
+  });
+}
+
+/** Starts, restarts or changes how often a transaction repeats; `every: null` stops it. Safe to retry. */
 export function useSetRepeat() {
   const client = useApiClient();
   const qc = useQueryClient();
@@ -174,7 +184,7 @@ export function useSetRepeat() {
   return useMutation<void, Error, Vars>({
     mutationFn: async ({ tx, input, date, today, every }) => {
       if (every) await startRepeat(client, await currentUserId(client), tx, input, date, today, every);
-      else if (tx.recurringRuleId) await stopRepeat(client, tx.recurringRuleId);
+      else if (tx.recurringRuleId) await stopRepeat(client, { id: tx.recurringRuleId, anchorDate: date }, today);
     },
     onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: ["repeats"] }), qc.invalidateQueries({ queryKey: ["transactions"] })]),
   });

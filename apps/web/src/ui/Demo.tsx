@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 import { useBudgetDraft } from "../lib/budgetDraft";
 import { keptDemo, storedUser, type Demo } from "../lib/lastCopy";
 import { leaveForAccount } from "../lib/leaving";
+import { anyUnsaved } from "../lib/useLeaveWarning";
 import { useRowDrafts } from "../lib/rowDrafts";
 import { Icon } from "./Icon";
 
@@ -44,7 +45,7 @@ function CreateAccount() {
   );
   return (
     <>
-      <button type="button" className="btn min-h-11!" disabled={state.busy} onClick={() => (budget || Object.keys(rows).length > 0 ? setState({ asking: true }) : void start())}>{state.busy ? "Leaving the demo…" : "Create free account"}</button>
+      <button type="button" className="btn min-h-11!" disabled={state.busy} onClick={() => (budget || Object.keys(rows).length > 0 || anyUnsaved() ? setState({ asking: true }) : void start())}>{state.busy ? "Leaving the demo…" : "Create free account"}</button>
       {state.error && <span role="alert" className="basis-full text-caption text-danger">Couldn't leave the demo. {state.error}</span>}
     </>
   );

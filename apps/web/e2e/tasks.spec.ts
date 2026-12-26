@@ -18,7 +18,7 @@ async function privateTasks(context: BrowserContext) {
       if (q.method() === "PATCH") {
         const row = rows.find((t) => `eq.${t.id}` === url.searchParams.get("id"))!;
         Object.assign(row, q.postDataJSON(), { updated_at: now });
-        row.completed_at = row.status === "done" ? now : null;
+        row.completed_at = row.status === "done" ? (q.postDataJSON() as Row).completed_at ?? now : null;
         return await json([row]);
       }
       const from = url.searchParams.getAll("due_at").find((v) => v.startsWith("gte."))?.slice(4);
@@ -44,7 +44,8 @@ test("tasks: add, drag, reschedule, delete and undo across pages", async ({ page
   const todo = page.getByRole("region", { name: "To do" }), doing = page.getByRole("region", { name: "In progress" });
   await todo.getByText("Call Riya").dragTo(doing);
   await expect(doing.getByText("Call Riya")).toBeVisible();
-  await page.getByLabel("Move “Call Riya” to").selectOption("not_done");
+  await page.getByRole("button", { name: "Move “Call Riya”" }).click();
+  await page.getByRole("menuitem", { name: "Not done…" }).click();
   await page.getByText("No time", { exact: true }).last().click();
   await page.getByRole("button", { name: "Save & reschedule" }).click();
   await expect(page.getByRole("region", { name: "Not done" }).getByText(/rescheduled to/)).toBeVisible();
@@ -55,6 +56,59 @@ test("tasks: add, drag, reschedule, delete and undo across pages", async ({ page
   await page.getByRole("button", { name: /Undo/ }).click();
   await page.getByRole("link", { name: "Tasks" }).first().click();
   await expect(todo.getByText("Call Riya")).toBeVisible();
+});
+
+test("tasks: a typed date, the keyboard, and the panel beside the board", async ({ page }) => {
+  const sent: Record<string, unknown>[] = [];
+  page.on("request", (r) => { if (r.method() === "PATCH" && r.url().includes("/tasks")) sent.push(r.postDataJSON() as Record<string, unknown>); });
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.goto("/tasks?view=board");
+  const card = page.getByRole("region", { name: "To do" }).getByRole("article").first().getByRole("button").first();
+  await card.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: "Edit task" })).toBeFocused();
+  // Beside the panel, a title keeps room for words.
+  for (const c of await page.getByRole("article").all()) expect((await c.boundingBox())!.width).toBeGreaterThan(190);
+  await page.getByLabel("Due date").focus();
+  await page.keyboard.type("05012027", { delay: 60 });
+  await expect(page.getByText("✓ Saved")).toBeVisible();
+  const due = await page.getByLabel("Due date").inputValue();
+  expect(["2027-01-05", "2027-05-01"]).toContain(due); // the field's order follows the browser's language
+  expect(sent.every((p) => !p.due_at || String(p.due_at) > "2026"), JSON.stringify(sent)).toBe(true);
+  sent.length = 0;
+  await page.getByLabel("Title").focus(); // so the date starts at its first part again
+  await page.getByLabel("Due date").focus();
+  await page.keyboard.press("Backspace");
+  await page.waitForTimeout(1000);
+  expect(sent).toEqual([]);
+  await page.keyboard.type("02");
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0]).not.toHaveProperty("repeat");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("complementary", { name: "Edit task" })).toHaveCount(0);
+  expect(await page.evaluate(() => document.activeElement?.closest("[data-task]") !== null)).toBe(true);
+  // From To do to Done with the keyboard alone, with focus staying on the task.
+  const move = page.getByRole("region", { name: "In progress" }).getByRole("button", { name: /^Move/ }).first();
+  const name = (await move.getAttribute("aria-label"))!;
+  await move.focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ArrowDown");
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/move-menu.png` });
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("region", { name: "Done", exact: true }).getByRole("button", { name })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.activeElement?.closest("[data-task]")?.textContent ?? document.activeElement?.tagName)).toContain(name.slice(6, -1));
+});
+
+test("tasks: typing on while one is being added loses nothing", async ({ page, context }) => {
+  await context.route(/rest\/v1\/tasks/, async (r) => { if (r.request().method() === "POST") await new Promise((ok) => setTimeout(ok, 600)); await r.fallback(); });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/tasks");
+  await page.getByRole("button", { name: "+ New task" }).click();
+  await page.keyboard.type("Pay rent\nBuy milk\nCall mum", { delay: 40 });
+  await expect(page.getByLabel("Title")).toHaveValue("Call mum");
+  const todo = page.getByRole("region", { name: "To do" });
+  await expect(todo.getByText("Pay rent")).toBeVisible();
+  await expect(todo.getByText("Buy milk")).toBeVisible();
 });
 
 for (const width of [320, 390, 768, 1024, 1440]) {

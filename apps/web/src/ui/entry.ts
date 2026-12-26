@@ -1,5 +1,5 @@
 import type { Category, Transaction } from "@financetask/api";
-import { amountAdvice, fromLocalDateTime, nth, parseAmount, shortDate, toLocalDate, toLocalTime, type LocalDate, type TransactionInput } from "@financetask/core";
+import { amountAdvice, fromLocalDateTime, isDueDate, nth, parseAmount, shortDate, toLocalDate, toLocalTime, type LocalDate, type TransactionInput } from "@financetask/core";
 
 export interface Draft { amount: number; title: string }
 export type EntryType = Transaction["type"];
@@ -20,7 +20,7 @@ export function toInput(f: Fields, today: LocalDate, timeZone: string, original?
   const wrong = {
     amount: amount !== null ? undefined : `${amountAdvice(f.amount)} Nothing was saved.`,
     title: f.title.trim() ? undefined : "Say what it was",
-    date: !untouched && f.date > today ? "Pick today or an earlier day" : undefined,
+    date: !untouched && f.date > today ? "Pick today or an earlier day" : !untouched && !isDueDate(f.date) ? "Check the year" : undefined,
   };
   if (amount === null || wrong.title || wrong.date) return wrong;
   return {

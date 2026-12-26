@@ -1,12 +1,13 @@
 import { useMemo, useState } from "react";
-import { pocketSpendByCategory, useBudget, useCategories, useOpenTasks, useProfile, useTransactions, useUpdateTask, type BudgetData, type Task, type Transaction } from "@financetask/api";
-import { addDays, addMonthsClamped, budgetOn, dayTitle, daysInMonth, dueLabel, errorText, formatMoney, formatMoneyShort, greeting, heroView, longDate, monthName, monthTitle, nth, ranOutOn, shortDate, waitingBudget, weekdayDate, type HeroState, type LocalDate } from "@financetask/core";
+import { lineCategory, pocketSpendByCategory, statusOf, useBudget, useCategories, useOpenTasks, useProfile, useRepeats, useTransactions, useUpdateTask, type BudgetData, type Task, type Transaction } from "@financetask/api";
+import { addDays, addMonthsClamped, billsAhead, budgetOn, dayTitle, daysInMonth, dueLabel, errorText, formatMoney, formatMoneyShort, greeting, heroView, longDate, monthName, monthTitle, nth, ranOutOn, settingsOn, shortDate, waitingBudget, weekdayDate, type HeroState, type LocalDate } from "@financetask/core";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { categoryColor, quoted } from "../lib/format";
 import { isCopy, loadedAt } from "../lib/lastCopy";
 import { usePrefs } from "../lib/prefs";
 import { useKeys } from "../lib/useKeys";
+import { useTaskEdits } from "../lib/taskEdits";
 import { useUndo } from "../lib/undo";
 import { useOnline } from "../lib/useOnline";
 import { useWide } from "../lib/useWide";
@@ -95,6 +96,7 @@ function Dashboard({ b, past, onPick }: { b: BudgetData; past?: LocalDate; onPic
             <Income b={b} />
             <Tile label="Emergency fund" value={formatMoneyShort(b.emergencyRemaining, b.currency)} note={b.emergencyUsed > 0 ? `${formatMoneyShort(b.emergencyUsed, b.currency)} used this month` : b.emergencyRemaining === 0 ? "Nothing set aside yet" : "Untouched · used only if pocket money runs out"} />
             <WhereItWent b={b} />
+            <BillsAhead b={b} />
             <NextUp b={b} />
             <Recent b={b} />
           </>
@@ -217,8 +219,7 @@ function Income({ b }: { b: BudgetData }) {
   return <Tile label="Income this month" value={income ? formatMoneyShort(income.reduce((s, t) => s + t.amount, 0), b.currency) : "—"} note={note} />;
 }
 
-// Three in a row need a wide screen; below that, names would be cut to a few letters.
-const card = "glass col-span-2 flex flex-col p-5 lg:col-span-6 xl:col-span-4";
+const card = "glass col-span-2 flex flex-col p-5 lg:col-span-6";
 const Head = ({ title, to, link }: { title: string; to?: string; link?: string }) => (
   <div className="flex min-h-9 items-center justify-between"><h2 className="font-semibold">{title}</h2>{to && <Link className="link" to={to}>{link}</Link>}</div>
 );
@@ -258,8 +259,48 @@ function WhereItWent({ b }: { b: BudgetData }) {
   );
 }
 
+function BillsAhead({ b }: { b: BudgetData }) {
+  const transactions = useTransactions(b.today.slice(0, 7));
+  const categories = useCategories();
+  const repeats = useRepeats();
+  const { fixed, variable } = settingsOn(b.plan, b.today);
+  const bills = useMemo(() => {
+    if (!transactions.data || !categories.data || !repeats.data) return null;
+    const filed = [...fixed, ...variable].map((line) => lineCategory(line, categories.data)?.id ?? null);
+    const costs = [...fixed.map((line) => ({ line, estimate: false })), ...variable.map((line) => ({ line, estimate: true }))].map((c, i) => {
+      const id = filed[i];
+      // Two costs in one category can't tell whose payment it was.
+      const own = id !== null && filed.filter((x) => x === id).length === 1;
+      return { ...c, categoryId: id, payments: own ? transactions.data.filter((t) => t.categoryId === id && t.type === "expense" && t.reviewStatus === "approved" && t.localDate <= b.today) : null };
+    });
+    return billsAhead(costs, repeats.data.flatMap((r) => (r.active && r.type === "expense" && r.frequency !== "none" ? [{ ...r, frequency: r.frequency }] : [])), b.today);
+  }, [transactions.data, categories.data, repeats.data, fixed, variable, b.today]);
+  const color = (id: string | null) => categoryColor(categories.data?.find((c) => c.id === id)?.color ?? null);
+  const failed = [transactions, categories, repeats].some((q) => q.isError && !q.data);
+  return (
+    <section className={card}>
+      <Head title="Bills coming up" to="/repeats" link="Repeats" />
+      {!bills && failed ? <Note>Couldn't load your bills.</Note> : !bills ? <Wait what="your bills" /> : bills.length === 0 ? <Note>Nothing due in the next month. <Link className="link" to="/settings/costs">Add rent or a bill</Link> to see it here.</Note> : (
+        <>
+          <ul>
+            {bills.slice(0, 4).map((x) => (
+              <li key={x.key} className="flex min-h-[52px] items-center gap-3 border-t border-border">
+                <span className="bead size-7" style={{ "--c": color(x.categoryId) } as React.CSSProperties} aria-hidden="true" />
+                <span className="flex min-w-0 flex-1 flex-col"><span className="truncate text-small font-medium">{x.name}</span><span className={`text-caption ${x.late ? "text-warning" : "text-muted"}`}>{x.note}</span></span>
+                <span className="num amt text-small font-semibold">{formatMoneyShort(x.amount, b.currency)}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-auto pt-2 text-caption text-text2">{bills.length > 4 && `${bills.length - 4} more after these. `}What your budget holds back is already out of today's amount.</p>
+        </>
+      )}
+    </section>
+  );
+}
+
 function NextUp({ b }: { b: BudgetData }) {
   const tasks = useOpenTasks(3);
+  const { shown } = useTaskEdits();
   const complete = useUpdateTask();
   const undo = useUndo();
   const navigate = useNavigate();
@@ -267,13 +308,13 @@ function NextUp({ b }: { b: BudgetData }) {
   const finish = async (t: Task) => {
     try {
       await complete.mutateAsync({ id: t.id, patch: { status: "done" } });
-      undo.offer({ title: `Done: “${t.title}”`, detail: t.repeat === "none" ? "It's off your list" : "The next one is on your list", run: async () => { await complete.mutateAsync({ id: t.id, patch: { status: t.status } }); } });
+      undo.offer({ title: `Done: “${t.title}”`, detail: t.repeat === "none" ? "It's off your list" : "The next one is on your list", run: async () => { await complete.mutateAsync({ id: t.id, patch: statusOf(t) }); } });
     } catch { /* shown below */ }
   };
   return (
     <section className={card}>
       <Head title="Next up" to="/tasks" link="Tasks" />
-      {tasks.isError && !tasks.data ? <Note>Couldn't load your tasks.</Note> : !tasks.data ? <Wait what="your tasks" /> : tasks.data.length === 0 ? <Note>Nothing waiting. Enjoy it.</Note> : tasks.data.map((t) => (
+      {tasks.isError && !tasks.data ? <Note>Couldn't load your tasks.</Note> : !tasks.data ? <Wait what="your tasks" /> : tasks.data.length === 0 ? <Note>Nothing waiting. Enjoy it.</Note> : tasks.data.map(shown).map((t) => (
         <div key={t.id} className="flex min-h-[60px] items-center gap-1 border-t border-border">
           <button type="button" className="round -ml-3" aria-label={`Mark "${t.title}" done`} disabled={busy !== null} onClick={() => void finish(t)}>
             <span className={`grid size-5 place-items-center rounded-[7px] border-2 border-borderStrong ${busy === t.id ? "bg-primary text-primaryOn" : ""}`}>
@@ -298,7 +339,7 @@ function Recent({ b }: { b: BudgetData }) {
   const transactions = useTransactions(b.today.slice(0, 7));
   const categories = useCategories();
   return (
-    <section className={card.replace("lg:col-span-6", "lg:col-span-12")}>
+    <section className={card}>
       <Head title="Recent" to="/transactions" link="Transactions" />
       {transactions.isError && !transactions.data ? <Note>Couldn't load your transactions.</Note> : !transactions.data ? <Wait what="your transactions" /> : transactions.data.length === 0 ? <Note>Nothing logged this month yet.</Note> : transactions.data.slice(0, 5).map((t) => (
         <TransactionRow key={t.id} t={t} category={categories.data?.find((c) => c.id === t.categoryId)} currency={b.currency} timeZone={b.timezone} when={t.localDate === b.today ? undefined : dayTitle(t.localDate, b.today).split(" · ")[0]} />

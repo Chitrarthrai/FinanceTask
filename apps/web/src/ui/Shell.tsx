@@ -8,13 +8,17 @@ import { useWide } from "../lib/useWide";
 import { Brand } from "./Brand";
 import { CommandBar } from "./CommandBar";
 import { Icon } from "./Icon";
-import { DOCK, MONEY, PAGES, type Page } from "./pages";
+import { TasksWaiting } from "./TasksWaiting";
+import { DOCK, MONEY, PAGES, RAIL, type Page } from "./pages";
 
 export const Aurora = () => <div className="aurora" aria-hidden="true" />;
 
+/** The page, or the one it belongs to. */
+const homeOf = (pathname: string) => PAGES.find((p) => p.to === pathname)?.within ?? pathname;
+
 /** Money stays marked on each of its pages. */
 function DockLink({ l }: { l: Page }) {
-  const { pathname } = useLocation();
+  const pathname = homeOf(useLocation().pathname);
   const inside = Boolean(l.money) && MONEY.some((m) => m.to === pathname);
   return (
     <NavLink to={l.to} end={l.to === "/"} className={({ isActive }) => `flex h-[52px] w-full max-w-[66px] flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-semibold ${isActive || inside ? "bg-(--pill) text-text" : "text-muted"}`}>
@@ -32,11 +36,11 @@ function Badge() {
 
 /** Phone: the pages of Money. Desktop has them in the rail. */
 function MoneyTabs() {
-  const { pathname } = useLocation();
+  const pathname = homeOf(useLocation().pathname);
   if (!MONEY.some((m) => m.to === pathname)) return null;
   return (
     <nav aria-label="Money" className="glass strip flex gap-0.5 p-1 lg:hidden" style={{ borderRadius: 999 }}>
-      {MONEY.map((m) => <NavLink key={m.to} to={m.to} className={({ isActive }) => `flex min-h-10 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] font-semibold ${isActive ? "bg-(--pill) text-text shadow-[inset_0_0_0_1px_var(--color-primary)]" : "text-text2"}`}>{m.money}{m.to === "/review" && <Badge />}</NavLink>)}
+      {MONEY.map((m) => <NavLink key={m.to} to={m.to} aria-current={m.to === pathname ? "page" : undefined} className={() => `flex min-h-10 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] font-semibold ${m.to === pathname ? "bg-(--pill) text-text shadow-[inset_0_0_0_1px_var(--color-primary)]" : "text-text2"}`}>{m.money}{m.to === "/review" && <Badge />}</NavLink>)}
     </nav>
   );
 }
@@ -83,7 +87,7 @@ export function Shell({ kicker, title, actions, home, back, onAdd, onNew, childr
           <Icon name="plus" />
           <span className="tip glass-overlay text-text" aria-hidden="true">New expense · N</span>
         </button>
-        {PAGES.map((l) => (
+        {RAIL.map((l) => (
           <NavLink key={l.to} to={l.to} end={l.to === "/"} className={({ isActive }) => `rail relative grid size-11 place-items-center rounded-[14px] ${isActive ? "bg-(--pill) text-text" : "text-text2"}`}>
             <Icon name={l.icon} />
             {l.to === "/review" && <span className="absolute -right-0.5 -top-0.5"><Badge /></span>}
@@ -115,6 +119,7 @@ export function Shell({ kicker, title, actions, home, back, onAdd, onNew, childr
           {actions}
         </header>
         <MoneyTabs />
+        <TasksWaiting />
         {children}
       </main>
 

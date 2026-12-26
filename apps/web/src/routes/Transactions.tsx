@@ -237,6 +237,7 @@ export function Transactions() {
                 <option value="">All</option>
                 {Object.entries(SOURCES).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
               </PickSelect>
+              <Link to="/repeats" className="cp square flex-none max-lg:rounded-full!"><Icon name="repeat" size={16} />Repeats{repeats.data && repeats.data.length > 0 && <span className="num text-text2">{repeats.data.length}</span>}</Link>
             </div>
             {wide && exportButton}
           </div>

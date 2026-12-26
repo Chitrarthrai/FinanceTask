@@ -1,6 +1,6 @@
 import type { Task } from "@financetask/api";
 import { useRef, useState } from "react";
-import { Icon } from "../../ui/Icon";
+import { MoveMenu } from "./MoveMenu";
 import { COLUMNS, isOpen, PriorityTag, reasonOf, Repeats, when, type Actions, type Status, type Zone } from "./parts";
 
 const EMPTY: Record<Status, [string, string]> = {
@@ -31,14 +31,14 @@ export function Board({ tasks, all, zone, on, selected, onAdd, filtered }: { tas
         {COLUMNS.map(([s, name], i) => <button key={s} type="button" className="chip flex-none" aria-pressed={near === s} onClick={() => { setNear(s); const c = columns.current!; c.scrollTo({ left: (c.children[i] as HTMLElement).offsetLeft - c.offsetLeft - 16, behavior: "smooth" }); }}>{name} · {inColumn(s).length}</button>)}
       </div>
       <div
-        ref={columns} className="max-lg:-mx-4 max-lg:flex max-lg:snap-x max-lg:snap-mandatory max-lg:gap-3 max-lg:overflow-x-auto max-lg:px-4 max-lg:pb-2 grid grid-cols-4 items-start gap-[18px]"
+        ref={columns} className="max-lg:-mx-4 max-lg:flex max-lg:snap-x max-lg:snap-mandatory max-lg:gap-3 max-lg:overflow-x-auto max-lg:px-4 max-lg:pb-2 grid grid-cols-2 items-start gap-[18px] @min-[820px]:grid-cols-4"
         onScroll={(e) => { const c = e.currentTarget, w = (c.children[0] as HTMLElement).offsetWidth + 12; if (c.scrollWidth > c.clientWidth) setNear(COLUMNS[Math.min(3, Math.round(c.scrollLeft / w))][0]); }}
       >
         {COLUMNS.map(([s, name, tone]) => {
           const list = inColumn(s);
           return (
             <section
-              key={s} aria-label={name} className={`glass relative flex min-w-0 flex-col gap-2.5 p-4 lg:min-h-[420px] max-lg:w-[310px] max-lg:flex-none max-lg:snap-center ${over === s ? "outline-2 outline-dashed outline-primary" : ""}`}
+              key={s} aria-label={name} className={`glass relative flex min-w-0 flex-col gap-2.5 p-4 lg:@min-[820px]:min-h-[420px] max-lg:w-[310px] max-lg:flex-none max-lg:snap-center ${over === s ? "outline-2 outline-dashed outline-primary" : ""}`}
               onDragOver={(e) => { if (drag) { e.preventDefault(); setOver(s); } }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(null); }} onDrop={(e) => { e.preventDefault(); drop(s); }}
             >
               <h2 className="flex min-h-8 items-center gap-2 text-small font-semibold"><span className="size-2 rounded-full" style={{ background: tone }} aria-hidden="true" />{name}<span className="num ml-auto text-caption text-text2">{list.length}</span></h2>
@@ -52,12 +52,7 @@ export function Board({ tasks, all, zone, on, selected, onAdd, filtered }: { tas
                     {s === "not_done" && <span className="wrap-anywhere rounded-[10px] bg-(--track) px-2 py-1.5 text-caption">{reasonOf(t, all.find((x) => x.followsId === t.id), zone)}</span>}
                     <span className="-mr-7 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5"><span className={`text-caption ${isOpen(t) && when(t, zone).startsWith("Overdue") ? "text-danger" : "text-text2"}`}>{when(t, zone)} <Repeats t={t} /></span><PriorityTag p={t.priority} /></span>
                   </button>
-                  <span className="round absolute right-0 top-0 text-text2 focus-within:outline-2 focus-within:outline-(--focus)">
-                    <Icon name="move" size={16} />
-                    <select aria-label={`Move “${t.title}” to`} title="Move to…" className="absolute inset-0 cursor-pointer text-[16px] opacity-0" disabled={on.busy(t.id)} value={s} onChange={(e) => on.move(t, e.target.value as Status)}>
-                      {COLUMNS.map(([v, l]) => <option key={v} value={v}>{l}{v === s ? " (now)" : v === "not_done" ? "…" : ""}</option>)}
-                    </select>
-                  </span>
+                  <MoveMenu t={t} busy={on.busy(t.id)} onMove={(to) => on.move(t, to)} />
                 </article>
               ))}
               {over === s && drag && drag.status !== s ? <p className="grid min-h-[76px] place-items-center rounded-[18px] border-2 border-dashed border-primary text-small font-semibold text-primary">Drop here</p>

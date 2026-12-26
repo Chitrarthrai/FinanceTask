@@ -28,12 +28,18 @@ const p2 = (n: number) => String(n).padStart(2, "0");
 const p4 = (n: number) => String(n).padStart(4, "0");
 
 export function toLocalDate(instant: Date, timeZone: string): LocalDate {
-  return new Intl.DateTimeFormat("en-CA", {
+  const d = new Intl.DateTimeFormat("en-CA", {
     timeZone,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
   }).format(instant);
+  return d.padStart(10, "0"); // years before 1000 come without their zeros
+}
+
+/** A real date in a year people mean. While "2027" is being typed, a date field reads 0002, 0020 and 0202 first. */
+export function isDueDate(d: string): boolean {
+  return isLocalDate(d) && d >= "2000-01-01" && d < "2101-01-01";
 }
 
 export function daysInMonth(d: LocalDate): number {

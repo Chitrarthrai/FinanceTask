@@ -4,6 +4,7 @@ import { errorText } from "@financetask/core";
 import { Link } from "react-router-dom";
 import { download, toCsv } from "../../lib/csv";
 import { deviceName } from "../../lib/device";
+import { useLeaveWarning } from "../../lib/useLeaveWarning";
 import { goodPassword, PASSWORD_HINT } from "../../lib/password";
 import { Icon } from "../../ui/Icon";
 import { NewPassword } from "../../ui/NewPassword";
@@ -14,6 +15,7 @@ export function ProfileSection({ p }: { p: Profile }) {
   const [name, setName] = useState<string | null>(null); // null: not editing
   const edit = useRef<HTMLButtonElement>(null);
   const shown = p.fullName?.trim() || p.email || "You";
+  useLeaveWarning(name !== null && name.trim() !== (p.fullName ?? ""));
   const close = () => { setName(null); setTimeout(() => edit.current?.focus()); };
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();

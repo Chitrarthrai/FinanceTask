@@ -16,3 +16,4 @@ export * from "./command";
 export * from "./mood";
 export * from "./guess";
 export * from "./tasks";
+export * from "./bills";

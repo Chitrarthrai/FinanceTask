@@ -25,13 +25,13 @@ export async function listTasksDue(client: ApiClient, from: string, to: string):
 
 const COLUMNS = {
   title: "title", description: "description", status: "status", priority: "priority", dueAt: "due_at", remindMinutesBefore: "remind_minutes_before",
-  repeat: "repeat", categoryId: "category_id", tags: "tags", notDoneReason: "not_done_reason",
-} as const satisfies Record<keyof TaskInput, keyof Tables<"tasks">>;
-export type TaskPatch = Partial<Omit<TaskInput, "description"> & { description: string | null }>;
+  repeat: "repeat", categoryId: "category_id", tags: "tags", notDoneReason: "not_done_reason", completedAt: "completed_at",
+} as const satisfies Record<keyof TaskInput | "completedAt", keyof Tables<"tasks">>;
+export type TaskPatch = Partial<Omit<TaskInput, "description"> & { description: string | null; /** Only to put back the day it was finished. */ completedAt: string }>;
 
 function toColumns(v: TaskPatch): TablesUpdate<"tasks"> {
   const out: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(v)) if (value !== undefined) out[COLUMNS[key as keyof TaskInput]] = key === "description" ? (value as string | null)?.trim() || null : value;
+  for (const [key, value] of Object.entries(v)) if (value !== undefined) out[COLUMNS[key as keyof typeof COLUMNS]] = key === "description" ? (value as string | null)?.trim() || null : value;
   return out as TablesUpdate<"tasks">;
 }
 
@@ -53,10 +53,15 @@ export async function createTask(client: ApiClient, userId: string, id: string, 
   return toTask(unwrap(res)[0]);
 }
 
+/** What puts a task back where it was, with its reason or the day it was finished. */
+export const statusOf = (t: Pick<Task, "status" | "notDoneReason" | "completedAt">): TaskPatch => ({
+  status: t.status, ...(t.notDoneReason && { notDoneReason: t.notDoneReason }), ...(t.completedAt && { completedAt: t.completedAt }),
+});
+
 /**
  * Records why it wasn't done. With a new date, a copy follows it, linked the way a repeating task's next one is: the
  * database keeps one per task, and takes it away again if this is undone before the copy was touched. A task that
- * repeats gets its next one from the database.
+ * repeats gets its next one from the database. If the copy can't be saved, the task goes back to where it was.
  */
 export async function markNotDone(client: ApiClient, userId: string, task: Task, reason: string, newDue: string | null): Promise<void> {
   await updateTask(client, task.id, { status: "not_done", notDoneReason: reason });
@@ -64,7 +69,11 @@ export async function markNotDone(client: ApiClient, userId: string, task: Task,
   const { title, description, priority, remindMinutesBefore, categoryId, tags } = task;
   const row = { ...toColumns({ title, description, priority, remindMinutesBefore, categoryId, tags, dueAt: newDue }), user_id: userId, repeats_task_id: task.id } as TablesInsert<"tasks">;
   const { error, status } = await client.from("tasks").upsert(row, { onConflict: "user_id,repeats_task_id", ignoreDuplicates: true });
-  if (error) throw new ApiError(error.message, { code: error.code, status });
+  if (!error) return;
+  try { await updateTask(client, task.id, statusOf(task)); } catch {
+    throw new ApiError("It is in Not done now, but the new day wasn't saved. Save again to add it.", { plain: true });
+  }
+  throw new ApiError(error.message, { code: error.code, status });
 }
 
 export async function setTaskDeleted(client: ApiClient, id: string, deleted: boolean): Promise<void> {

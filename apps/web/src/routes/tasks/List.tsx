@@ -11,7 +11,7 @@ export function List({ tasks, zone, on }: { tasks: Task[]; zone: Zone; on: Actio
   const tomorrow = groups.upcoming.filter((t) => dueParts(t.dueAt, zone.timeZone).date === addDays(zone.today, 1));
   const clear = groups.today.length === 0 && groups.overdue.length === 0 && doneToday.length > 0;
   return (
-    <div className="grid items-start gap-[18px] sm:grid-cols-2 xl:grid-cols-4">
+    <div className="grid items-start gap-[18px] @min-[560px]:grid-cols-2 @min-[1040px]:grid-cols-4">
       {GROUPS.map(([k, name]) => {
         const rows = k === "today" ? [...groups.today, ...doneToday] : groups[k];
         if (rows.length === 0) return null;

@@ -6,6 +6,7 @@ export interface Page { to: string; label: string; icon: IconName; /** Its name 
 export const PAGES: Page[] = [
   { to: "/", label: "Home", dock: "Home", icon: "home" },
   { to: "/transactions", label: "Transactions", dock: "Money", money: "Activity", icon: "money" },
+  { to: "/review", label: "Review", money: "Review", icon: "sms" },
   { to: "/categories", label: "Categories", money: "Categories", icon: "orbit" },
   { to: "/tasks", label: "Tasks", dock: "Tasks", icon: "tasks" },
   { to: "/settings", label: "Settings", dock: "Settings", icon: "settings" },

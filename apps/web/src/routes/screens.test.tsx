@@ -22,7 +22,7 @@ import * as lastCopy from "../lib/lastCopy";
 
 const api = vi.hoisted(() => ({
   useBudget: vi.fn(), useProfile: vi.fn(), useTransactions: vi.fn(), useCategories: vi.fn(), useOpenTasks: vi.fn(),
-  useUpdateTask: vi.fn(), useTasks: vi.fn(), useTasksDue: vi.fn(), useCreateTask: vi.fn(), useNotDone: vi.fn(), useDeleteTask: vi.fn(), useCreateTransaction: vi.fn(), useUpdateTransaction: vi.fn(), useDeleteTransaction: vi.fn(), useRestoreTransaction: vi.fn(),
+  useWaiting: vi.fn(() => ({ data: [] })), useUpdateTask: vi.fn(), useTasks: vi.fn(), useTasksDue: vi.fn(), useCreateTask: vi.fn(), useNotDone: vi.fn(), useDeleteTask: vi.fn(), useCreateTransaction: vi.fn(), useUpdateTransaction: vi.fn(), useDeleteTransaction: vi.fn(), useRestoreTransaction: vi.fn(),
   useSearchTransactions: vi.fn(), useSetReceipt: vi.fn(), useSetRepeat: vi.fn(), useRepeats: vi.fn(), useApiClient: vi.fn(() => ({ auth: {} })), useSaveBudget: vi.fn(), useSaveProfile: vi.fn(),
   signOut: vi.fn(), signOutEverywhere: vi.fn(), exportRows: vi.fn(),
 }));

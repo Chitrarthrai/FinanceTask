@@ -101,7 +101,13 @@ export function Transactions() {
   }, [seek, list.data, month]);
 
   const go = (to: string) => { setLanded(null); open(null); setParams(to === thisMonth ? {} : { month: to }); };
-  const open = (t: Transaction | null) => { setPanel(t); setFailed(null); if (remove.isError) remove.reset(); };
+  const open = (t: Transaction | null) => {
+    // One that waits is decided in Review: editing it here would leave it waiting.
+    if (t?.reviewStatus === "pending") return void navigate(`/review?id=${t.id}`);
+    setPanel(t); 
+    setFailed(null);
+    if (remove.isError) remove.reset();
+  };
   /** After a panel closes the keyboard carries on from its row. */
   const focusRow = (id?: string) => requestAnimationFrame(() => (document.querySelector<HTMLElement>(`[data-tx="${id}"]`) ?? document.getElementById("transactions"))?.focus({ preventScroll: true }));
   const close = () => { focusRow(panel?.id); open(null); };

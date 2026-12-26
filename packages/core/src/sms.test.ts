@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseBankSms } from "./sms";
+import { isUpiId, methodIn, parseBankSms, tidyMerchant } from "./sms";
 
 describe("parseBankSms: audit M-03 formats", () => {
   it("debit that later says 'credited to <vpa>' stays an expense", () => {
@@ -133,5 +133,33 @@ describe("parseBankSms: review fixes", () => {
   it("bare 'to' still accepts a name or VPA", () => {
     expect(parseBankSms("Sent Rs.200 from A/c XX1234 to RAMESH on 21-12-26")?.merchant).toBe("RAMESH");
     expect(parseBankSms("Paid Rs.200 to shop@okaxis on 21-12-26")?.merchant).toBe("shop@okaxis");
+  });
+});
+
+describe("what a message says besides the amount", () => {
+  it("writes a name in capitals normally, and keeps a spelling used before", () => {
+    expect(tidyMerchant("BIGBASKET")).toBe("Bigbasket");
+    expect(tidyMerchant("BIGBASKET", ["Uber", "BigBasket"])).toBe("BigBasket");
+    expect(tidyMerchant("CAFE COFFEE-DAY")).toBe("Cafe Coffee-Day");
+    expect(tidyMerchant("Swiggy")).toBe("Swiggy");
+  });
+  it("tells a UPI ID from a name", () => expect(["swiggy@icici", "Swiggy", "a b@c", "paytmqr28@paytm"].map(isUpiId)).toEqual([true, false, false, true]));
+  it("how it was paid", () => expect(["debited to VPA a@icici", "spent on Card XX44 at X", "Rs 500 withdrawn at ATM", "NEFT credited", "hello"].map(methodIn)).toEqual(["upi", "card", "cash", "bank_transfer", null]));
+});
+
+describe("shapes banks really send", () => {
+  const today = "2026-12-21";
+  it("“to VPA” is not part of the name, and a date without a year is the last such day", () => {
+    const sms = "HDFC Bank: Rs 450.00 debited from a/c **1234 on 03-Dec to VPA swiggy@icici.";
+    expect(parseBankSms(sms, today)).toEqual({ type: "expense", amount: 45000, merchant: "swiggy@icici", occurredOn: "2026-12-03", confidence: "high" });
+    expect(parseBankSms(sms.replace("03-Dec", "28-Dec"), today)?.occurredOn).toBe("2025-12-28");
+    expect(parseBankSms(sms.replace("03-Dec", "31 Nov"), today)?.occurredOn).toBeNull();
+    expect(parseBankSms(sms)?.occurredOn).toBeNull(); // without knowing today there is nothing to go by
+  });
+  it("“To NAME On date”, over several lines", () => {
+    expect(parseBankSms("Sent Rs.60.00\nFrom HDFC Bank A/C x1234\nTo CHAI STALL\nOn 21/12/26\nRef 123456\nNot You?\nCall 18002586161", today)).toMatchObject({ merchant: "CHAI STALL", occurredOn: "2026-12-21", amount: 6000 });
+  });
+  it("money sent to an account number has no name", () => {
+    expect(parseBankSms("Rs 500 debited from A/c XX11 to A/c XX22 on 21-12-26", today)?.merchant).toBeNull();
   });
 });

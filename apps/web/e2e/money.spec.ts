@@ -36,3 +36,23 @@ test("a category that couldn't be saved keeps what was typed", async ({ page }) 
   await expect(page.getByText(/Not saved\. Check your connection/)).toBeVisible();
   await expect(page.getByLabel("Name")).toHaveValue("Pets");
 });
+
+for (const width of [320, 390, 768, 1024, 1440]) {
+  test(`Review fits ${width}px and reads a pasted SMS`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/review");
+    const box = page.getByLabel("Paste a bank SMS");
+    await expect(box).toBeVisible();
+    const shot = async (name: string) => { if (process.env.SHOTS) for (const colorScheme of ["dark", "light"] as const) { await page.emulateMedia({ colorScheme }); await page.screenshot({ path: `${process.env.SHOTS}/${name}-${width}-${colorScheme}.png`, fullPage: true }); } };
+    await shot("review");
+    await box.fill("ICICI Bank Acct XX902 debited for Rs 60.00 on 21-Dec-26; paytmqr2810050501011ox@paytm credited. UPI:635522119043.");
+    await page.getByRole("button", { name: "Read it" }).click();
+    const card = page.getByRole("region", { name: "Pasted bank SMS" });
+    await expect(card.getByLabel("Amount")).toHaveValue("60.00");
+    expect(await over(page)).toBeLessThanOrEqual(0);
+    await shot("review-pasted");
+    await card.getByLabel("Shop or person").fill("Chai stall");
+    await card.getByRole("button", { name: "Approve" }).click();
+    await expect(card.getByText(/Not added\. Check your connection/)).toBeVisible();
+  });
+}

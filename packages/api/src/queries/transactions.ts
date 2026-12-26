@@ -41,7 +41,7 @@ export async function searchTransactions(client: ApiClient, { text, type, catego
 // transactions_set_local_date trigger always overwrites it; never sent.
 type TransactionInsert = Omit<Database["public"]["Tables"]["transactions"]["Insert"], "local_date">;
 
-const toColumns = (v: TransactionInput) => ({
+export const toColumns = (v: TransactionInput) => ({
   type: v.type,
   // numeric(12,2) rupees; fromMinor is exact for 2dp at this scale and toMinor round-trips it.
   amount: fromMinor(v.amount),
@@ -52,7 +52,7 @@ const toColumns = (v: TransactionInput) => ({
   notes: v.notes ?? null,
 });
 
-export async function createTransaction(client: ApiClient, input: TransactionInput): Promise<Transaction> {
+export async function createTransaction(client: ApiClient, input: TransactionInput, source: "manual" | "shared_sms" = "manual"): Promise<Transaction> {
   const v = TransactionInputSchema.parse(input); // throws ZodError before any client call
   const { data: auth, error: authError } = await client.auth.getUser();
   if (authError) throw new ApiError(authError.message, { code: authError.code, status: authError.status });
@@ -63,6 +63,7 @@ export async function createTransaction(client: ApiClient, input: TransactionInp
     user_id: auth.user.id, // no column default; RLS with check requires it
     ...toColumns(v),
     receipt_path: v.receiptPath ?? null,
+    ...(source !== "manual" && { source }),
   };
   const res = await client
     .from("transactions")

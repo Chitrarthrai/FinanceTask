@@ -9,7 +9,7 @@ import { TaskEditsProvider } from "../lib/taskEdits";
 import { UndoProvider } from "../lib/undo";
 import { Tasks } from "./Tasks";
 
-const api = vi.hoisted(() => ({ useBudget: vi.fn(), useProfile: vi.fn(), useTransactions: vi.fn(), useCategories: vi.fn(), useTasks: vi.fn(), useTasksDue: vi.fn(), useCreateTask: vi.fn(), useUpdateTask: vi.fn(), useNotDone: vi.fn(), useDeleteTask: vi.fn(), useApiClient: vi.fn(() => ({ auth: {} })) }));
+const api = vi.hoisted(() => ({ useBudget: vi.fn(), useProfile: vi.fn(), useTransactions: vi.fn(), useCategories: vi.fn(), useTasks: vi.fn(), useTasksDue: vi.fn(), useCreateTask: vi.fn(), useUpdateTask: vi.fn(), useNotDone: vi.fn(), useDeleteTask: vi.fn(), useWaiting: vi.fn(() => ({ data: [] })), useApiClient: vi.fn(() => ({ auth: {} })) }));
 vi.mock("@financetask/api", async (original) => ({ ...(await original<object>()), ...api }));
 
 const ok = (data: unknown) => ({ data, isError: false, error: null, refetch: vi.fn() });

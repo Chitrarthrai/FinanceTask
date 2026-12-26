@@ -34,6 +34,7 @@ import { replaceReceipt } from "./queries/receipts";
 import { listRepeats, startRepeat, stopRepeat, type Repeat } from "./queries/recurring";
 import { createTask, listTasks, listTasksDue, markNotDone, setTaskDeleted, updateTask, type TaskPatch } from "./queries/tasks";
 import { countInCategory, createCategory, deleteCategory, updateCategory, type AfterDelete } from "./queries/categories";
+import { decide, findTwins, listPayees, listWaiting, rememberPayee, undecide, type Payee, type Waiting } from "./queries/review";
 import { completeTask, fetchProfile, listCategories, listOpenTasks } from "./queries/home";
 import {
   createTransaction,
@@ -182,6 +183,56 @@ export function useSetRepeat() {
 export function useCategories(): UseQueryResult<Category[]> {
   const client = useApiClient();
   return useQuery({ queryKey: ["categories"], queryFn: () => listCategories(client) });
+}
+
+/** What waits to be approved, from every month. */
+export function useWaiting(): UseQueryResult<Waiting[]> {
+  const client = useApiClient();
+  return useQuery({ queryKey: ["transactions", "waiting"], queryFn: () => listWaiting(client) });
+}
+
+/** Already added ones this could be a repeat of; `null` doesn't look. */
+export function useTwins(of: Parameters<typeof findTwins>[1] | null): UseQueryResult<Transaction[]> {
+  const client = useApiClient();
+  return useQuery({ queryKey: ["transactions", "twins", of], queryFn: () => findTwins(client, of!), enabled: of !== null });
+}
+
+export function usePayees(): UseQueryResult<Payee[]> {
+  const client = useApiClient();
+  return useQuery({ queryKey: ["payees"], queryFn: () => listPayees(client) });
+}
+
+export type Decision =
+  | { waiting: Waiting; input: TransactionInput | null; payee?: Payee }
+  /** From a message read on this device: nothing is on the server yet. */
+  | { waiting: null; input: TransactionInput & { id: string }; payee?: Payee };
+
+/** Approves (`input`) or rejects (`null`). Says whether the name for a UPI ID was remembered too. */
+export function useDecide() {
+  const client = useApiClient();
+  const qc = useQueryClient();
+  return useMutation<{ remembered: boolean }, Error, Decision>({
+    mutationFn: async ({ waiting, input, payee }) => {
+      if (waiting) await decide(client, waiting.id, input);
+      else await createTransaction(client, input, "shared_sms");
+      if (!payee) return { remembered: false };
+      // The money is in by now: a name that can't be kept is no reason to call it failed.
+      return rememberPayee(client, await currentUserId(client), payee).then(() => ({ remembered: true }), () => ({ remembered: false }));
+    },
+    onSuccess: (_, { waiting }) => {
+      if (waiting) qc.setQueryData<Waiting[]>(["transactions", "waiting"], (list) => list?.filter((t) => t.id !== waiting.id));
+      for (const key of ["transactions", "budget", "payees"]) void qc.invalidateQueries({ queryKey: [key] });
+    },
+  });
+}
+
+export function useUndecide() {
+  const client = useApiClient();
+  const qc = useQueryClient();
+  return useMutation<void, Error, Waiting>({
+    mutationFn: (was) => undecide(client, was),
+    onSuccess: () => { for (const key of ["transactions", "budget"]) void qc.invalidateQueries({ queryKey: [key] }); },
+  });
 }
 
 /** Adds a category, or saves one that exists. A new group or limit changes the budget too. */

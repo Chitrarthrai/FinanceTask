@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from "react";
-import { useBudget } from "@financetask/api";
+import { useBudget, useWaiting } from "@financetask/api";
 import { formatMoney, heroView, leftToday, moodOf } from "@financetask/core";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { usePrefs } from "../lib/prefs";
@@ -24,13 +24,19 @@ function DockLink({ l }: { l: Page }) {
   );
 }
 
+/** How many wait in Review. */
+function Badge() {
+  const n = useWaiting().data?.length ?? 0;
+  return n === 0 ? null : <span className="num grid h-[18px] min-w-[18px] place-items-center rounded-full bg-primary px-1 text-[11px] font-bold text-primaryOn">{n}<span className="sr-only"> waiting</span></span>;
+}
+
 /** Phone: the pages of Money. Desktop has them in the rail. */
 function MoneyTabs() {
   const { pathname } = useLocation();
   if (!MONEY.some((m) => m.to === pathname)) return null;
   return (
     <nav aria-label="Money" className="glass strip flex gap-0.5 p-1 lg:hidden" style={{ borderRadius: 999 }}>
-      {MONEY.map((m) => <NavLink key={m.to} to={m.to} className={({ isActive }) => `grid min-h-10 flex-1 place-items-center whitespace-nowrap rounded-full px-3 text-[13px] font-semibold ${isActive ? "bg-(--pill) text-text shadow-[inset_0_0_0_1px_var(--color-primary)]" : "text-text2"}`}>{m.money}</NavLink>)}
+      {MONEY.map((m) => <NavLink key={m.to} to={m.to} className={({ isActive }) => `flex min-h-10 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] font-semibold ${isActive ? "bg-(--pill) text-text shadow-[inset_0_0_0_1px_var(--color-primary)]" : "text-text2"}`}>{m.money}{m.to === "/review" && <Badge />}</NavLink>)}
     </nav>
   );
 }
@@ -78,8 +84,10 @@ export function Shell({ kicker, title, actions, home, back, onAdd, onNew, childr
           <span className="tip glass-overlay text-text" aria-hidden="true">New expense · N</span>
         </button>
         {PAGES.map((l) => (
-          <NavLink key={l.to} to={l.to} end={l.to === "/"} aria-label={l.label} className={({ isActive }) => `rail relative grid size-11 place-items-center rounded-[14px] ${isActive ? "bg-(--pill) text-text" : "text-text2"}`}>
+          <NavLink key={l.to} to={l.to} end={l.to === "/"} className={({ isActive }) => `rail relative grid size-11 place-items-center rounded-[14px] ${isActive ? "bg-(--pill) text-text" : "text-text2"}`}>
             <Icon name={l.icon} />
+            {l.to === "/review" && <span className="absolute -right-0.5 -top-0.5"><Badge /></span>}
+            <span className="sr-only">{l.label}</span>
             <span className="tip glass-overlay" aria-hidden="true">{l.label}</span>
           </NavLink>
         ))}

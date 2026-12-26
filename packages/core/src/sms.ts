@@ -47,7 +47,17 @@ function buildDate(d: number, m: number, yRaw: string): LocalDate | null {
   return isLocalDate(s) ? s : null;
 }
 
-function parseDate(text: string): LocalDate | null {
+const DATE_NO_YEAR = new RegExp(`\\bon\\s+(\\d{1,2})[-/ ]?(${MONTH_NAMES})\\b`, "i");
+/** "on 03-Dec": the last such day, since a payment isn't in the future. */
+function dateWithoutYear(text: string, today: LocalDate): LocalDate | null {
+  const m = DATE_NO_YEAR.exec(text);
+  if (!m) return null;
+  const month = MONTHS[m[2]!.slice(0, 3).toLowerCase()]!, year = Number(today.slice(0, 4));
+  const at = buildDate(Number(m[1]), month, String(year));
+  return at && at > today ? buildDate(Number(m[1]), month, String(year - 1)) : at;
+}
+
+function parseDate(text: string, today?: LocalDate): LocalDate | null {
   const hits: { index: number; date: LocalDate | null }[] = [];
   for (const m of text.matchAll(DATE_NUMERIC)) {
     hits.push({ index: m.index ?? 0, date: buildDate(Number(m[1]), Number(m[2]), m[3]!) });
@@ -58,7 +68,7 @@ function parseDate(text: string): LocalDate | null {
   }
   hits.sort((a, b) => a.index - b.index);
   // First date in the message; an impossible one yields null, never a guess.
-  return hits[0]?.date ?? null;
+  return hits.length > 0 ? hits[0]!.date : today ? dateWithoutYear(text, today) : null;
 }
 
 function findAmount(text: string): Minor | null {
@@ -76,6 +86,8 @@ function findAmount(text: string): Minor | null {
 }
 
 const STOP = "(?=\\s+(?:on|vpa|via|ref|upi|avl|avail|available|bal|balance|txn|using|dated|info)\\b|[.,;](?:\\s|$)|$)";
+/** The same for a pattern that tells capitals apart: "On", "ON" and "on" all end a name. */
+const STOP_CASED = STOP.replace(/\b(?:on|vpa|via|ref|upi|avl|avail|available|bal|balance|txn|using|dated|info)\b/g, (w) => `${w}|${w[0]!.toUpperCase()}${w.slice(1)}|${w.toUpperCase()}`);
 const NAME = "([^\\s;,][^;,]*?)";
 const BAD_MERCHANT =
   /^(?:a\/c|acct|account|your|xx|x{2,}|\*|no\b|the\b|block\b|call\b|sms\b|you\b|me\b|us\b|bank\b)/i;
@@ -97,7 +109,7 @@ function findMerchant(fullText: string, type: "expense" | "income"): string | nu
           new RegExp(`\\bcredited to\\s+${NAME}${STOP}`, "gi"),
           new RegExp(`;\\s*([^;,]+?)\\s+credited\\b`, "gi"),
           new RegExp(`\\bat\\s+${NAME}${STOP}`, "gi"),
-          new RegExp(`\\b(?:to|towards)\\s+(\\S+@\\S+?|[A-Z][^;,]*?)${STOP}`, "g"),
+          new RegExp(`\\b(?:[Tt]o|towards)\\s+(?:VPA\\s+)?(\\S+@\\S+?|[A-Z][^;,]*?)${STOP_CASED}`, "g"),
         ]
       : [new RegExp(`\\b(?:from|by)\\s+${NAME}${STOP}`, "gi")];
   for (const re of patterns) {
@@ -112,9 +124,10 @@ function findMerchant(fullText: string, type: "expense" | "income"): string | nu
 /**
  * Parses an Indian bank/UPI transaction SMS. Returns null for anything that is
  * not clearly a debit or credit (OTPs, offers, balance alerts, due reminders).
- * Never guesses: a missing merchant or date lowers confidence.
+ * Never guesses: a missing merchant or date lowers confidence. With `today`, a
+ * date that has no year is read as the last such day.
  */
-export function parseBankSms(text: string): ParsedSms | null {
+export function parseBankSms(text: string, today?: LocalDate): ParsedSms | null {
   const t = text.trim();
   if (!t || NEVER_PARSE.test(t) || DUE_REMINDER.test(t)) return null;
 
@@ -129,7 +142,7 @@ export function parseBankSms(text: string): ParsedSms | null {
   if (amount === null) return null;
 
   const merchant = findMerchant(t, type);
-  const occurredOn = parseDate(t);
+  const occurredOn = parseDate(t, today);
   return {
     type,
     amount,
@@ -138,3 +151,16 @@ export function parseBankSms(text: string): ParsedSms | null {
     confidence: merchant && occurredOn ? "high" : "low",
   };
 }
+
+export const isUpiId = (name: string) => /^[a-z0-9._-]+@[a-z0-9.-]+$/i.test(name.trim());
+
+/** Banks write names in capitals. A name used before keeps its spelling. */
+export function tidyMerchant(name: string, known: string[] = []): string {
+  const same = known.find((k) => k.trim().toLowerCase() === name.trim().toLowerCase());
+  if (same) return same;
+  return name === name.toUpperCase() && !isUpiId(name) ? name.toLowerCase().replace(/(^|[\s&/-])\p{L}/gu, (c) => c.toUpperCase()) : name;
+}
+
+/** How it was paid, when the message says so. */
+export const methodIn = (text: string): "upi" | "card" | "cash" | "bank_transfer" | null =>
+  /\b(?:upi|vpa)\b|\S@[a-z]/i.test(text) ? "upi" : /\bcard\b/i.test(text) ? "card" : /\batm\b|\bwithdrawn\b/i.test(text) ? "cash" : /\b(?:neft|imps|rtgs|a\/c|acct?|account)\b/i.test(text) ? "bank_transfer" : null;

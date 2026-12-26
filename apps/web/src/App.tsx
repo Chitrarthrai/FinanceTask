@@ -13,6 +13,7 @@ import { Home } from "./routes/Home";
 import { Login } from "./routes/Login";
 import { ResetPassword } from "./routes/ResetPassword";
 import { Settings } from "./routes/Settings";
+import { Review } from "./routes/Review";
 import { Categories } from "./routes/Categories";
 import { Tasks } from "./routes/Tasks";
 import { Transactions } from "./routes/Transactions";
@@ -44,6 +45,7 @@ export function App() {
     <Routes>
       <Route path="/" element={<Home />} />
       <Route path="/transactions" element={<Transactions />} />
+      <Route path="/review" element={<Review />} />
       <Route path="/categories" element={<Categories />} />
       <Route path="/tasks" element={<Tasks />} />
       <Route path="/settings/:section?" element={<Settings />} />

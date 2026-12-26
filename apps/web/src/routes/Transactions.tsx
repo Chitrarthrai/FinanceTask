@@ -9,7 +9,7 @@ import { useRowDrafts } from "../lib/rowDrafts";
 import { useUndo } from "../lib/undo";
 import { useKeys } from "../lib/useKeys";
 import { useOnline } from "../lib/useOnline";
-import { useWide } from "../lib/useWide";
+import { useRoomy, useWide } from "../lib/useWide";
 import { AddLine, type Start } from "../ui/AddLine";
 import type { Draft, EntryType } from "../ui/entry";
 import { DemoBanner, OffInDemo, useDemo } from "../ui/Demo";
@@ -50,6 +50,8 @@ export function Transactions() {
   const remove = useDeleteTransaction();
   const restore = useRestoreTransaction();
   const wide = useWide();
+  // A tablet has the add line and the summary too; only editing opens as a sheet there.
+  const roomy = useRoomy();
   const online = useOnline();
 
   const [search, setSearch] = useState("");
@@ -75,10 +77,10 @@ export function Transactions() {
   useEffect(() => {
     if (!asks?.draft && !asks?.add && !found) return;
     if (found) setPanel(found);
-    else if (wide) setStart({ type: asks?.add ?? "expense", draft: asks?.draft });
+    else if (roomy) setStart({ type: asks?.add ?? "expense", draft: asks?.draft });
     else setAdding({ draft: asks?.draft });
     navigate(pathname + query, { replace: true, state: null });
-  }, [asks, found, navigate, pathname, query, wide]);
+  }, [asks, found, navigate, pathname, query, roomy]);
 
   // Back from a result found in all months: the search as it was.
   const restore_ = asks?.restore;
@@ -190,8 +192,16 @@ export function Transactions() {
   const categoryName = category === "none" ? "No category" : (byId.get(category)?.name ?? "All");
   const exportButton = demo ? <OffInDemo what="Export" why="It would download the sample data, not yours. With a free account you can export your own months as CSV." className="lg:min-h-12!">Export CSV</OffInDemo> : <button type="button" className="btn btn-outline min-h-11! lg:min-h-12!" disabled={!b || shown.length === 0} onClick={exportCsv}>{wide && <Icon name="download" />}Export CSV</button>;
 
+  const addLine = roomy && b && (
+    <AddLine
+      start={start} onStarted={onStarted} categories={categories.data ?? []} past={history} spent={spent} defaultDate={past ? lastDay : undefined}
+      hint={past ? `Adding to ${monthName(month)} because you are viewing ${monthName(month)}` : "Amount first, then what. The category is guessed and shown with a tick."}
+      currency={b.currency} timeZone={b.timezone} onAdded={(t) => { saved(t); open(null); }} onRepeatFailed={(f) => { setPanel(null); setFailed(f); }}
+    />
+  );
+
   return (
-    <Shell kicker={wide ? "Money" : undefined} title={wide ? "Transactions" : "Money"} actions={!wide && exportButton} onAdd={() => setAdding({})} onNew={(t) => setStart({ type: t })}>
+    <Shell kicker={wide ? "Money" : undefined} title={wide ? "Transactions" : "Money"} actions={!wide && exportButton} onAdd={() => (roomy ? setStart({ type: "expense" }) : setAdding({}))} onNew={(t) => setStart({ type: t })}>
       <DemoBanner />
       <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2">
         <MonthNav month={month} thisMonth={thisMonth} onGo={go} />
@@ -209,15 +219,10 @@ export function Transactions() {
         </p>
       )}
 
-      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_440px]">
+      {!wide && addLine}
+      <div className="grid grid-cols-1 items-start gap-5 md:grid-cols-[minmax(0,1fr)_280px] lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_440px]">
         <section className="flex min-w-0 flex-col gap-3.5 outline-none" aria-label="Transactions" id="transactions" tabIndex={-1}>
-          {wide && b && (
-            <AddLine
-              start={start} onStarted={onStarted} categories={categories.data ?? []} past={history} spent={spent} defaultDate={past ? lastDay : undefined}
-              hint={past ? `Adding to ${monthName(month)} because you are viewing ${monthName(month)}` : "Amount first, then what. The category is guessed and shown with a tick."}
-              currency={b.currency} timeZone={b.timezone} onAdded={(t) => { saved(t); open(null); }} onRepeatFailed={(f) => { setPanel(null); setFailed(f); }}
-            />
-          )}
+          {wide && addLine}
           <div className="flex flex-wrap items-center gap-2">
             <label className="field flex min-h-12! min-w-[200px] flex-1 items-center gap-2 max-lg:basis-full">
               <span className="text-text2"><Icon name="search" /></span>
@@ -258,7 +263,7 @@ export function Transactions() {
               ]} />
             ) : (
               <Empty title={past ? `Nothing was logged in ${monthName(month)}` : `No expenses in ${monthName(month)} yet`} action={<>
-                <button type="button" className="btn" onClick={() => (wide ? setStart({ type: "expense" }) : setAdding({}))}>Add an expense</button>
+                <button type="button" className="btn" onClick={() => (roomy ? setStart({ type: "expense" }) : setAdding({}))}>Add an expense</button>
                 {wide && <span className="flex items-center gap-1.5 text-caption text-text2">or press <kbd className="kbd h-6!">N</kbd> anywhere</span>}
               </>}>{past ? "You can still add something you missed." : "Each one becomes a planet in the Milky Way on Home. Add the first and today's number starts moving."}</Empty>
             )
@@ -294,7 +299,7 @@ export function Transactions() {
             onKeep={(v) => keep(editing.id, v)}
           />
         )}
-        {b && wide && !editing && (
+        {b && roomy && !(wide && editing) && (
           <aside className="panel glass" aria-label="Summary">
             {failed ? <RepeatFailed key={failed.tx.id} failed={failed} today={b.today} currency={b.currency} onDone={() => setFailed(null)} />
               : m ? <MonthSummary b={m} past={past} month={month} count={list.data && all.length} bills={bills} income={list.data && all.filter((t) => t.type === "income" && t.reviewStatus === "approved").reduce((s, t) => s + t.amount, 0)} />
@@ -403,7 +408,7 @@ function MonthSummary({ b, past, month, income, bills, count }: { b: BudgetData;
       </dl>
       <p className="text-caption text-text2">{setup && past && b.plan.some((v) => v.settings.monthlySalary > 0) ? "Your budget hadn't started yet." : setup ? <>No budget yet. <Link className="link text-caption!" to="/settings/budget">Set it up</Link></> : past ? `Compared with the budget you had in ${name}.` : `${b.daysRemaining} ${b.daysRemaining === 1 ? "day" : "days"} left · ${shortDate(b.today)}`}</p>
       {!setup && !past && (income ?? 0) > settingsOn(b.plan, b.today).monthlySalary && <p className="text-caption text-text2">Extra income is recorded but doesn't change your daily amount. That still comes from your budget in Settings.</p>}
-      <p className="text-caption text-text2">Pick any row on the left to edit it here.</p>
+      <p className="text-caption text-text2">Pick any row on the left to edit it.</p>
     </div>
   );
 }

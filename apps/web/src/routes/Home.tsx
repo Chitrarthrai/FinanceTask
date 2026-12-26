@@ -84,9 +84,9 @@ function Dashboard({ b, past, onPick }: { b: BudgetData; past?: LocalDate; onPic
   return (
     <>
       {past && <PastRibbon b={b} day={past} onBack={() => onPick(b.today)} />}
-      <div className={`grid grid-cols-2 gap-4 lg:gap-5 ${day ? "max-lg:pb-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]" : "lg:grid-cols-12"}`}>
+      <div className={`grid grid-cols-2 gap-4 lg:gap-5 ${day ? "max-lg:pb-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]" : "md:max-lg:grid-rows-[auto_auto_1fr] lg:grid-cols-12"}`}>
         {day ? <PastHero b={b} day={day} /> : <Today b={b} />}
-        <div className={`col-span-2 grid min-w-0 ${day ? "lg:col-span-1" : "lg:col-span-12 xl:col-span-6"}`}>
+        <div className={`col-span-2 grid min-w-0 ${day ? "lg:col-span-1" : "md:max-lg:row-start-4 lg:col-span-12 xl:col-span-6"}`}>
           <Timeline days={b.timeline} today={b.today} selected={past ?? b.today} onSelect={onPick} currency={b.currency}>
             {day && <PastDetails b={b} day={day} />}
           </Timeline>
@@ -94,7 +94,7 @@ function Dashboard({ b, past, onPick }: { b: BudgetData; past?: LocalDate; onPic
         {!day && (
           <>
             <Income b={b} />
-            <Tile label="Emergency fund" value={formatMoneyShort(b.emergencyRemaining, b.currency)} note={b.emergencyUsed > 0 ? `${formatMoneyShort(b.emergencyUsed, b.currency)} used this month` : b.emergencyRemaining === 0 ? "Nothing set aside yet" : "Untouched · used only if pocket money runs out"} />
+            <Tile className="md:max-lg:row-start-2" label="Emergency fund" value={formatMoneyShort(b.emergencyRemaining, b.currency)} note={b.emergencyUsed > 0 ? `${formatMoneyShort(b.emergencyUsed, b.currency)} used this month` : b.emergencyRemaining === 0 ? "Nothing set aside yet" : "Untouched · used only if pocket money runs out"} />
             <WhereItWent b={b} />
             <BillsAhead b={b} />
             <NextUp b={b} />
@@ -143,7 +143,7 @@ function Today({ b }: { b: BudgetData }) {
   const waiting = waitingBudget(b.plan, b.spends, b.today);
   const ranOut = hero.state === "exhausted" && b.overCommittedBy === 0 ? ranOutOn(b.plan, b.spends, b.today) : null;
   return (
-    <section aria-label="Today" className="glass-raised col-span-2 flex overflow-x-clip flex-wrap items-center justify-center gap-x-7 gap-y-5 p-7 lg:col-span-12 xl:col-span-6 xl:row-span-2">
+    <section aria-label="Today" className="glass-raised col-span-2 flex overflow-x-clip flex-wrap items-center justify-center gap-x-7 gap-y-5 p-7 md:max-lg:col-span-1 md:max-lg:row-span-3 md:max-lg:p-5 lg:col-span-12 xl:col-span-6 xl:row-span-2">
       <Visual b={b} state={hero.state} fill={hero.fill} />
       <div className="flex min-w-60 flex-1 flex-col items-center gap-2 text-center lg:items-start lg:text-left">
         <p className="text-[15px] font-medium text-text2">{hero.label}</p>
@@ -194,9 +194,9 @@ function Visual({ b, state, fill }: { b: BudgetData; state: HeroState; fill: num
   );
 }
 
-function Tile({ label, value, note }: { label: string; value: string; note: string }) {
+function Tile({ label, value, note, className = "" }: { className?: string; label: string; value: string; note: string }) {
   return (
-    <section className="glass col-span-1 flex flex-col gap-1 px-5 py-4 lg:col-span-6 xl:col-span-3">
+    <section className={`glass col-span-1 flex flex-col gap-1 px-5 py-4 md:max-lg:col-start-2 lg:col-span-6 xl:col-span-3 ${className}`}>
       <h2 className="text-[13px] font-medium text-text2">{label}</h2>
       <p className="num amt text-h2 font-bold">{value}</p>
       <p className="amt text-caption text-muted">{note}</p>
@@ -216,10 +216,10 @@ function Income({ b }: { b: BudgetData }) {
   const income = transactions.data?.filter((t) => t.type === "income" && t.reviewStatus === "approved");
   const main = income?.reduce<(typeof income)[number] | undefined>((a, t) => (a && a.amount >= t.amount ? a : t), undefined);
   const note = transactions.isError && !income ? "Couldn't load" : !income ? "Loading…" : main ? `${main.title} credited ${shortDate(main.localDate)}` : `Nothing received yet${salaryNote(b)}`;
-  return <Tile label="Income this month" value={income ? formatMoneyShort(income.reduce((s, t) => s + t.amount, 0), b.currency) : "—"} note={note} />;
+  return <Tile className="md:max-lg:row-start-1" label="Income this month" value={income ? formatMoneyShort(income.reduce((s, t) => s + t.amount, 0), b.currency) : "—"} note={note} />;
 }
 
-const card = "glass col-span-2 flex flex-col p-5 lg:col-span-6";
+const card = "glass col-span-2 flex flex-col p-5 md:max-lg:col-span-1 lg:col-span-6";
 const Head = ({ title, to, link }: { title: string; to?: string; link?: string }) => (
   <div className="flex min-h-9 items-center justify-between"><h2 className="font-semibold">{title}</h2>{to && <Link className="link" to={to}>{link}</Link>}</div>
 );
@@ -312,7 +312,7 @@ function NextUp({ b }: { b: BudgetData }) {
     } catch { /* shown below */ }
   };
   return (
-    <section className={card}>
+    <section className={`${card} md:max-lg:col-start-2 md:max-lg:row-start-3`}>
       <Head title="Next up" to="/tasks" link="Tasks" />
       {tasks.isError && !tasks.data ? <Note>Couldn't load your tasks.</Note> : !tasks.data ? <Wait what="your tasks" /> : tasks.data.length === 0 ? <Note>Nothing waiting. Enjoy it.</Note> : tasks.data.map(shown).map((t) => (
         <div key={t.id} className="flex min-h-[60px] items-center gap-1 border-t border-border">

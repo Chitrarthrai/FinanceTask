@@ -38,7 +38,7 @@ export function Board({ tasks, all, zone, on, selected, onAdd, filtered }: { tas
           const list = inColumn(s);
           return (
             <section
-              key={s} aria-label={name} className={`glass relative flex min-w-0 flex-col gap-2.5 p-4 lg:@min-[820px]:min-h-[420px] max-lg:w-[310px] max-lg:flex-none max-lg:snap-center ${over === s ? "outline-2 outline-dashed outline-primary" : ""}`}
+              key={s} aria-label={name} className={`glass relative flex min-w-0 flex-col gap-2.5 p-4 lg:@min-[820px]:min-h-[420px] max-lg:w-[310px] md:max-lg:w-[calc((100%-24px)/3)] max-lg:flex-none max-lg:snap-center ${over === s ? "outline-2 outline-dashed outline-primary" : ""}`}
               onDragOver={(e) => { if (drag) { e.preventDefault(); setOver(s); } }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(null); }} onDrop={(e) => { e.preventDefault(); drop(s); }}
             >
               <h2 className="flex min-h-8 items-center gap-2 text-small font-semibold"><span className="size-2 rounded-full" style={{ background: tone }} aria-hidden="true" />{name}<span className="num ml-auto text-caption text-text2">{list.length}</span></h2>

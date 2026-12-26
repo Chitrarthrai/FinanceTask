@@ -4,7 +4,7 @@ import { formatMoney, heroView, leftToday, moodOf } from "@financetask/core";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { usePrefs } from "../lib/prefs";
 import { useKeys } from "../lib/useKeys";
-import { useWide } from "../lib/useWide";
+import { useRoomy, useWide } from "../lib/useWide";
 import { Bell } from "./Bell";
 import { Brand } from "./Brand";
 import { CommandBar } from "./CommandBar";
@@ -78,6 +78,7 @@ export function Shell({ kicker, title, actions, home, back, onAdd, onNew, childr
 }) {
   const [prefs, setPrefs] = usePrefs();
   const wide = useWide();
+  const tablet = useRoomy() && !wide;
   const b = useBudget().data;
   const hero = b && heroView(b, b.currency);
   const left = b ? leftToday(b) : 0;
@@ -92,6 +93,15 @@ export function Shell({ kicker, title, actions, home, back, onAdd, onNew, childr
     if (mood) document.documentElement.dataset.mood = mood;
     return () => { delete document.documentElement.dataset.mood; };
   }, [mood]);
+
+  const tools = (
+    <>
+      <Bell />
+      <button type="button" className="round glass" style={{ borderRadius: 999 }} aria-label="Hide amounts" aria-pressed={prefs.privacy} onClick={() => setPrefs({ privacy: !prefs.privacy })}>
+        <Icon name={prefs.privacy ? "eyeOff" : "eye"} />
+      </button>
+    </>
+  );
 
   return (
     <>
@@ -113,7 +123,15 @@ export function Shell({ kicker, title, actions, home, back, onAdd, onNew, childr
         ))}
       </nav>
 
-      <main id="main" className="flex flex-col gap-5 px-4 pb-32 pt-6 lg:pb-10 lg:pl-28 lg:pr-8">
+      <main id="main" className="flex flex-col gap-5 px-4 pb-32 pt-6 md:px-6 lg:pb-10 lg:pl-28 lg:pr-8">
+        {tablet && (
+          <div className="flex items-center gap-3">
+            <span className="grid size-10 flex-none place-items-center"><Brand /></span>
+            <b className="mr-auto font-display text-[17px] font-semibold">FinanceTask</b>
+            <div className="w-[320px]"><CommandBar /></div>
+            {tools}
+          </div>
+        )}
         <header className="flex flex-wrap items-center gap-x-4 gap-y-3">
           {back && <Link to={back.to} aria-label={back.label} className="round -mr-2"><Icon name="back" /></Link>}
           <div className="min-w-0 flex-1 lg:min-w-[220px] lg:max-w-[40%] lg:flex-none">
@@ -129,10 +147,7 @@ export function Shell({ kicker, title, actions, home, back, onAdd, onNew, childr
               </span>
             </Link>
           )}
-          <Bell />
-          <button type="button" className="round glass" style={{ borderRadius: 999 }} aria-label="Hide amounts" aria-pressed={prefs.privacy} onClick={() => setPrefs({ privacy: !prefs.privacy })}>
-            <Icon name={prefs.privacy ? "eyeOff" : "eye"} />
-          </button>
+          {!tablet && tools}
           {actions}
         </header>
         <Tabs />
@@ -141,11 +156,11 @@ export function Shell({ kicker, title, actions, home, back, onAdd, onNew, childr
         {children}
       </main>
 
-      <nav aria-label="Main" className="glass-raised fixed inset-x-4 bottom-4 z-10 grid h-[68px] grid-cols-5 items-center justify-items-center px-1.5 lg:hidden" style={{ borderRadius: 34 }}>
+      <nav aria-label="Main" className="glass-raised fixed inset-x-4 bottom-4 z-10 mx-auto grid h-[68px] max-w-[666px] grid-cols-5 items-center justify-items-center px-1.5 lg:hidden" style={{ borderRadius: 34 }}>
         {DOCK.slice(0, 2).map((l) => <DockLink key={l.to} l={l} />)}
-        <button type="button" aria-label="Add transaction" onClick={onAdd} className="-mt-7 grid size-[60px] cursor-pointer place-items-center rounded-full text-white" style={{ background: "radial-gradient(circle at 34% 28%, #fff 0%, var(--color-primary) 38%, #0E1C27 100%)", boxShadow: "0 10px 24px rgb(0 0 0 / .4), 0 0 0 4px var(--color-bg)" }}>
+        {tablet ? <button type="button" aria-label="Add transaction" onClick={onAdd} className="flex h-[52px] w-full max-w-[66px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-semibold text-muted"><Icon name="plus" size={22} />Add</button> : <button type="button" aria-label="Add transaction" onClick={onAdd} className="-mt-7 grid size-[60px] cursor-pointer place-items-center rounded-full text-white" style={{ background: "radial-gradient(circle at 34% 28%, #fff 0%, var(--color-primary) 38%, #0E1C27 100%)", boxShadow: "0 10px 24px rgb(0 0 0 / .4), 0 0 0 4px var(--color-bg)" }}>
           <Icon name="plus" size={24} />
-        </button>
+        </button>}
         {DOCK.slice(2).map((l) => <DockLink key={l.to} l={l} />)}
       </nav>
     </>

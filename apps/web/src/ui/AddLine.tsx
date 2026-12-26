@@ -169,7 +169,7 @@ export function AddLine({ start, onStarted, categories, past, spent, defaultDate
       {create.isError && <p role="alert" className="text-[13px] text-danger">Not saved. {errorText(create.error, "Check your connection and try again.")}</p>}
       <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-caption text-text2">
         {added && !started ? <span role="status" className="font-semibold text-success">✓ <span className="amt">{added}</span></span> : null}
-        {[["N", "new expense"], ["I", "new income"], ["↵", "adds"], ["Esc", "clears"]].map(([k, l]) => <span key={k} className="flex items-center gap-1.5"><kbd className="kbd h-[22px]! px-1.5! text-[11px]!">{k}</kbd>{l}</span>)}
+        {[["N", "new expense"], ["I", "new income"], ["↵", "adds"], ["Esc", "clears"]].map(([k, l]) => <span key={k} className="flex items-center gap-1.5 max-lg:hidden"><kbd className="kbd h-[22px]! px-1.5! text-[11px]!">{k}</kbd>{l}</span>)}
         <span>{hint}</span>
       </div>
     </form>

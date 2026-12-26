@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 import { categoryColor, quoted } from "../lib/format";
 import { usePrefs } from "../lib/prefs";
 import { useUndo } from "../lib/undo";
+import { useWide } from "../lib/useWide";
 import { forType, toInput } from "./entry";
 import { Icon, type IconName } from "./Icon";
 import { findPlaces, PLACES } from "./places";
@@ -22,6 +23,7 @@ export function CommandBar() {
   const input = useRef<HTMLInputElement>(null);
   const live = useRef<Live>({ items: [] });
   const id = useId();
+  const wide = useWide();
   const [text, setText] = useState("");
   const [open, setOpen] = useState(false);
   const [at, setAt] = useState(0);
@@ -68,7 +70,7 @@ export function CommandBar() {
         <span className="text-muted"><Icon name="search" size={18} /></span>
         <input
           ref={input} role="combobox" aria-label="Ask or do anything" aria-expanded={open} aria-controls={`${id}-list`} aria-autocomplete="list" aria-activedescendant={open ? `${id}-${at}` : undefined}
-          className="min-w-0 flex-1 bg-transparent text-small outline-none" placeholder="Ask or do anything · “spent 250 on zomato” · “go to settings”" autoComplete="off" maxLength={200}
+          className="min-w-0 flex-1 bg-transparent text-small outline-none" placeholder={wide ? "Ask or do anything · “spent 250 on zomato” · “go to settings”" : "Ask or do anything"} autoComplete="off" maxLength={200}
           value={text} onChange={(e) => type(e.target.value)} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)} onKeyDown={onKeyDown}
         />
         <kbd className="kbd">{open ? "Esc" : "⌘K"}</kbd>

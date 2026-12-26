@@ -273,12 +273,12 @@ dialog.bell::backdrop { background: var(--scrim); }
 dialog.viewer { margin: auto; width: min(680px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 20px; overflow-y: auto; color: var(--color-text); }
 dialog.viewer[open] { display: flex; flex-direction: column; gap: 14px; }
 dialog.viewer::backdrop { background: var(--scrim); }
-@media (min-width: 900px) {
+@media (min-width: 768px) {
   dialog.bell { inset: 84px 24px auto auto; width: 420px; max-height: calc(100dvh - 108px); }
   dialog.bell::backdrop { background: transparent; }
   dialog.panel { inset: 24px 24px 24px auto; width: 420px; max-height: calc(100dvh - 48px); }
 }
-@media (max-width: 899.98px) {
+@media (max-width: 767.98px) {
   dialog.panel { inset: auto 0 0 0; width: 100%; max-width: none; max-height: 94dvh; border-radius: 28px 28px 0 0; padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
   dialog.panel[open] { animation: rise var(--duration-slow) var(--ease-standard); }
 }

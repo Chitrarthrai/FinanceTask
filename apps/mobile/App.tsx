@@ -13,7 +13,7 @@ import { StatusBar } from "expo-status-bar";
 import { vars } from "nativewind";
 import { ActivityIndicator, AppState, useColorScheme, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
-import { api, demo } from "./src/lib/api";
+import { api, demo, site } from "./src/lib/api";
 import { LoginScreen } from "./src/screens/LoginScreen";
 import { MainScreen } from "./src/screens/MainScreen";
 import { Aurora } from "./src/ui/Aurora";
@@ -28,7 +28,7 @@ function Root() {
   const [loaded, fontError] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, SpaceGrotesk_400Regular, SpaceGrotesk_600SemiBold, SpaceGrotesk_700Bold });
   // If a font fails to load the system font is used instead.
   if (session.status === "loading" || (!loaded && !fontError)) return <ActivityIndicator className="flex-1" accessibilityLabel="Loading" />;
-  return session.status === "signedIn" ? <MainScreen /> : <LoginScreen demo={demo} />;
+  return session.status === "signedIn" ? <MainScreen /> : <LoginScreen demo={demo} site={site} />;
 }
 
 export default function App() {

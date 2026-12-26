@@ -6,6 +6,7 @@ import { useColor } from "../ui/theme";
 import { TransactionSheet } from "../ui/TransactionSheet";
 import { HomeScreen } from "./HomeScreen";
 import { MoneyScreen } from "./MoneyScreen";
+import { SetupScreen } from "./SetupScreen";
 import { SettingsScreen } from "./SettingsScreen";
 import { TasksScreen } from "./TasksScreen";
 
@@ -15,16 +16,18 @@ type Tab = "home" | "money" | "tasks" | "settings";
 export function MainScreen() {
   const [tab, setTab] = useState<Tab>("home");
   const [adding, setAdding] = useState(false);
+  const [setup, setSetup] = useState(false);
+  const [started, setStarted] = useState(false); // the setup stays in the background, so "Finish later" keeps the answers
   const color = useColor();
   const budget = useBudget();
   const b = budget.data;
 
   // Back goes to Home first, and only from there out of the app.
   useEffect(() => {
-    if (tab === "home") return;
-    const sub = BackHandler.addEventListener("hardwareBackPress", () => { setTab("home"); return true; });
+    if (tab === "home" && !setup) return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => { setSetup(false); setTab("home"); return true; });
     return () => sub.remove();
-  }, [tab]);
+  }, [tab, setup]);
 
   const item = (name: Tab & IconName, label: string) => (
     <Pressable accessibilityRole="tab" accessibilityState={{ selected: tab === name }} onPress={() => setTab(name)} className={`h-[54px] flex-1 items-center justify-center rounded-full ${tab === name ? "bg-primary/15" : ""}`}>
@@ -38,7 +41,9 @@ export function MainScreen() {
 
   return (
     <View className="flex-1">
-      {tab === "home" ? <HomeScreen onSeeAll={() => setTab("money")} onTasks={() => setTab("tasks")} />
+      {started && b?.health === "unconfigured" && <View style={{ flex: 1, display: setup ? "flex" : "none" }}><SetupScreen b={b} onClose={() => { setSetup(false); setTab("home"); }} /></View>}
+      {!(setup && b?.health === "unconfigured") && <>
+      {tab === "home" ? <HomeScreen onSeeAll={() => setTab("money")} onTasks={() => setTab("tasks")} onSetup={() => { setStarted(true); setSetup(true); }} />
         : tab === "settings" ? <SettingsScreen b={b} />
         : !b ? needsBudget : tab === "money" ? <MoneyScreen b={b} /> : <TasksScreen b={b} />}
       <View className="absolute inset-x-4 bottom-4 h-[68px] flex-row items-center gap-s1 rounded-full border border-border bg-surface1 px-s2">
@@ -50,6 +55,7 @@ export function MainScreen() {
         {item("tasks", "Tasks")}
         {item("settings", "Settings")}
       </View>
+      </>}
       {adding && b && <TransactionSheet b={b} onClose={() => setAdding(false)} />}
     </View>
   );

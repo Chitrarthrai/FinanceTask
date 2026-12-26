@@ -3,6 +3,7 @@ import { useCategories, useDeleteTransaction, useRestoreTransaction, useTransact
 import { dayTitle, errorText, formatMoney, groupByDay, monthTitle, shiftMonth } from "@financetask/core";
 import { FlatList, ScrollView, View } from "react-native";
 import { Card, Choice, Field, IconButton, Loaded, T } from "../ui/kit";
+import { CategoriesPart } from "../ui/CategoriesPart";
 import { ReviewPart } from "../ui/ReviewPart";
 import { UndoBar, useUndoBar } from "../ui/UndoBar";
 import { TransactionRow } from "../ui/TransactionRow";
@@ -18,7 +19,7 @@ export function MoneyScreen({ b }: { b: BudgetData }) {
   const [editing, setEditing] = useState<Transaction | null>(null);
   const [search, setSearch] = useState("");
   const [type, setType] = useState<"all" | Transaction["type"]>("all");
-  const [part, setPart] = useState<"list" | "review">("list");
+  const [part, setPart] = useState<"list" | "review" | "categories">("list");
   const waiting = useWaiting().data?.length ?? 0;
   const undo = useUndoBar();
 
@@ -38,19 +39,21 @@ export function MoneyScreen({ b }: { b: BudgetData }) {
           <T className="text-small text-text2">{`${formatMoney(Math.max(0, b.remainingToday), b.currency)} left today`}</T>
           <T font="display" accessibilityRole="header" className="text-h2 text-text">Money</T>
         </View>
-        <Choice options={[{ value: "list", label: "Transactions" }, { value: "review", label: waiting ? `Review · ${waiting}` : "Review" }]} value={part} onChange={setPart} />
-        {part === "list" && <>
+        <Choice options={[{ value: "list", label: "Transactions" }, { value: "review", label: waiting ? `Review · ${waiting}` : "Review" }, { value: "categories", label: "Categories" }]} value={part} onChange={setPart} />
+        {part !== "review" && <>
         <View className="flex-row items-center justify-between rounded-full border border-border bg-surface1/80">
           <IconButton icon="back" label="Previous month" onPress={() => setMonth(shiftMonth(month, -1))} />
           <T font="semibold" accessibilityLiveRegion="polite">{monthTitle(month)}</T>
           <IconButton icon="next" label="Next month" disabled={month >= thisMonth} onPress={() => setMonth(shiftMonth(month, 1))} />
         </View>
+        {part === "list" && <>
         <Field label="Search this month" placeholder="Title or note" autoCorrect={false} value={search} onChangeText={setSearch} />
         <Choice options={[{ value: "all", label: "All" }, { value: "expense", label: "Expenses" }, { value: "income", label: "Income" }]} value={type} onChange={setType} />
         </>}
+        </>}
         {remove.isError && <T accessibilityRole="alert" className="text-small text-danger">{`Couldn't delete it. ${errorText(remove.error, "Try again.")}`}</T>}
       </View>
-      {part === "review" ? <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: 150 }}><ReviewPart b={b} onUndo={undo.offer} /></ScrollView> : <Loaded query={list} what="your transactions">
+      {part === "categories" ? <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 150 }}><CategoriesPart b={b} month={month} /></ScrollView> : part === "review" ? <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: 150 }}><ReviewPart b={b} onUndo={undo.offer} /></ScrollView> : <Loaded query={list} what="your transactions">
         {(data) => (
           <FlatList
             data={groupByDay(data.filter(matches))}

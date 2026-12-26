@@ -1,12 +1,16 @@
 import { computeBudget, monthTimeline, type BudgetSettings, type SpendEntry } from "@financetask/core";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { LoginScreen } from "./LoginScreen";
 import { MainScreen } from "./MainScreen";
 
 const mockApi: Record<string, jest.Mock> = {};
 jest.mock("@financetask/api", () => ({
-  ...["useBudget", "useProfile", "useTransactions", "useCategories", "useOpenTasks", "useCompleteTask", "useCreateTransaction", "useUpdateTransaction", "useDeleteTransaction", "useRestoreTransaction", "useTasks", "useUpdateTask", "useCreateTask", "useDeleteTask", "useSaveProfile", "useWaiting", "usePayees", "useTwins", "useDecide", "useUndecide", "useNotes", "useSaveNote", "useDeleteNote"].reduce(
+  ...["useBudget", "useProfile", "useTransactions", "useCategories", "useOpenTasks", "useCompleteTask", "useCreateTransaction", "useUpdateTransaction", "useDeleteTransaction", "useRestoreTransaction", "useTasks", "useUpdateTask", "useCreateTask", "useDeleteTask", "useSaveProfile", "useWaiting", "usePayees", "useTwins", "useDecide", "useUndecide", "useNotes", "useSaveNote", "useDeleteNote", "useSaveBudget", "useSaveCategory"].reduce(
     (all, name) => ({ ...all, [name]: (...args: unknown[]) => mockApi[name](...args) }), {}),
   useApiClient: () => ({}),
+  ...["signIn", "signUp", "requestPasswordReset", "resendConfirmation"].reduce((all, name) => ({ ...all, [name]: (...args: unknown[]) => mockApi[name](...args) }), {}),
+  ApiError: class extends Error {},
+  categoryUse: () => [{ category: { id: "food", name: "Food", kind: "pocket", color: "#F97316", icon: "bowl", monthlyLimit: 8000 }, kind: "pocket", spent: 7000, count: 1, planned: 8000, lines: [], payments: [] }],
   signOut: jest.fn(),
   statusOf: (t: { status: string }) => ({ status: t.status }),
   pocketSpendByCategory: () => [{ id: "food", name: "Food", color: null, amount: 7000, limit: 8000 }],
@@ -43,7 +47,7 @@ beforeEach(() => {
   mockApi.usePayees = jest.fn(() => ok([]));
   mockApi.useTwins = jest.fn(() => ok([]));
   mockApi.useNotes = jest.fn(() => ok([{ id: "n", title: "Trip", body: "Book the train", pinned: false, taskId: "k", updatedAt: "2026-12-20T05:00:00Z" }]));
-  for (const h of ["useCompleteTask", "useCreateTransaction", "useUpdateTransaction", "useDeleteTransaction", "useRestoreTransaction", "useUpdateTask", "useCreateTask", "useDeleteTask", "useSaveProfile", "useDecide", "useUndecide", "useSaveNote", "useDeleteNote"]) {
+  for (const h of ["useCompleteTask", "useCreateTransaction", "useUpdateTransaction", "useDeleteTransaction", "useRestoreTransaction", "useUpdateTask", "useCreateTask", "useDeleteTask", "useSaveProfile", "useDecide", "useUndecide", "useSaveNote", "useDeleteNote", "useSaveBudget", "useSaveCategory"]) {
     const m = mutation();
     mockApi[h] = jest.fn(() => m);
   }
@@ -61,11 +65,11 @@ describe("Home", () => {
     await render(<MainScreen />);
     expect(screen.getByTestId("hero-remaining")).toHaveTextContent("−₹120.00");
   });
-  it("tells an unconfigured user where to set up, with no fake amount", async () => {
+  it("leads an unconfigured user to the setup, with no fake amount", async () => {
     mockApi.useBudget = jest.fn(() => budget({ ...settings, monthlySalary: 0 }));
     await render(<MainScreen />);
     expect(screen.getByTestId("hero-remaining")).toHaveTextContent("₹—");
-    expect(screen.getByText(/on the website, under Settings/)).toBeTruthy();
+    expect(screen.getByText("Set up my budget")).toBeTruthy();
   });
   it("shows an error with a retry, never a number", async () => {
     mockApi.useBudget = jest.fn(() => ({ data: undefined, error: new Error("network down"), refetch: jest.fn() }));
@@ -201,5 +205,72 @@ describe("Notes", () => {
     await fireEvent.press(screen.getByText("Save"));
     expect(await screen.findByText(/Your text is still here/)).toBeTruthy();
     expect(screen.getByLabelText("Text").props.value).toBe("Book the bus");
+  });
+});
+
+describe("First budget", () => {
+  it("shows today's amount while typing, refuses two costs with one name, then saves", async () => {
+    mockApi.useBudget = jest.fn(() => { const none = { ...settings, monthlySalary: 0, fixed: [], variable: [], emergencyFund: 0 }, d = budget(none, []); return { ...d, data: { ...d.data, plan: [] } }; });
+    await render(<MainScreen />);
+    await fireEvent.press(screen.getByText("Set up my budget"));
+    await fireEvent.press(screen.getByText("Finish · see today"));
+    expect(screen.getByText("Salary: enter an amount above 0.")).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText("Salary each month, after tax"), "85000");
+    await fireEvent.changeText(screen.getByLabelText("Rent, a month"), "28500");
+    await fireEvent.changeText(screen.getByLabelText("Maid, a month"), "500");
+    await fireEvent.changeText(screen.getAllByLabelText("Cost 2")[0], "rent");
+    await fireEvent.press(screen.getByText("Finish · see today"));
+    expect(screen.getByText(/two costs called “rent”/)).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText("Remove rent"));
+    await fireEvent.changeText(screen.getByLabelText("Electricity, a month"), "3200");
+    await fireEvent.changeText(screen.getByLabelText("Pocket money already spent in December"), "27520");
+    // 85,000 − 28,500 − 3,200 − 17,000 = 36,300, less 27,520, over 11 days
+    expect(screen.getByText("That is ₹798.18 for today.")).toBeTruthy();
+    await fireEvent.press(screen.getByText("Finish later"));
+    await fireEvent.press(screen.getByText("Set up my budget"));
+    expect(screen.getByLabelText("Rent, a month").props.value).toBe("28500");
+    await fireEvent.press(screen.getByText("Finish · see today"));
+    await waitFor(() => expect(mockApi.useSaveBudget().mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ monthlySalary: 8500000, fixed: [{ name: "Rent", amount: 2850000 }], variable: [{ name: "Electricity", amount: 320000 }], alreadySpent: 2752000 })));
+  });
+});
+
+describe("Categories", () => {
+  it("changes a limit and keeps the group and icon", async () => {
+    await render(<MainScreen />);
+    await fireEvent.press(screen.getByText("Money"));
+    await fireEvent.press(screen.getByText("Categories"));
+    await fireEvent.press(screen.getByLabelText("Food, ₹70 of ₹80. Edit"));
+    await fireEvent.changeText(screen.getByLabelText("Monthly limit"), "6000");
+    await fireEvent.press(screen.getByText("Save"));
+    await waitFor(() => expect(mockApi.useSaveCategory().mutateAsync).toHaveBeenCalledWith({ id: "food", input: { name: "Food", kind: "pocket", color: "#F97316", icon: "bowl", monthlyLimit: 600000 } }));
+  });
+});
+
+describe("Signing in", () => {
+  it("creates an account, and says where the link went", async () => {
+    mockApi.signUp = jest.fn(async () => false);
+    await render(<LoginScreen demo={{}} site="https://x.test" />);
+    await fireEvent.press(screen.getByText("Create account"));
+    await fireEvent.changeText(screen.getByLabelText("Email"), " a@x.co ");
+    await fireEvent.changeText(screen.getByLabelText("Password"), "short");
+    await fireEvent.press(screen.getByText("Create my account"));
+    expect(screen.getByRole("alert")).toHaveTextContent(/at least 10 characters/);
+    expect(mockApi.signUp).not.toHaveBeenCalled();
+    await fireEvent.changeText(screen.getByLabelText("Password"), "a long phrase 1");
+    await fireEvent.press(screen.getByText("Create my account"));
+    expect(await screen.findByText(/We sent a link to a@x.co/)).toBeTruthy();
+    expect(mockApi.signUp).toHaveBeenCalledWith({}, "a@x.co", "a long phrase 1", "https://x.test");
+  });
+  it("offers a password reset only when there is a website to open the link", async () => {
+    mockApi.requestPasswordReset = jest.fn(async () => undefined);
+    const { unmount } = await render(<LoginScreen demo={{}} />);
+    expect(screen.queryByText("Forgot password?")).toBeNull();
+    await unmount();
+    await render(<LoginScreen demo={{}} site="https://x.test" />);
+    await fireEvent.press(screen.getByText("Forgot password?"));
+    await fireEvent.changeText(screen.getByLabelText("Email"), "a@x.co");
+    await fireEvent.press(screen.getByText("Send reset link"));
+    expect(await screen.findByText(/If a@x.co has an account/)).toBeTruthy();
+    expect(mockApi.requestPasswordReset).toHaveBeenCalledWith({}, "a@x.co", "https://x.test/reset-password");
   });
 });

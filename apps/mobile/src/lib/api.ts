@@ -9,6 +9,9 @@ export const api = createApiClient(
   secureStorage,
 );
 
+/** Where the links in emails open. */
+export const site = process.env.EXPO_PUBLIC_WEB_URL || undefined;
+
 // Public on purpose; the guard_demo_user trigger protects the account server-side.
 export const demo = {
   email: process.env.EXPO_PUBLIC_DEMO_EMAIL,

@@ -93,3 +93,25 @@ test("the demo leads to a new account, and doesn't sign anyone else out", async 
   await expect(other.getByTestId("hero-remaining")).toHaveText(/₹/);
   await other.context().close();
 });
+
+for (const expired of [false, true]) {
+  test(`Settings opened offline ${expired ? "with an old sign-in " : ""}says so at once, and loads by itself with the edits kept`, async ({ page, context }) => {
+    test.setTimeout(90_000);
+    await page.goto("/login?demo=1");
+    await expect(page.getByTestId("hero-remaining")).toHaveText(/₹/);
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await expect.poll(() => page.evaluate(() => Object.values(localStorage).some((v) => v.includes('"transactions"')))).toBe(true);
+    await context.setOffline(true);
+    if (expired) await page.evaluate(() => {
+      const key = Object.keys(localStorage).find((k) => k.endsWith("-auth-token"))!;
+      localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)!), expires_at: 1000 }));
+    });
+    await page.goto("/settings/budget");
+    await page.getByRole("button", { name: /^Show what loaded at / }).click({ timeout: 5_000 });
+    await page.getByLabel("Salary, after tax").fill("123456"); // never saved
+    if (expired) await page.waitForTimeout(28_000); // until the renewal gives up, which supabase-js then remembers
+    await context.setOffline(false);
+    await expect(page.getByText(/^Couldn't refresh/)).toHaveCount(0, { timeout: 10_000 });
+    await expect(page.getByLabel("Salary, after tax")).toHaveValue("123456");
+  });
+}

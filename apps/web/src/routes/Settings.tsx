@@ -5,6 +5,7 @@ import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { useBudgetDraft } from "../lib/budgetDraft";
 import { changesIn, parseBudget, toForm, type Form } from "../lib/budgetForm";
 import { isCopy, loadedAt } from "../lib/lastCopy";
+import { useOnline } from "../lib/useOnline";
 import { useWide } from "../lib/useWide";
 import { Icon } from "../ui/Icon";
 import { DemoBanner } from "../ui/Demo";
@@ -79,7 +80,7 @@ export function Settings() {
       case "devices": return withProfile((x) => <DevicesSection demo={x.isDemo} />);
       case "data": return withProfile((x) => <DataSection demo={x.isDemo} />);
       default:
-        if (!budgetProps) return <Waiting query={budget} what="your budget" />;
+        if (!budgetProps) return <Waiting query={budget} what="your budget" copy />;
         if (at === "budget") return <BudgetSection {...budgetProps} onSave={() => void save()} onDiscard={() => { setDraft(null); setState({ at: "idle" }); }} onDone={() => setState({ at: "idle" })} />;
         return <CostsSection key={at} kind={at === "costs" ? "fixed" : "variable"} {...budgetProps} />;
     }
@@ -138,6 +139,7 @@ function Menu({ unsaved }: { unsaved: boolean }) {
   );
 }
 
-const Waiting = ({ query, what }: { query: { error: Error | null; refetch: () => unknown }; what: string }) => (
-  query.error ? <LoadFailed what={what} error={query.error} onRetry={() => void query.refetch()} className="" /> : <LoadingRows what={what} rows={4} className="" />
+const Waiting = ({ query, what, copy }: { query: { error: Error | null; refetch: () => unknown }; what: string; /** The kept copy has this. */ copy?: boolean }) => (
+  // Offline, the tries take up to half a minute to run out: say so at once.
+  !useOnline() || query.error ? <LoadFailed what={what} error={query.error} onRetry={() => void query.refetch()} copy={copy} className="" /> : <LoadingRows what={what} rows={4} className="" />
 );

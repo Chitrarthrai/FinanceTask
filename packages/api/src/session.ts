@@ -30,6 +30,14 @@ export function useSession(): Session {
   return session;
 }
 
+/**
+ * supabase-js answers with a failed renewal for a minute after it, without asking the server again. Call this when
+ * there is reason to think it would work now. It has no public way to do so; renewal.test.ts fails if this stops working.
+ */
+export function allowRenewal(client: ApiClient): void {
+  (client.auth as unknown as { lastRefreshFailure: unknown }).lastRefreshFailure = null;
+}
+
 export async function signIn(client: ApiClient, email: string, password: string): Promise<void> {
   const { error } = await client.auth.signInWithPassword({ email, password });
   if (error) throw new ApiError(error.message, { code: error.code, status: error.status });

@@ -22,7 +22,7 @@ import * as lastCopy from "../lib/lastCopy";
 const api = vi.hoisted(() => ({
   useBudget: vi.fn(), useProfile: vi.fn(), useTransactions: vi.fn(), useCategories: vi.fn(), useOpenTasks: vi.fn(),
   useCompleteTask: vi.fn(), useCreateTransaction: vi.fn(), useUpdateTransaction: vi.fn(), useDeleteTransaction: vi.fn(), useRestoreTransaction: vi.fn(),
-  useSearchTransactions: vi.fn(), useSetReceipt: vi.fn(), useSetRepeat: vi.fn(), useRepeats: vi.fn(), useApiClient: vi.fn(() => ({})), useSaveBudget: vi.fn(), useSaveProfile: vi.fn(),
+  useSearchTransactions: vi.fn(), useSetReceipt: vi.fn(), useSetRepeat: vi.fn(), useRepeats: vi.fn(), useApiClient: vi.fn(() => ({ auth: {} })), useSaveBudget: vi.fn(), useSaveProfile: vi.fn(),
   signOut: vi.fn(), signOutEverywhere: vi.fn(), exportRows: vi.fn(),
 }));
 vi.mock("@financetask/api", async (original) => ({ ...(await original<object>()), ...api }));
@@ -961,6 +961,23 @@ describe("Milky Way", () => {
 });
 
 describe("Settings", () => {
+  it("says at once that it is offline, and offers the kept copy where that has the budget", () => {
+    const line = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false), time = vi.spyOn(lastCopy, "copyTime").mockReturnValue("9:41 PM");
+    try {
+      // Still trying: no error yet.
+      const trying = { isSuccess: false, isError: false, data: undefined, error: null, refetch: vi.fn() };
+      api.useBudget.mockReturnValue(trying);
+      api.useProfile.mockReturnValue(trying);
+      const settingsAt = (path: string) => show(<Routes><Route path="/settings/:section?" element={<BudgetDraftProvider><Settings /></BudgetDraftProvider>} /></Routes>, path);
+      settingsAt("/settings/budget");
+      expect(screen.getByText(/^You're offline\./)).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Show what loaded at 9:41 PM" })).toBeTruthy();
+      cleanup();
+      settingsAt("/settings/profile");
+      expect(screen.getByText(/^You're offline\./)).toBeTruthy();
+      expect(screen.queryByRole("button", { name: /^Show what loaded/ })).toBeNull(); // the copy has no profile
+    } finally { line.mockRestore(); time.mockRestore(); }
+  });
   const settings_ = (at: string) => show(<BudgetDraftProvider><Routes><Route path="/settings/:section?" element={<Settings />} /></Routes></BudgetDraftProvider>, at);
   const go = (name: RegExp | string) => fireEvent.click(within(screen.getByRole("navigation", { name: "Settings sections" })).getByRole("link", { name }));
 

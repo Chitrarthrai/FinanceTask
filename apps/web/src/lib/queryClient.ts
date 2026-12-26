@@ -1,6 +1,9 @@
-import { QueryClient } from "@tanstack/react-query";
+import { onlineManager, QueryClient } from "@tanstack/react-query";
 
 const status = (e: Error) => Number((e as { status?: unknown }).status);
+
+// It assumes a connection until told otherwise, and would miss the first one of a page opened offline.
+onlineManager.setOnline(navigator.onLine);
 
 /**
  * Nothing waits silently while offline: a save or a load fails and says so, instead of looking busy for ever.

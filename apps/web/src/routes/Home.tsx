@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { pocketSpendByCategory, useBudget, useCategories, useCompleteTask, useOpenTasks, useProfile, useTransactions, type BudgetData, type Transaction } from "@financetask/api";
+import { pocketSpendByCategory, useBudget, useCategories, useOpenTasks, useProfile, useTransactions, useUpdateTask, type BudgetData, type Task, type Transaction } from "@financetask/api";
 import { addDays, addMonthsClamped, budgetOn, dayTitle, daysInMonth, dueLabel, errorText, formatMoney, formatMoneyShort, greeting, heroView, longDate, monthName, monthTitle, nth, ranOutOn, shortDate, waitingBudget, weekdayDate, type HeroState, type LocalDate } from "@financetask/core";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate } from "react-router-dom";
@@ -7,6 +7,7 @@ import { categoryColor, quoted } from "../lib/format";
 import { isCopy, loadedAt } from "../lib/lastCopy";
 import { usePrefs } from "../lib/prefs";
 import { useKeys } from "../lib/useKeys";
+import { useUndo } from "../lib/undo";
 import { useOnline } from "../lib/useOnline";
 import { useWide } from "../lib/useWide";
 import { Icon } from "../ui/Icon";
@@ -259,22 +260,33 @@ function WhereItWent({ b }: { b: BudgetData }) {
 
 function NextUp({ b }: { b: BudgetData }) {
   const tasks = useOpenTasks(3);
-  const complete = useCompleteTask();
+  const complete = useUpdateTask();
+  const undo = useUndo();
+  const navigate = useNavigate();
+  const busy = complete.isPending ? complete.variables.id : null;
+  const finish = async (t: Task) => {
+    try {
+      await complete.mutateAsync({ id: t.id, patch: { status: "done" } });
+      undo.offer({ title: `Done: “${t.title}”`, detail: t.repeat === "none" ? "It's off your list" : "The next one is on your list", run: async () => { await complete.mutateAsync({ id: t.id, patch: { status: t.status } }); } });
+    } catch { /* shown below */ }
+  };
   return (
     <section className={card}>
-      <Head title="Next up" />
+      <Head title="Next up" to="/tasks" link="Tasks" />
       {tasks.isError && !tasks.data ? <Note>Couldn't load your tasks.</Note> : !tasks.data ? <Wait what="your tasks" /> : tasks.data.length === 0 ? <Note>Nothing waiting. Enjoy it.</Note> : tasks.data.map((t) => (
         <div key={t.id} className="flex min-h-[60px] items-center gap-1 border-t border-border">
-          <button type="button" className="round -ml-3" aria-label={`Mark "${t.title}" done`} disabled={complete.isPending} onClick={() => complete.mutate(t.id)}>
-            <span className={`grid size-5 place-items-center rounded-[7px] border-2 border-borderStrong ${complete.variables === t.id && complete.isPending ? "bg-primary text-primaryOn" : ""}`}>
-              {complete.variables === t.id && complete.isPending && <Icon name="check" size={14} />}
+          <button type="button" className="round -ml-3" aria-label={`Mark "${t.title}" done`} disabled={busy !== null} onClick={() => void finish(t)}>
+            <span className={`grid size-5 place-items-center rounded-[7px] border-2 border-borderStrong ${busy === t.id ? "bg-primary text-primaryOn" : ""}`}>
+              {busy === t.id && <Icon name="check" size={14} />}
             </span>
           </button>
-          <span className="flex min-w-0 flex-1 flex-col">
-            <span className="truncate text-small font-medium">{t.title}</span>
-            <span className="text-caption text-muted">{dueLabel(t.dueAt, b.timezone, b.today)}</span>
-          </span>
-          <span className="tag uppercase" style={{ "--tone": PRIORITY[t.priority] } as React.CSSProperties}>{t.priority}</span>
+          <button type="button" className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2 text-left" onClick={() => navigate("/tasks", { state: { openTask: t.id } })}>
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="truncate text-small font-medium">{t.title}</span>
+              <span className="text-caption text-muted">{dueLabel(t.dueAt, b.timezone, b.today)}</span>
+            </span>
+            <span className="tag uppercase" style={{ "--tone": PRIORITY[t.priority] } as React.CSSProperties}>{t.priority}</span>
+          </button>
         </div>
       ))}
       {complete.isError && <p role="alert" className="py-2 text-[13px] text-danger">Couldn't mark it done. {errorText(complete.error, "Try again.")}</p>}

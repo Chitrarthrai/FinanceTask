@@ -6,6 +6,7 @@ export * from "./queries/transactions";
 export * from "./hooks";
 export * from "./session";
 export * from "./queries/home";
+export * from "./queries/tasks";
 export * from "./queries/account";
 export * from "./queries/receipts";
 export * from "./queries/recurring";

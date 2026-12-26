@@ -39,7 +39,9 @@ export function dueLabel(iso: string | null, timeZone: string, today: LocalDate)
   if (!iso) return "No date";
   const d = toLocalDate(new Date(iso), timeZone);
   const day = d === today ? "Today" : fmt(d, { weekday: "short", day: "numeric", month: "short" });
-  return `${d < today ? "Overdue · " : ""}${day} · ${clock(iso, timeZone)}`;
+  // The last minute of a day stands for "no time": see tasks.ts.
+  const time = toLocalTime(new Date(iso), timeZone) === "23:59" ? "" : ` · ${clock(iso, timeZone)}`;
+  return `${d < today ? "Overdue · " : ""}${day}${time}`;
 }
 
 const NO_CONNECTION = /failed to fetch|load failed|networkerror|network request failed|fetch failed/i;

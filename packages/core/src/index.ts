@@ -15,3 +15,4 @@ export * from "./labels";
 export * from "./command";
 export * from "./mood";
 export * from "./guess";
+export * from "./tasks";

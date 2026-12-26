@@ -16,7 +16,7 @@ export async function fetchProfile(client: ApiClient, userId: string): Promise<O
 export async function listOpenTasks(client: ApiClient, limit: number): Promise<Task[]> {
   const res = await client
     .from("tasks")
-    .select("id, title, status, priority, due_at")
+    .select("*")
     .is("deleted_at", null)
     .in("status", ["todo", "in_progress"])
     .order("due_at", { ascending: true, nullsFirst: false })

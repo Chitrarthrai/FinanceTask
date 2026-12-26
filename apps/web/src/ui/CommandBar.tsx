@@ -30,9 +30,11 @@ export function CommandBar() {
   }, []);
 
   const q = text.trim().toLowerCase().replace(/^(go to|open)\s+/, "");
-  const draft = parseQuickAdd(text);
+  const task = /^(?:add |new )?task:?\s+(\S.*)$/i.exec(text.trim())?.[1];
+  const draft = task ? null : parseQuickAdd(text);
   const items: { key: string; label: ReactNode; hint: string; go: () => void }[] = [];
   if (draft && b) items.push({ key: "add", label: <>Add expense <span className="amt">{formatMoney(draft.amount, b.currency)}</span> · {draft.title}</>, hint: "Opens the form · nothing is saved yet", go: () => navigate("/transactions", { state: { draft } }) });
+  if (task) items.push({ key: "task", label: `Add task: ${task}`, hint: "Opens the form · nothing is saved yet", go: () => navigate("/tasks", { state: { newTask: { title: task } } }) });
   for (const p of PAGES) if (!q || p.label.toLowerCase().includes(q)) items.push({ key: p.to, label: `Go to ${p.label}`, hint: "page", go: () => navigate(p.to) });
   if (q && b) {
     for (const t of (recent ?? []).filter((r) => r.title.toLowerCase().includes(q)).slice(0, 4)) {

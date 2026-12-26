@@ -6,6 +6,7 @@ import { download, toCsv } from "../lib/csv";
 import { quoted } from "../lib/format";
 import { isCopy, loadedAt } from "../lib/lastCopy";
 import { useRowDrafts } from "../lib/rowDrafts";
+import { useUndo } from "../lib/undo";
 import { useKeys } from "../lib/useKeys";
 import { useOnline } from "../lib/useOnline";
 import { useWide } from "../lib/useWide";
@@ -21,7 +22,6 @@ import { Shell } from "../ui/Shell";
 import { Empty, LoadFailed, LoadingRows, Stale } from "../ui/States";
 import { TransactionPanel, type EditValues } from "../ui/TransactionPanel";
 import { TransactionRow } from "../ui/TransactionRow";
-import { UndoToast } from "../ui/UndoToast";
 
 const SOURCES: Record<Transaction["source"], string> = { manual: "Added by hand", recurring: "Repeats", ai: "AI", shared_sms: "Shared SMS" };
 const EVERY = { none: undefined, daily: "Daily", weekly: "Weekly", monthly: "Monthly", yearly: "Yearly" } as const;
@@ -62,7 +62,7 @@ export function Transactions() {
   const [drafts, setDrafts] = useRowDrafts();
   const [fresh, setFresh] = useState<string>();
   const [failed, setFailed] = useState<FailedRepeat | null>(null);
-  const [undo, setUndo] = useState<{ t: Transaction; detail: string } | null>(null);
+  const undo = useUndo();
   const [viewing, setViewing] = useState<string | null>(null);
   const [landed, setLanded] = useState<Transaction | null>(null); // the last one saved, in case this list doesn't show it
   const onStarted = useCallback(() => setStart(null), []);
@@ -153,29 +153,19 @@ export function Transactions() {
     try {
       await remove.mutateAsync({ id: t.id, month: t.localDate.slice(0, 7) });
       keep(t.id, null);
-      restore.reset();
       // Only now: a delete that fails must not use up the Undo of the one before.
-      setUndo({ t, detail: b && left !== null ? (left < 0 ? `Still ${formatMoney(-left, b.currency)} over today` : `Today's left is now ${formatMoney(left, b.currency)}`) : "Today's money doesn't change" });
+      undo.offer({ title: `Deleted “${t.title}”`, amount: b && formatMoney(t.amount, b.currency), run: async () => { await restore.mutateAsync(t.id); back.current(t); }, detail: b && left !== null ? (left < 0 ? `Still ${formatMoney(-left, b.currency)} over today` : `Today's left is now ${formatMoney(left, b.currency)}`) : "Today's money doesn't change" });
     } catch {
       // the row comes back and the error shows below
     }
   };
-  const onUndo = async () => {
-    if (!undo || restore.isPending) return;
-    try {
-      await restore.mutateAsync(undo.t.id);
-      saved(undo.t);
-      setUndo(null);
-      focusRow(undo.t.id);
-    } catch {
-      // the toast stays, with "Try again"
-    }
-  };
+  // As this page is when Undo is pressed: the filters may have changed since.
+  const back = useRef<(t: Transaction) => void>(() => {});
+  useEffect(() => { back.current = (t) => { saved(t); focusRow(t.id); }; });
   useKeys({
     "[": () => go(shiftMonth(month, -1)),
     "]": past ? () => go(shiftMonth(month, 1)) : undefined,
     t: past ? () => go(thisMonth) : undefined,
-    z: undo ? () => void onUndo() : undefined,
   });
 
   const exportCsv = () => {
@@ -319,12 +309,9 @@ export function Transactions() {
       {viewing && b && (
         <ReceiptViewer list={receipts} id={viewing} currency={b.currency} onMove={setViewing} onClose={() => setViewing(null)} about={(t) => [byId.get(t.categoryId ?? "")?.name ?? "No category", paymentLabel(t.paymentMethod)].filter(Boolean).join(" · ")} />
       )}
-      {undo && b && !remove.isError && (
-        <UndoToast key={undo.t.id} title={`Deleted “${undo.t.title}”`} amount={formatMoney(undo.t.amount, b.currency)} detail={undo.detail} pending={restore.isPending} failed={restore.isError} onUndo={() => void onUndo()} onEnd={() => setUndo(null)} />
-      )}
       {remove.isError ? (
-        <Notice wrong onClose={() => remove.reset()}>Couldn't delete it. {errorText(remove.error, "Try again.")}</Notice>
-      ) : landed && elsewhere && !undo && (
+        <Notice wrong raised={undo.open} onClose={() => remove.reset()}>Couldn't delete it. {errorText(remove.error, "Try again.")}</Notice>
+      ) : landed && elsewhere && !undo.open && (
         elsewhere === "month" ? (
           <Notice action={`Show ${monthName(landed.localDate.slice(0, 7))}`} onAction={() => { clear(); go(landed.localDate.slice(0, 7)); }} onClose={() => setLanded(null)}>{quoted(landed.title)} is in {monthTitle(landed.localDate.slice(0, 7))}.</Notice>
         ) : (

@@ -20,6 +20,7 @@ import {
   type Frequency,
   type LocalDate,
   type SpendEntry,
+  type TaskInput,
   type TimelineDay,
   type TransactionInput,
 } from "@financetask/core";
@@ -30,6 +31,7 @@ import { fetchBudgetInputs, saveBudgetSettings } from "./queries/budget";
 import { saveProfile, type ProfileInput } from "./queries/account";
 import { replaceReceipt } from "./queries/receipts";
 import { listRepeats, startRepeat, stopRepeat, type Repeat } from "./queries/recurring";
+import { createTask, listTasks, listTasksDue, markNotDone, setTaskDeleted, updateTask, type TaskPatch } from "./queries/tasks";
 import { completeTask, fetchProfile, listCategories, listOpenTasks } from "./queries/home";
 import {
   createTransaction,
@@ -191,6 +193,66 @@ export function useCompleteTask() {
   return useMutation<void, Error, string>({
     mutationFn: (id) => completeTask(client, id),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["tasks"] }),
+  });
+}
+
+export function useTasks(): UseQueryResult<Task[]> {
+  const client = useApiClient();
+  return useQuery({ queryKey: ["tasks", "all"], queryFn: () => listTasks(client) });
+}
+
+/** What is due from `from` to `to` (instants); `null` doesn't load. */
+export function useTasksDue(range: { from: string; to: string } | null): UseQueryResult<Task[]> {
+  const client = useApiClient();
+  return useQuery({ queryKey: ["tasks", "due", range?.from, range?.to], queryFn: () => listTasksDue(client, range!.from, range!.to), enabled: range !== null });
+}
+
+export function useCreateTask() {
+  const client = useApiClient();
+  const qc = useQueryClient();
+  return useMutation<Task, Error, { id: string; input: TaskInput }>({
+    mutationFn: async ({ id, input }) => createTask(client, await currentUserId(client), id, input),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["tasks"] }),
+  });
+}
+
+/** Shows the change at once, and takes it back when the server refuses. */
+export function useUpdateTask() {
+  const client = useApiClient();
+  const qc = useQueryClient();
+  type Before = [readonly unknown[], Task[] | undefined][];
+  return useMutation<Task, Error, { id: string; patch: TaskPatch }, { before: Before }>({
+    mutationFn: ({ id, patch }) => updateTask(client, id, patch),
+    onMutate: async ({ id, patch }) => {
+      await qc.cancelQueries({ queryKey: ["tasks"] });
+      const before = qc.getQueriesData<Task[]>({ queryKey: ["tasks"] });
+      qc.setQueriesData<Task[]>({ queryKey: ["tasks"] }, (list) => list?.map((t) => (t.id === id ? { ...t, ...patch } as Task : t)));
+      return { before };
+    },
+    onError: (_e, _v, ctx) => ctx?.before.forEach(([key, data]) => qc.setQueryData(key, data)),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["tasks"] }),
+  });
+}
+
+export function useNotDone() {
+  const client = useApiClient();
+  const qc = useQueryClient();
+  return useMutation<void, Error, { task: Task; reason: string; newDue: string | null }>({
+    mutationFn: async ({ task, reason, newDue }) => markNotDone(client, await currentUserId(client), task, reason, newDue),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["tasks"] }),
+  });
+}
+
+/** Deletes a task, or brings it back. */
+export function useDeleteTask() {
+  const client = useApiClient();
+  const qc = useQueryClient();
+  return useMutation<void, Error, { id: string; deleted: boolean }>({
+    mutationFn: ({ id, deleted }) => setTaskDeleted(client, id, deleted),
+    onSuccess: (_, { id, deleted }) => {
+      if (deleted) qc.setQueriesData<Task[]>({ queryKey: ["tasks"] }, (list) => list?.filter((t) => t.id !== id));
+      return qc.invalidateQueries({ queryKey: ["tasks"] });
+    },
   });
 }
 

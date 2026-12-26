@@ -74,7 +74,8 @@ describe("TaskInputSchema", () => {
     const r = TaskInputSchema.safeParse({ ...task, dueAt: null });
     expect(r.success).toBe(false);
     if (!r.success) expect(r.error.issues[0]?.path).toEqual(["remindMinutesBefore"]);
-    expect(TaskInputSchema.safeParse({ ...task, dueAt: null, remindMinutesBefore: null }).success).toBe(true);
+    expect(TaskInputSchema.safeParse({ ...task, dueAt: null, remindMinutesBefore: null, repeat: "none" }).success).toBe(true);
+    expect(TaskInputSchema.safeParse({ ...task, dueAt: null, remindMinutesBefore: null, repeat: "weekly" }).success).toBe(false); // the database refuses it too
   });
   it("restricts remind values and tag count", () => {
     expect(TaskInputSchema.safeParse({ ...task, remindMinutesBefore: 5 }).success).toBe(false);

@@ -9,6 +9,7 @@ import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react
 import { BudgetDraftProvider } from "../lib/budgetDraft";
 import { queryClient } from "../lib/queryClient";
 import { RowDraftsProvider } from "../lib/rowDrafts";
+import { UndoProvider } from "../lib/undo";
 import { parseBudget } from "../lib/budgetForm";
 import { goodPassword } from "../lib/password";
 import { Transactions } from "./Transactions";
@@ -21,7 +22,7 @@ import * as lastCopy from "../lib/lastCopy";
 
 const api = vi.hoisted(() => ({
   useBudget: vi.fn(), useProfile: vi.fn(), useTransactions: vi.fn(), useCategories: vi.fn(), useOpenTasks: vi.fn(),
-  useCompleteTask: vi.fn(), useCreateTransaction: vi.fn(), useUpdateTransaction: vi.fn(), useDeleteTransaction: vi.fn(), useRestoreTransaction: vi.fn(),
+  useUpdateTask: vi.fn(), useTasks: vi.fn(), useTasksDue: vi.fn(), useCreateTask: vi.fn(), useNotDone: vi.fn(), useDeleteTask: vi.fn(), useCreateTransaction: vi.fn(), useUpdateTransaction: vi.fn(), useDeleteTransaction: vi.fn(), useRestoreTransaction: vi.fn(),
   useSearchTransactions: vi.fn(), useSetReceipt: vi.fn(), useSetRepeat: vi.fn(), useRepeats: vi.fn(), useApiClient: vi.fn(() => ({ auth: {} })), useSaveBudget: vi.fn(), useSaveProfile: vi.fn(),
   signOut: vi.fn(), signOutEverywhere: vi.fn(), exportRows: vi.fn(),
 }));
@@ -63,10 +64,10 @@ beforeEach(() => {
   api.useRepeats.mockReturnValue(ok([]));
   api.useSearchTransactions.mockReturnValue({ ...ok(undefined), isSuccess: false });
   api.useOpenTasks.mockReturnValue(ok([{ id: "k", title: "Pay electricity bill", status: "todo", priority: "high", dueAt: "2026-12-21T12:30:00Z" }]));
-  for (const h of [api.useCompleteTask, api.useCreateTransaction, api.useUpdateTransaction, api.useDeleteTransaction, api.useRestoreTransaction, api.useSetReceipt, api.useSetRepeat, api.useSaveBudget, api.useSaveProfile]) h.mockReturnValue(mutation());
+  for (const h of [api.useUpdateTask, api.useCreateTask, api.useNotDone, api.useDeleteTask, api.useCreateTransaction, api.useUpdateTransaction, api.useDeleteTransaction, api.useRestoreTransaction, api.useSetReceipt, api.useSetRepeat, api.useSaveBudget, api.useSaveProfile]) h.mockReturnValue(mutation());
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); localStorage.clear(); });
-const show = (ui: React.ReactElement, at = "/transactions") => render(<QueryClientProvider client={new QueryClient()}><PrefsProvider><RowDraftsProvider><MemoryRouter initialEntries={[at]}>{ui}</MemoryRouter></RowDraftsProvider></PrefsProvider></QueryClientProvider>);
+const show = (ui: React.ReactElement, at = "/transactions") => render(<QueryClientProvider client={new QueryClient()}><PrefsProvider><RowDraftsProvider><UndoProvider><MemoryRouter initialEntries={[at]}>{ui}</MemoryRouter></UndoProvider></RowDraftsProvider></PrefsProvider></QueryClientProvider>);
 
 describe("Home", () => {
   /** A sentence whose amounts sit in their own spans. */
@@ -855,6 +856,20 @@ describe("Desktop", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add expense" }));
     await waitFor(() => expect((screen.getByLabelText("Amount") as HTMLInputElement).value).toBe(""));
     expect((screen.getByLabelText("Date") as HTMLInputElement).value).toBe("2026-12-21");
+  });
+  it("Undo is still there on another page", async () => {
+    const restore = mutation();
+    api.useRestoreTransaction.mockReturnValue(restore);
+    const Go = () => { const navigate = useNavigate(); return <button type="button" onClick={() => navigate("/")}>leave</button>; };
+    show(<><Go /><Routes><Route path="/transactions" element={<Transactions />} /><Route path="/" element={<p>elsewhere</p>} /></Routes></>);
+    fireEvent.click(row(/^Uber/));
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    await screen.findByRole("button", { name: /Undo/ });
+    fireEvent.click(screen.getByRole("button", { name: "leave" }));
+    expect(screen.getByText("elsewhere")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Undo/ }));
+    await waitFor(() => expect(restore.mutateAsync).toHaveBeenCalledWith("t2"));
+    await waitFor(() => expect(screen.queryByRole("button", { name: /Undo/ })).toBeNull());
   });
   it("Z undoes even when the deleted row was the only one showing", async () => {
     const restore = mutation();

@@ -7,6 +7,7 @@ import {
   type LocalDate,
   type Minor,
   type SpendEntry,
+  type TaskInput,
 } from "@financetask/core";
 import type { Database } from "./database.types";
 
@@ -162,13 +163,32 @@ export interface Task {
   status: Tables["tasks"]["Row"]["status"];
   priority: Tables["tasks"]["Row"]["priority"];
   dueAt: string | null;
+  description: string | null;
+  remindMinutesBefore: TaskInput["remindMinutesBefore"];
+  repeat: Tables["tasks"]["Row"]["repeat"];
+  categoryId: string | null;
+  tags: string[];
+  notDoneReason: string | null;
+  completedAt: string | null;
+  updatedAt: string;
+  /** The task this one follows: the one before in a series, or the one it was rescheduled from. */
+  followsId: string | null;
 }
-export const toTask = (r: Pick<Tables["tasks"]["Row"], "id" | "title" | "status" | "priority" | "due_at">): Task => ({
+export const toTask = (r: Tables["tasks"]["Row"]): Task => ({
   id: r.id,
   title: r.title,
   status: r.status,
   priority: r.priority,
   dueAt: r.due_at,
+  description: r.description,
+  remindMinutesBefore: r.remind_minutes_before as Task["remindMinutesBefore"],
+  repeat: r.repeat,
+  categoryId: r.category_id,
+  tags: r.tags,
+  notDoneReason: r.not_done_reason,
+  completedAt: r.completed_at,
+  updatedAt: r.updated_at,
+  followsId: r.repeats_task_id,
 });
 
 export interface Profile {

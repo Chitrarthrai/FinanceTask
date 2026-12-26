@@ -5,12 +5,15 @@ import { BudgetDraftProvider } from "./lib/budgetDraft";
 import { demo } from "./lib/api";
 import { leaveForAccount, loginPath } from "./lib/leaving";
 import { storedUser } from "./lib/lastCopy";
+import { TaskEditsProvider } from "./lib/taskEdits";
+import { UndoProvider } from "./lib/undo";
 import { useOnline } from "./lib/useOnline";
 import { RowDraftsProvider } from "./lib/rowDrafts";
 import { Home } from "./routes/Home";
 import { Login } from "./routes/Login";
 import { ResetPassword } from "./routes/ResetPassword";
 import { Settings } from "./routes/Settings";
+import { Tasks } from "./routes/Tasks";
 import { Transactions } from "./routes/Transactions";
 import { LoadingRows } from "./ui/States";
 
@@ -35,13 +38,18 @@ export function App() {
   return (
     <BudgetDraftProvider>
     <RowDraftsProvider>
+    <TaskEditsProvider>
+    <UndoProvider>
     <Routes>
       <Route path="/" element={<Home />} />
       <Route path="/transactions" element={<Transactions />} />
+      <Route path="/tasks" element={<Tasks />} />
       <Route path="/settings/:section?" element={<Settings />} />
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </UndoProvider>
+    </TaskEditsProvider>
     </RowDraftsProvider>
     </BudgetDraftProvider>
   );

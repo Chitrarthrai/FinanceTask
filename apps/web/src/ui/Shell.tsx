@@ -13,7 +13,7 @@ import { PAGES } from "./pages";
 export const Aurora = () => <div className="aurora" aria-hidden="true" />;
 
 const dockLink = (l: (typeof PAGES)[number]) => (
-  <NavLink key={l.to} to={l.to} end={l.to === "/"} className={({ isActive }) => `flex h-[52px] w-[66px] flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-semibold ${isActive ? "bg-(--pill) text-text" : "text-muted"}`}>
+  <NavLink key={l.to} to={l.to} end={l.to === "/"} className={({ isActive }) => `flex h-[52px] w-full max-w-[66px] flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-semibold ${isActive ? "bg-(--pill) text-text" : "text-muted"}`}>
     <Icon name={l.icon} size={22} />
     {l.dock}
   </NavLink>
@@ -93,7 +93,7 @@ export function Shell({ kicker, title, actions, home, back, onAdd, onNew, childr
         {children}
       </main>
 
-      <nav aria-label="Main" className="glass-raised fixed inset-x-4 bottom-4 z-10 grid h-[68px] grid-cols-4 items-center justify-items-center px-1.5 lg:hidden" style={{ borderRadius: 34 }}>
+      <nav aria-label="Main" className="glass-raised fixed inset-x-4 bottom-4 z-10 grid h-[68px] grid-cols-5 items-center justify-items-center px-1.5 lg:hidden" style={{ borderRadius: 34 }}>
         {PAGES.slice(0, 2).map(dockLink)}
         <button type="button" aria-label="Add transaction" onClick={onAdd} className="-mt-7 grid size-[60px] cursor-pointer place-items-center rounded-full text-white" style={{ background: "radial-gradient(circle at 34% 28%, #fff 0%, var(--color-primary) 38%, #0E1C27 100%)", boxShadow: "0 10px 24px rgb(0 0 0 / .4), 0 0 0 4px var(--color-bg)" }}>
           <Icon name="plus" size={24} />

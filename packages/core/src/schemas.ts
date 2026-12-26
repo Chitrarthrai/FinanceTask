@@ -21,9 +21,9 @@ export const TransactionInputSchema = z.object({
 });
 export type TransactionInput = z.infer<typeof TransactionInputSchema>;
 
-export const TaskInputSchema = z
+const TaskFields = z
   .object({
-    title: z.string().min(1).max(200),
+    title: z.string().trim().min(1).max(200),
     description: z.string().max(2000).optional(),
     status: z.enum(["todo", "in_progress", "done", "not_done"]),
     priority: z.enum(["low", "medium", "high", "urgent"]),
@@ -31,12 +31,13 @@ export const TaskInputSchema = z
     remindMinutesBefore: z
       .union([z.literal(0), z.literal(10), z.literal(60), z.literal(1440)])
       .nullable(),
-    repeat: z.enum(["none", "daily", "weekly", "monthly"]),
+    repeat: z.enum(["none", "daily", "weekly", "monthly", "yearly"]),
     categoryId: uuid.nullable(),
-    tags: z.array(z.string()).max(10),
+    tags: z.array(z.string().max(30)).max(10),
     notDoneReason: z.string().max(300).optional(),
-  })
-  .superRefine((v, ctx) => {
+  });
+export const TaskTitleSchema = TaskFields.shape.title;
+export const TaskInputSchema = TaskFields.superRefine((v, ctx) => {
     if (v.status === "not_done" && !v.notDoneReason?.trim()) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
@@ -50,6 +51,9 @@ export const TaskInputSchema = z
         path: ["remindMinutesBefore"],
         message: "remindMinutesBefore requires dueAt",
       });
+    }
+    if (v.repeat !== "none" && v.dueAt === null) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["repeat"], message: "repeat requires dueAt" });
     }
   });
 export type TaskInput = z.infer<typeof TaskInputSchema>;

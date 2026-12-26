@@ -2,6 +2,7 @@ import { useState } from "react";
 import { pocketSpendByCategory, useBudget, useCategories, useCompleteTask, useOpenTasks, useProfile, useTransactions, type BudgetData } from "@financetask/api";
 import { budgetOn, dayTitle, dueLabel, errorText, formatMoneyShort, greeting, heroView, longDate, monthName, settingsOn, shortDate, waitingBudget, type HeroState, type LocalDate } from "@financetask/core";
 import { Pressable, ScrollView, View } from "react-native";
+import { finishWaiting, isWaiting } from "../lib/offline";
 import { Button, Card, Loaded, T } from "../ui/kit";
 import { Orb } from "../ui/Orb";
 import { useCategoryColor } from "../ui/theme";
@@ -117,7 +118,7 @@ function NextUp({ b, onTasks }: { b: BudgetData; onTasks: () => void }) {
       <Loaded query={tasks} what="your tasks">
         {(list) => list.length === 0 ? <T className="text-small text-text2">Nothing waiting. Enjoy it.</T> : list.map((t) => (
           <View key={t.id} className="min-h-[56px] flex-row items-center gap-s2 border-t border-border">
-            <Pressable accessibilityRole="button" accessibilityLabel={`Mark ${t.title} done`} disabled={complete.isPending} onPress={() => complete.mutate(t.id)} className="h-[44px] w-[44px] items-center justify-center disabled:opacity-50">
+            <Pressable accessibilityRole="button" accessibilityLabel={`Mark ${t.title} done`} disabled={complete.isPending} onPress={() => (isWaiting(t.id) ? finishWaiting(t.id, "done") : complete.mutate(t.id))} className="h-[44px] w-[44px] items-center justify-center disabled:opacity-50">
               <View className="h-5 w-5 rounded-sm border-2 border-borderStrong" />
             </Pressable>
             <View className="min-w-0 flex-1"><T font="medium" className="text-small text-text" numberOfLines={1}>{t.title}</T><T className="text-caption text-muted">{dueLabel(t.dueAt, b.timezone, b.today)}</T></View>

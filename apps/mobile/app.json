@@ -12,7 +12,8 @@
     "android": {
       "package": "com.financetask.app",
       "adaptiveIcon": { "foregroundImage": "./assets/adaptive-icon.png", "backgroundColor": "#ffffff" },
-      "edgeToEdgeEnabled": true
+      "edgeToEdgeEnabled": true,
+      "allowBackup": false
     },
     "plugins": ["expo-secure-store", "expo-local-authentication", "expo-system-ui", "./plugins/withAndroidRelease"]
   }

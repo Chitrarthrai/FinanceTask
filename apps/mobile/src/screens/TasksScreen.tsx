@@ -2,6 +2,7 @@ import { statusOf, useDeleteTask, useTasks, useUpdateTask, type BudgetData, type
 import { dueText, errorText, groupTasks } from "@financetask/core";
 import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
+import { finishWaiting, isWaiting, putAside, takeBack, useOffline } from "../lib/offline";
 import { Button, Card, Choice, Loaded, T } from "../ui/kit";
 import { NotesPart } from "../ui/NotesPart";
 import { UndoBar, useUndoBar } from "../ui/UndoBar";
@@ -23,8 +24,12 @@ export function TasksScreen({ b }: { b: BudgetData }) {
     setOpen(null); setError(null);
     try { await what(); undo.offer(text, back); } catch (e) { setError(`${failed} ${errorText(e, "Try again.")}`); }
   };
-  const done = (t: Task) => act(() => update.mutateAsync({ id: t.id, patch: { status: "done" } }), "Couldn't mark it done.", `Done: “${t.title}”`, () => update.mutateAsync({ id: t.id, patch: statusOf(t) }));
-  const drop = (t: Task) => act(() => remove.mutateAsync({ id: t.id, deleted: true }), "Couldn't delete it.", `Deleted “${t.title}”`, () => remove.mutateAsync({ id: t.id, deleted: false }));
+  const unsent = useOffline().waiting;
+  const done = (t: Task) => (isWaiting(t.id) ? act(async () => finishWaiting(t.id, "done"), "Couldn't mark it done.", `Done: “${t.title}”`, async () => finishWaiting(t.id, t.status)) : act(() => update.mutateAsync({ id: t.id, patch: { status: "done" } }), "Couldn't mark it done.", `Done: “${t.title}”`, () => update.mutateAsync({ id: t.id, patch: statusOf(t) })));
+  const drop = (t: Task) => {
+    const was = isWaiting(t.id) ? takeBack(t.id) : undefined;
+    return was ? act(async () => undefined, "", `Deleted “${t.title}”`, async () => putAside(was)) : act(() => remove.mutateAsync({ id: t.id, deleted: true }), "Couldn't delete it.", `Deleted “${t.title}”`, () => remove.mutateAsync({ id: t.id, deleted: false }));
+  };
 
   return (
     <View className="flex-1">
@@ -50,7 +55,7 @@ export function TasksScreen({ b }: { b: BudgetData }) {
                     </Pressable>
                     <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${t.title}`} onPress={() => setOpen(t)} className="min-w-0 flex-1 py-s2">
                       <T font="medium" className="text-small text-text" numberOfLines={2}>{t.title}</T>
-                      <T className="text-caption text-text2">{`${dueText(t.dueAt, b.timezone, b.today)}${t.repeat === "none" ? "" : ` · ${t.repeat}`}${t.status === "in_progress" ? " · in progress" : ""}`}</T>
+                      <T className="text-caption text-text2">{`${dueText(t.dueAt, b.timezone, b.today)}${t.repeat === "none" ? "" : ` · ${t.repeat}`}${t.status === "in_progress" ? " · in progress" : ""}${unsent.some((w) => w.id === t.id) ? " · Not sent yet" : ""}`}</T>
                     </Pressable>
                     <T font="semibold" className={`text-caption ${TONE[t.priority]}`}>{t.priority.toUpperCase()}</T>
                   </View>

@@ -1,12 +1,14 @@
 import { AppState } from "react-native";
 import { createApiClient } from "@financetask/api";
 import { focusManager } from "@tanstack/react-query";
+import { fetchInTime } from "./fetch";
 import { secureStorage } from "./secureStorage";
 
 export const api = createApiClient(
   process.env.EXPO_PUBLIC_SUPABASE_URL ?? "",
   process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? "",
   secureStorage,
+  fetchInTime,
 );
 
 /** Where the links in emails open. */

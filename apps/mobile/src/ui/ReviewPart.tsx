@@ -2,6 +2,7 @@ import { useCategories, useDecide, usePayees, useTransactions, useUndecide, useW
 import { errorText, fromLocalDateTime, isUpiId, methodIn, parseBankSms, tidyMerchant, toLocalDate, type TransactionInput } from "@financetask/core";
 import { useState } from "react";
 import { View } from "react-native";
+import { saveOrWait } from "../lib/offline";
 import { newId } from "../lib/id";
 import { Button, Card, Field, Loaded, T } from "./kit";
 import { TransactionRow } from "./TransactionRow";
@@ -42,7 +43,8 @@ export function ReviewPart({ b, onUndo }: { b: BudgetData; onUndo: (text: string
     const known = payees.data?.find((p) => p.upiId === item.upiId);
     const payee = item.upiId && payees.data && (known?.name !== input.title.trim() || known.categoryId !== input.categoryId) ? { upiId: item.upiId, name: input.title, categoryId: input.categoryId } : undefined;
     const w = item.waiting;
-    await decide.mutateAsync(w ? { waiting: w, input, payee } : { waiting: null, input: { ...input, id: item.start.id }, payee });
+    if (w) await decide.mutateAsync({ waiting: w, input, payee });
+    else await saveOrWait({ kind: "transaction", id: item.start.id, input, source: "shared_sms" }, () => decide.mutateAsync({ waiting: null, input: { ...input, id: item.start.id }, payee }));
     if (w) onUndo(`Added “${input.title.trim()}”`, () => undecide.mutateAsync(w));
     else setText("");
   };

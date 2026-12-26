@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useCategories, useDeleteTransaction, useRestoreTransaction, useTransactions, useWaiting, type BudgetData, type Transaction } from "@financetask/api";
 import { dayTitle, errorText, formatMoney, groupByDay, monthTitle, shiftMonth } from "@financetask/core";
 import { FlatList, ScrollView, View } from "react-native";
+import { isWaiting, putAside, takeBack } from "../lib/offline";
 import { Card, Choice, Field, IconButton, Loaded, T } from "../ui/kit";
 import { CategoriesPart } from "../ui/CategoriesPart";
 import { InsightsPart } from "../ui/InsightsPart";
@@ -30,6 +31,8 @@ export function MoneyScreen({ b }: { b: BudgetData }) {
 
   const onDelete = (t: Transaction) => {
     setEditing(null);
+    const was = isWaiting(t.id) ? takeBack(t.id) : undefined;
+    if (was) return undo.offer(`Deleted “${t.title}”`, async () => putAside(was));
     remove.mutate({ id: t.id, month: t.localDate.slice(0, 7) }, { onSuccess: () => undo.offer(`Deleted “${t.title}”`, () => restore.mutateAsync(t.id)) });
   };
 

@@ -3,6 +3,7 @@ import { signOut, useApiClient, useProfile, useSaveProfile, type BudgetData } fr
 import { useState } from "react";
 import { ScrollView, View } from "react-native";
 import { forgetLock, setLock, useLockOn } from "../lib/lock";
+import { useOffline } from "../lib/offline";
 import { Button, Card, Field, Loaded, T } from "../ui/kit";
 
 /** Your name, the budget to read, and signing out. The budget itself is changed on the website for now. */
@@ -12,6 +13,7 @@ export function SettingsScreen({ b }: { b?: BudgetData }) {
   const save = useSaveProfile();
   const [name, setName] = useState<string | null>(null);
   const lock = useLockOn();
+  const unsent = useOffline().waiting.length;
   const [locking, setLocking] = useState(false);
   const [lockError, setLockError] = useState<string | null>(null);
   const switchLock = async () => {
@@ -60,6 +62,7 @@ export function SettingsScreen({ b }: { b?: BudgetData }) {
         <Button kind="outline" label={lock ? "Turn off the lock" : "Turn on the lock"} disabled={lock === null || locking} onPress={() => void switchLock()} />
       </Card>
       {error && <T accessibilityRole="alert" className="text-danger">{error}</T>}
+      {unsent > 0 && <T className="text-small text-warning">{`${unsent === 1 ? "1 entry hasn't" : `${unsent} entries haven't`} been sent yet. If you sign out, ${unsent === 1 ? "it stays" : "they stay"} on this phone and ${unsent === 1 ? "is" : "are"} sent when you sign in here again.`}</T>}
       <Button kind="outline" label="Sign out" onPress={() => { setError(null); signOut(client).then(forgetLock).catch((e: unknown) => setError(errorText(e, "Couldn't sign out"))); }} />
     </ScrollView>
   );

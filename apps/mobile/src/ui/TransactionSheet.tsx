@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useCategories, useCreateTransaction, useTwins, useUpdateTransaction, type BudgetData, type Transaction } from "@financetask/api";
 import { addDays, dayTitle, errorText, fromLocalDateTime, fromMinor, parseAmount, PAYMENT_METHODS, paymentLabel, toLocalDate, toLocalTime, formatMoney, shortDate, type TransactionInput } from "@financetask/core";
 import { KeyboardAvoidingView, Modal, Platform, ScrollView, View } from "react-native";
+import { isWaiting, saveOrWait } from "../lib/offline";
 import { newId } from "../lib/id";
 import { Button, Choice, Field, IconButton, T } from "./kit";
 import { useCategoryColor } from "./theme";
@@ -58,8 +59,8 @@ export function TransactionSheet({ editing, review, b, onClose, onDelete }: { ed
     };
     if (review) return decide(() => review.approve(input));
     try {
-      if (editing) await update.mutateAsync({ id: editing.id, input });
-      else await create.mutateAsync({ ...input, id });
+      if (editing && !isWaiting(editing.id)) await update.mutateAsync({ id: editing.id, input });
+      else { const own = editing?.id ?? id; await saveOrWait({ kind: "transaction", id: own, input, source: editing?.source === "shared_sms" ? "shared_sms" : "manual" }, () => create.mutateAsync({ ...input, id: own })); }
       onClose();
     } catch {
       // shown below from the mutation's error; the form keeps what was typed

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useCreateTask, useUpdateTask, type Task, type TaskPatch } from "@financetask/api";
 import { addDays, dayTitle, dueParts, errorText, toDue, type LocalDate } from "@financetask/core";
 import { KeyboardAvoidingView, Modal, Platform, ScrollView, View } from "react-native";
+import { isWaiting, saveOrWait } from "../lib/offline";
 import { newId } from "../lib/id";
 import { Button, Choice, Field, IconButton, T } from "./kit";
 
@@ -35,7 +36,7 @@ export function TaskSheet({ editing, zone, today, onClose, onDone, onDelete }: {
     const dueAt = date === was.date && at === was.time ? (editing?.dueAt ?? null) : toDue(date, at, zone);
     const every = date ? repeat : "none";
     try {
-      if (editing) {
+      if (editing && !isWaiting(editing.id)) {
         const patch: TaskPatch = { title: title.trim(), description, dueAt, priority, repeat: every };
         // Without a date nothing can remind; without a time only whole days can.
         const remind = editing.remindMinutesBefore;
@@ -43,7 +44,8 @@ export function TaskSheet({ editing, zone, today, onClose, onDone, onDelete }: {
         else if (remind !== null && !at && remind !== 1440) patch.remindMinutesBefore = 0;
         await update.mutateAsync({ id: editing.id, patch });
       } else {
-        await create.mutateAsync({ id, input: { title: title.trim(), description: description.trim() || undefined, status: "todo", priority, dueAt, remindMinutesBefore: null, repeat: every, categoryId: null, tags: [] } });
+        const own = editing?.id ?? id, input = { title: title.trim(), description: description.trim() || undefined, status: editing?.status ?? ("todo" as const), priority, dueAt, remindMinutesBefore: null, repeat: every, categoryId: null, tags: [] };
+        await saveOrWait({ kind: "task", id: own, input }, () => create.mutateAsync({ id: own, input }));
       }
       onClose();
     } catch {

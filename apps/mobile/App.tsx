@@ -14,22 +14,32 @@ import { vars } from "nativewind";
 import { ActivityIndicator, AppState, useColorScheme, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { api, demo, site } from "./src/lib/api";
+import { startOffline, useOffline } from "./src/lib/offline";
 import { LoginScreen } from "./src/screens/LoginScreen";
 import { MainScreen } from "./src/screens/MainScreen";
 import { LockGate } from "./src/ui/LockGate";
 import { Aurora } from "./src/ui/Aurora";
 
-const queryClient = new QueryClient();
+// Nothing waits silently without a connection: it fails at once, and the last copy or the waiting list takes over.
+const queryClient = new QueryClient({
+  defaultOptions: {
+    mutations: { networkMode: "always" },
+    queries: { networkMode: "always", gcTime: Infinity, retry: (failures, e) => failures < 1 && Number((e as { status?: number }).status) >= 500 },
+  },
+});
+startOffline(api, queryClient);
 // Reopening the app refetches, so yesterday's allowance is never shown as today's.
 AppState.addEventListener("change", (state) => focusManager.setFocused(state === "active"));
 const themes = { light: vars(cssVariables[":root"]), dark: vars(cssVariables[".dark"]) };
 
 function Root() {
   const session = useSession();
+  // Someone who was signed in here, with a sign-in that is still being read or can't be renewed without a connection.
+  const kept = useOffline().user !== null;
   const [loaded, fontError] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, SpaceGrotesk_400Regular, SpaceGrotesk_600SemiBold, SpaceGrotesk_700Bold });
   // If a font fails to load the system font is used instead.
-  if (session.status === "loading" || (!loaded && !fontError)) return <ActivityIndicator className="flex-1" accessibilityLabel="Loading" />;
-  return session.status === "signedIn" ? <LockGate><MainScreen /></LockGate> : <LoginScreen demo={demo} site={site} />;
+  if ((session.status === "loading" && !kept) || (!loaded && !fontError)) return <ActivityIndicator className="flex-1" accessibilityLabel="Loading" />;
+  return session.status === "signedIn" || kept ? <LockGate><MainScreen /></LockGate> : <LoginScreen demo={demo} site={site} />;
 }
 
 export default function App() {

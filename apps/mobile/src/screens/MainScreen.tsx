@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { ActivityIndicator, BackHandler, Pressable, View } from "react-native";
 import { Button, Icon, T, type IconName } from "../ui/kit";
 import { useColor } from "../ui/theme";
+import { OfflineBar } from "../ui/OfflineBar";
 import { TransactionSheet } from "../ui/TransactionSheet";
 import { HomeScreen } from "./HomeScreen";
 import { MoneyScreen } from "./MoneyScreen";
@@ -41,6 +42,7 @@ export function MainScreen() {
 
   return (
     <View className="flex-1">
+      <OfflineBar zone={b?.timezone ?? "Asia/Kolkata"} currency={b?.currency ?? "INR"} />
       {started && b?.health === "unconfigured" && <View style={{ flex: 1, display: setup ? "flex" : "none" }}><SetupScreen b={b} onClose={() => { setSetup(false); setTab("home"); }} /></View>}
       {!(setup && b?.health === "unconfigured") && <>
       {tab === "home" ? <HomeScreen onSeeAll={() => setTab("money")} onTasks={() => setTab("tasks")} onSetup={() => { setStarted(true); setSetup(true); }} />

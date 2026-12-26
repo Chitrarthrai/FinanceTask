@@ -2,6 +2,7 @@ import { useDeleteNote, useNotes, useSaveNote, type Note } from "@financetask/ap
 import { clock, errorText, shortDate, toLocalDate, type LocalDate } from "@financetask/core";
 import { useState } from "react";
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View } from "react-native";
+import { isWaiting, onServer, putAside, saveOrWait, takeBack, useOffline } from "../lib/offline";
 import { newId } from "../lib/id";
 import { Button, Card, Choice, Field, IconButton, Loaded, T } from "./kit";
 
@@ -12,10 +13,15 @@ export function NotesPart({ zone, today, onUndo }: { zone: string; today: LocalD
   const remove = useDeleteNote();
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState<Note | null>(null);
+  const unsent = useOffline().waiting;
   const q = search.trim().toLowerCase();
   const when = (iso: string) => { const day = toLocalDate(new Date(iso), zone); return day === today ? clock(iso, zone) : shortDate(day); };
   const drop = async (n: Note) => {
+    // A note only this phone has. One the server knows too still has to be deleted there.
+    const was = isWaiting(n.id) && !onServer("notes", n.id) ? takeBack(n.id) : undefined;
+    if (was) return onUndo(`Deleted “${nameOf(n)}”`, async () => putAside(was));
     await remove.mutateAsync({ id: n.id, deleted: true });
+    takeBack(n.id);
     onUndo(`Deleted “${nameOf(n)}”`, () => remove.mutateAsync({ id: n.id, deleted: false }));
   };
   return (
@@ -33,7 +39,7 @@ export function NotesPart({ zone, today, onUndo }: { zone: string; today: LocalD
                   <Card className="gap-s1 py-s3">
                     <T font="semibold" numberOfLines={1}>{nameOf(n)}</T>
                     {n.title.trim() && n.body.trim() ? <T numberOfLines={2} className="text-small text-text2">{n.body.trim()}</T> : null}
-                    <T className="text-caption text-text2">{`${n.pinned ? "Pinned · " : ""}${when(n.updatedAt)}`}</T>
+                    <T className="text-caption text-text2">{`${n.pinned ? "Pinned · " : ""}${when(n.updatedAt)}${unsent.some((w) => w.id === n.id) ? " · Not sent yet" : ""}`}</T>
                   </Card>
                 </Pressable>
               ))}
@@ -58,7 +64,7 @@ function NoteSheet({ note, onClose, onDelete }: { note: Note; onClose: () => voi
   const now = { ...note, title, body, pinned };
   const changed = title !== note.title || body !== note.body || pinned !== note.pinned;
   const empty = isNew && !title.trim() && !body.trim();
-  const keep = () => save.mutateAsync({ id: note.id, title, body, pinned, taskId: note.taskId });
+  const keep = () => { const input = { id: note.id, title, body, pinned, taskId: note.taskId }; return saveOrWait({ kind: "note", id: note.id, input }, () => save.mutateAsync(input)); };
   const run = async (what: () => Promise<unknown>, failed: string) => {
     if (busy) return;
     setBusy(true); setError(null);

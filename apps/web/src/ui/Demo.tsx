@@ -3,7 +3,7 @@ import { errorText } from "@financetask/core";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { useBudgetDraft } from "../lib/budgetDraft";
-import { keptDemo, storedUser, type Demo } from "../lib/lastCopy";
+import { demoSignedIn, keptDemo, storedUser, type Demo } from "../lib/lastCopy";
 import { leaveForAccount } from "../lib/leaving";
 import { anyUnsaved } from "../lib/useLeaveWarning";
 import { useRowDrafts } from "../lib/rowDrafts";
@@ -12,7 +12,7 @@ import { Icon } from "./Icon";
 /** The demo's owner when this is the demo, also before the profile has loaded and without internet. */
 export function useDemo(): Demo | null {
   const p = useProfile().data;
-  const [kept] = useState(keptDemo);
+  const [kept] = useState(() => keptDemo() ?? (demoSignedIn() ? { name: null } : null));
   return p ? (p.isDemo ? { name: p.fullName } : null) : kept;
 }
 

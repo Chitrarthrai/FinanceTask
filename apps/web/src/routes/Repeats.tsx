@@ -80,7 +80,7 @@ export function Repeats() {
         : list.length === 0 ? (
           <Empty title="Nothing repeats yet" action={<button type="button" className="btn" onClick={() => (wide ? navigate("/transactions", { state: { add: "expense" } }) : setAdding(true))}>Add an expense</button>}>When you add something, choose Repeat to have it added for you every month or year.</Empty>
         ) : (
-          <div className={`grid grid-cols-1 items-start gap-5 ${editing && wide ? "lg:grid-cols-[minmax(0,1fr)_400px]" : "max-w-[900px]"}`}>
+          <div className={`grid grid-cols-1 items-start gap-5 ${editing && wide ? "lg:grid-cols-[minmax(0,1fr)_400px]" : ""}`}>
             <section ref={section} tabIndex={-1} aria-label="Repeats" className="glass min-w-0 outline-none px-5 pb-3 pt-4">
               {!wide && <h2 className="pb-1 font-semibold">Repeats</h2>}
               <p className="pb-3 text-caption text-text2">{totals.map((t, i) => <span key={t.f + t.type}>{i > 0 && " · "}<span className="amt">{money(t.sum)}</span> {t.type === "income" ? "in" : "out"} {t.f}</span>)}{totals.length > 0 && " · "}{active.length} active{list.length > active.length && `, ${list.length - active.length} paused`}</p>

@@ -211,10 +211,12 @@ export function Transactions() {
       <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2">
         <MonthNav month={month} thisMonth={thisMonth} onGo={go} />
         {past && <button type="button" className="btn min-h-11! max-lg:w-full" onClick={() => go(thisMonth)}><Icon name="undo" />Back to {monthName(thisMonth)} · now</button>}
-        {wide && <span className="flex items-center gap-1.5 text-caption text-text2"><kbd className="kbd h-6!">[</kbd><kbd className="kbd h-6!">]</kbd>change month{past && <><kbd className="kbd h-6!">T</kbd>back to now</>}</span>}
+        {wide && <span className="flex items-center gap-1.5 text-caption text-text2 max-xl:hidden"><kbd className="kbd h-6!">[</kbd><kbd className="kbd h-6!">]</kbd>change month{past && <><kbd className="kbd h-6!">T</kbd>back to now</>}</span>}
+        {!(m && list.data) && !loadError && !cut && <span className="skeleton h-3.5 w-60 max-lg:my-[3px] max-lg:ml-1 lg:ml-auto" aria-hidden="true" />}
         {m && pocket !== undefined && list.data && (
           <span className="num ml-auto text-[13px] text-text2 max-lg:ml-1">{!(past && all.length === 0) && <><span className="amt">Spent {formatMoney(pocket, m.currency)}{m.health === "unconfigured" ? "" : ` of ${formatMoney(m.pool, m.currency)}`}</span> · </>}{all.length} {all.length === 1 ? "transaction" : "transactions"}</span>
         )}
+        {wide && exportButton}
       </div>
 
       {past && b && (
@@ -224,12 +226,12 @@ export function Transactions() {
         </p>
       )}
 
-      <div className="grid grid-cols-1 items-start gap-5 md:grid-cols-[minmax(0,1fr)_280px] lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_440px] lg:grid-rows-[auto_1fr] lg:[&>.panel]:col-start-2 lg:[&>.panel]:row-span-2 lg:[&>.panel]:row-start-1">
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_440px] lg:grid-rows-[auto_1fr] lg:[&>.panel]:col-start-2 lg:[&>.panel]:row-span-2 lg:[&>.panel]:row-start-1">
         {/* One place in the tree for every width, so turning a tablet keeps what was typed. */}
-        {addLine && <div className="min-w-0 md:col-span-2 lg:col-span-1">{addLine}</div>}
-        <section className="flex min-w-0 flex-col gap-3.5 outline-none lg:col-start-1" aria-label="Transactions" id="transactions" tabIndex={-1}>
+        {addLine ? <div className="min-w-0">{addLine}</div> : roomy && !b && !loadError && !cut && <span className="skeleton h-[212px] rounded-[26px]! lg:h-[174px]" aria-hidden="true" />}
+        <section className="flex min-w-0 flex-col gap-3.5 outline-none max-lg:order-1 lg:col-start-1" aria-label="Transactions" id="transactions" tabIndex={-1}>
           <div className="flex flex-wrap items-center gap-2">
-            <label className="field flex min-h-12! min-w-[200px] flex-1 items-center gap-2 max-lg:basis-full">
+            <label className="field flex min-h-12! min-w-[200px] flex-1 items-center gap-2 max-lg:basis-full xl:min-w-[130px]">
               <span className="text-text2"><Icon name="search" /></span>
               <input id="search" type="search" aria-label="Search transactions" placeholder="Search title, note or amount" className="w-full min-w-0 bg-transparent text-[16px] outline-none lg:text-small" value={search} onChange={(e) => setSearch(e.target.value)} />
             </label>
@@ -249,7 +251,6 @@ export function Transactions() {
               </PickSelect>
               <Link to="/repeats" className="cp square flex-none max-lg:rounded-full!"><Icon name="repeat" size={16} />Repeats{repeats.data && repeats.data.length > 0 && <span className="num text-text2">{repeats.data.length}</span>}</Link>
             </div>
-            {wide && exportButton}
           </div>
 
           {!loadError && !cut && b && (list.isError || isCopy(list.dataUpdatedAt)) && <Stale time={list.dataUpdatedAt ? loadedAt(list.dataUpdatedAt, b.timezone) : null} onRetry={reload} />}
@@ -306,8 +307,9 @@ export function Transactions() {
             onKeep={(v) => keep(editing.id, v)}
           />
         )}
+        {!b && roomy && !wide && !loadError && !cut && <span className="skeleton h-[242px] rounded-[26px]!" aria-hidden="true" />}
         {b && roomy && !(wide && editing) && (
-          <aside className="panel glass" aria-label="Summary">
+          <aside className="panel glass max-lg:static! max-lg:max-h-none!" aria-label="Summary">
             {failed ? <RepeatFailed key={failed.tx.id} failed={failed} today={b.today} currency={b.currency} onDone={() => setFailed(null)} />
               : m ? <MonthSummary b={m} past={past} month={month} count={list.data && all.length} bills={bills} income={list.data && all.filter((t) => t.type === "income" && t.reviewStatus === "approved").reduce((s, t) => s + t.amount, 0)} />
               : <p role="status" className="text-small text-text2">{closed.isError ? `Couldn't load ${monthName(month)}'s totals. ${errorText(closed.error, "Try again.")}` : "Loading…"}</p>}
@@ -403,7 +405,7 @@ function MonthSummary({ b, past, month, income, bills, count }: { b: BudgetData;
   return (
     <div className="flex flex-col gap-3">
       <h2 className="font-semibold">{past ? `${monthTitle(month)} · closed` : `${name} so far`}</h2>
-      <dl>
+      <dl className="max-lg:grid max-lg:grid-cols-2 max-lg:gap-x-8">
         {income !== undefined && <Line k={past ? `Income in ${name}` : "Income"}>{money(income)}</Line>}
         <Line k={`Spent in ${name}`}>{money(spent)}</Line>
         {bills > 0 && <Line k="Bills, not pocket money">{money(bills)}</Line>}
@@ -424,7 +426,7 @@ function MonthSummary({ b, past, month, income, bills, count }: { b: BudgetData;
       </dl>
       <p className="text-caption text-text2">{setup && past && b.plan.some((v) => v.settings.monthlySalary > 0) ? "Your budget hadn't started yet." : setup ? <>No budget yet. <Link className="link text-caption!" to="/settings/budget">Set it up</Link></> : past ? `Compared with the budget you had in ${name}.` : `${b.daysRemaining} ${b.daysRemaining === 1 ? "day" : "days"} left · ${shortDate(b.today)}`}</p>
       {!setup && !past && (income ?? 0) > settingsOn(b.plan, b.today).monthlySalary && <p className="text-caption text-text2">Extra income is recorded but doesn't change your daily amount. That still comes from your budget in Settings.</p>}
-      <p className="text-caption text-text2">Pick any row on the left to edit it.</p>
+      <p className="text-caption text-text2 max-lg:hidden">Pick any row on the left to edit it.</p>
     </div>
   );
 }

@@ -95,7 +95,8 @@ export function Settings() {
       back={wide || !at ? undefined : at === "devices" ? { to: "/settings/security", label: "Back to Security" } : at === "delete" ? { to: "/settings/data", label: "Back to Data" } : { to: "/settings", label: "Back to Settings" }}
       onAdd={() => navigate("/transactions", { state: { add: true } })}
     >
-      <div className="grid items-start gap-6 lg:grid-cols-[220px_minmax(0,760px)]">
+      {at && <DemoBanner />}
+      <div className="grid items-start gap-6 lg:grid-cols-[220px_minmax(0,1200px)]">
         {wide && (
           <nav aria-label="Settings sections" className="glass flex flex-col gap-0.5 rounded-[22px]! p-2">
             {SECTIONS.map((s) => (
@@ -105,7 +106,6 @@ export function Settings() {
         )}
         {at ? (
           <div className="flex min-w-0 flex-col gap-4">
-            <DemoBanner />
             {b && (budget.isError || isCopy(budget.dataUpdatedAt)) && <Stale time={budget.dataUpdatedAt ? loadedAt(budget.dataUpdatedAt, b.timezone) : null} onRetry={() => { void budget.refetch(); void profile.refetch(); }} />}
             <section className={card}>{body()}</section>
           </div>

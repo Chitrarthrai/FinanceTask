@@ -82,7 +82,7 @@ export function Shell({ kicker, title, actions, home, back, onAdd, onNew, childr
   const here = useLocation().pathname;
   useTitle(PAGES.find((p) => p.to === here || (p.to !== "/" && here.startsWith(`${p.to}/`)))?.label ?? title);
   const tablet = useRoomy() && !wide;
-  const b = useBudget().data;
+  const budget = useBudget(), b = budget.data;
   const hero = b && heroView(b, b.currency);
   const left = b ? leftToday(b) : 0;
   const gone = hero?.state === "exhausted";
@@ -150,6 +150,8 @@ export function Shell({ kicker, title, actions, home, back, onAdd, onNew, childr
               </span>
             </Link>
           )}
+          {/* Its place is kept while it loads, so the page below doesn't jump. */}
+          {!home && !b && !budget.isError && <span aria-hidden="true" className="skeleton h-9 w-[172px] rounded-full! max-sm:order-first max-sm:mx-[calc(50%-86px)]" />}
           {!tablet && tools}
           {actions}
         </header>

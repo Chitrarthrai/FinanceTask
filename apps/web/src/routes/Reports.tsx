@@ -73,7 +73,7 @@ function Monthly({ tabs }: { tabs: React.ReactNode }) {
   ];
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3">{tabs}{now && <MonthNav month={month} thisMonth={m.thisMonth} onGo={m.go} />}</div>
+      <div className="flex flex-wrap items-center justify-between gap-3">{tabs}{now ? <MonthNav month={month} thisMonth={m.thisMonth} onGo={m.go} /> : !m.failed && <span className="skeleton h-[52px] w-full rounded-full! lg:w-[344px]" aria-hidden="true" />}</div>
       {!b || !made ? (m.failed || !online ? <LoadFailed what="this report" error={m.error} onRetry={m.retry} /> : <LoadingRows what="this report" />) : (
         <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_360px]">
           <section className={card} aria-labelledby="report">

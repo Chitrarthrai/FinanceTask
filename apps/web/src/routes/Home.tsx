@@ -65,8 +65,8 @@ export function Home() {
   });
 
   return (
-    <Shell kicker={past && wide ? "Viewing a past day" : b && longDate(b.today)} title={past && wide ? `Home · ${weekdayDate(past)}` : setup && wide ? "Home" : first ? `${hello}, ${first}` : hello} home={!past}
-      actions={wide && b && !past && !setup && <Link to="/transactions" className="glass flex h-11 items-center px-4 text-[13px] font-semibold" style={{ borderRadius: 999 }}>{monthTitle(b.today.slice(0, 7))}</Link>}
+    <Shell kicker={past && wide ? "Viewing a past day" : b ? longDate(b.today) : "\u00a0"} title={past && wide ? `Home · ${weekdayDate(past)}` : setup && wide ? "Home" : first ? `${hello}, ${first}` : hello} home={!past}
+      actions={wide && !b && !budget.isError ? <span className="skeleton h-11 w-[143px] rounded-full!" aria-hidden="true" /> : wide && b && !past && !setup && <Link to="/transactions" className="glass flex h-11 items-center px-4 text-[13px] font-semibold" style={{ borderRadius: 999 }}>{monthTitle(b.today.slice(0, 7))}</Link>}
       onAdd={() => setAdding(true)}>
       {b && (budget.isError || isCopy(budget.dataUpdatedAt)) && <Stale time={budget.dataUpdatedAt ? loadedAt(budget.dataUpdatedAt, b.timezone) : null} onRetry={() => void qc.invalidateQueries()} />}
       {!b && (budget.isError || !online) ? (
@@ -163,7 +163,7 @@ function Today({ b }: { b: BudgetData }) {
         {ranOut ? <RanOut b={b} on={ranOut} soon={(waiting ?? 0) > 0} /> : <p className="amt text-small text-text2">{hero.detail}</p>}
         {waiting !== null && <p className="glass amt mt-1 px-3 py-2 text-caption font-semibold text-text2" style={{ borderRadius: 16 }}>Your new budget starts tomorrow: {short(waiting)} a day{waiting === 0 && <>. {whyNothing(b)} <Link className="link text-caption!" to="/settings/budget">See your budget</Link></>}</p>}
         {!ranOut && hero.tip && (waiting === null || hero.state === "exhausted") && <p className={`glass amt mt-1 px-3 py-2 text-caption font-semibold ${TIP_TONE[hero.state]}`} style={{ borderRadius: 16 }}>{hero.state === "normal" || hero.state === "warm" ? `↗ ${hero.tip}` : hero.tip}</p>}
-        <dl className="mt-3 text-left flex flex-wrap gap-x-6 gap-y-3">
+        <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-3 text-left max-lg:grid max-lg:w-full max-lg:grid-cols-[auto_minmax(0,1fr)_auto] max-lg:items-end max-lg:gap-x-4">
           {[
             ["Days left", String(b.daysRemaining)],
             ["Pocket left · start of today", short(Math.max(0, b.poolRemaining + b.spentToday))],
@@ -245,7 +245,7 @@ function WhereItWent({ b }: { b: BudgetData }) {
   return (
     <section className={card}>
       <Head title="Where it went" />
-      {!rows && (transactions.isError || categories.isError) ? <Note>Couldn't load your spending.</Note> : !rows ? <Wait what="your spending" /> : rows.length === 0 ? <Note>No pocket money spent in {monthName(month)} yet.</Note> : (
+      {!rows && (transactions.isError || categories.isError) ? <Note>Couldn't load your spending.</Note> : !rows ? <LoadingRows what="your spending" rows={6} className="border-t border-border py-3" /> : rows.length === 0 ? <Note>No pocket money spent in {monthName(month)} yet.</Note> : (
         <ul className="mt-2 flex flex-col gap-2.5">
           {rows.slice(0, 8).map((r) => (
             <li key={r.id ?? "none"} className="grid grid-cols-[88px_1fr_auto] items-center gap-2.5 text-[13px]">
@@ -258,13 +258,13 @@ function WhereItWent({ b }: { b: BudgetData }) {
           ))}
         </ul>
       )}
-      {near.map((r) => (
-        <p key={r.id} className="mt-3 flex items-center gap-2 text-[13px]">
+      {near.length > 0 && <div className="mt-3 grid gap-x-5 gap-y-2.5 lg:grid-cols-2">{near.map((r) => (
+        <p key={r.id} className="flex items-center gap-2 text-[13px]">
           <span className="text-warning"><Icon name="warn" size={16} /></span>
           <b className="font-semibold">{r.name}</b>
           <span className="amt text-text2">{percentOf(r.amount, r.limit!)}% of {formatMoneyShort(r.limit!, b.currency)} · {r.amount > r.limit! ? "over limit" : "near limit"}</span>
         </p>
-      ))}
+      ))}</div>}
     </section>
   );
 }

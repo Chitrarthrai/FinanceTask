@@ -92,7 +92,7 @@ export function Notes() {
     return <div className="grid grid-cols-[300px_minmax(0,1fr)] items-start gap-5 xl:grid-cols-[340px_minmax(0,1fr)]">{listView}{editor}</div>;
   };
   return (
-    <Shell kicker={wide && saved && all.length ? `${all.length} ${all.length === 1 ? "note" : "notes"}${pinned ? ` · ${pinned} pinned` : ""}` : undefined} title="Notes" back={!wide && open ? { to: "/notes", label: "Back to all notes" } : undefined} onAdd={() => setSpending(true)}
+    <Shell kicker={wide && !saved ? "\u00a0" : wide && all.length ? `${all.length} ${all.length === 1 ? "note" : "notes"}${pinned ? ` · ${pinned} pinned` : ""}` : undefined} title="Notes" back={!wide && open ? { to: "/notes", label: "Back to all notes" } : undefined} onAdd={() => setSpending(true)}
       actions={!wide && !open && <button type="button" className="btn min-h-11!" onClick={() => add()}>+ Note</button>}>
       <DemoBanner />
       {error && <p role="alert" className="text-[13px] text-danger">{error}</p>}

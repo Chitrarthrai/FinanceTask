@@ -59,7 +59,8 @@ export function BudgetSection({ b, form, change, state, onSave, onDiscard, onDon
   return (
     <form onSubmit={onSubmit} noValidate className="contents">
       <Head title="Budget"><span className="text-caption text-text2">Nothing changes until you press Save</span></Head>
-      <fieldset disabled={state.at === "saving"} className="flex flex-col gap-3.5 disabled:opacity-60">
+      <div className="grid grid-cols-1 items-start gap-x-6 gap-y-3.5 xl:grid-cols-[minmax(0,1fr)_minmax(0,400px)]">
+      <fieldset disabled={state.at === "saving"} className="flex min-w-0 flex-col gap-3.5 disabled:opacity-60">
         <Money label="Salary, after tax" sign={sign} value={form.salary} was={changes.salary ? money(saved.monthlySalary) : undefined} onChange={(salary) => change({ salary })} />
         <label className={`label ${changes.payday ? "border-l-4 border-warning pl-2" : ""}`}>Credited on
           <select className="field" value={form.payday ?? 1} onChange={(e) => change({ payday: Number(e.target.value) })}>
@@ -82,6 +83,7 @@ export function BudgetSection({ b, form, change, state, onSave, onDiscard, onDon
           <Money label="Emergency fund" sign={sign} value={form.emergency} was={changes.emergency ? money(saved.emergencyFund) : undefined} onChange={(emergency) => change({ emergency })} />
         </div>
       </fieldset>
+      <div className="flex min-w-0 flex-col gap-3.5">
       {effects && (
         <dl className="overflow-hidden rounded-[18px] border border-border" aria-label="What this changes">
           {effects.map((r, i) => (
@@ -94,6 +96,8 @@ export function BudgetSection({ b, form, change, state, onSave, onDiscard, onDon
       )}
       {after && after.overCommittedBy === 0 && after.poolRemaining < 0 && <p className="text-caption text-warning">You've already spent <span className="amt">{money(-after.poolRemaining)}</span> more than this budget has for {monthName(plan.startsOn.slice(0, 7))}.</p>}
       <p className="text-caption text-text2">{first ? "Your first budget counts from today. Later changes start the day after you save them." : <>Changes apply from tomorrow; today stays <span className="amt">{money(b.dailyAllowance)}</span>.</>}</p>
+      </div>
+      </div>
       <SaveBar state={state} changes={changes.total} saved={first ? <>Your amount for today is now <span className="amt">{money(b.dailyAllowance)}</span>.</> : <>From tomorrow your daily amount is <span className="amt">{money(before.dailyAllowance)}</span>. Today stays <span className="amt">{money(b.dailyAllowance)}</span>.</>} onDiscard={onDiscard} onDone={onDone} />
     </form>
   );

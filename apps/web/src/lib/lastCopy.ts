@@ -71,6 +71,13 @@ export function followSession(client: ApiClient, qc: QueryClient): () => void {
   return () => { clearTimeout(timer); unsubscribe(); data.subscription.unsubscribe(); };
 }
 
+/** The stored sign-in is the shared demo's. Known at once, so its banner doesn't push the page down later. */
+export function demoSignedIn(): boolean {
+  const demo = import.meta.env.VITE_DEMO_EMAIL as string | undefined;
+  const key = Object.keys(localStorage).find((k) => /^sb-.*-auth-token$/.test(k));
+  try { return Boolean(demo) && (JSON.parse((key && localStorage.getItem(key)) ?? "null") as { user?: { email?: string } } | null)?.user?.email?.toLowerCase() === demo!.toLowerCase(); } catch { return false; }
+}
+
 /** The demo this browser is signed in to, as far as the copy knows: before the profile has loaded, or without internet. */
 export const keptDemo = (): Demo | null => usable()?.demo ?? null;
 

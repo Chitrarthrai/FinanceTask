@@ -20,7 +20,7 @@ const SOURCES = { manual: "Added by hand", shared_sms: "Shared SMS", recurring: 
 
 type Part = "list" | "review" | "categories" | "insights";
 /** `first`: where the + button or a search sent you. */
-export function MoneyScreen({ b, first }: { b: BudgetData; first?: { part?: Part; open?: Transaction } }) {
+export function MoneyScreen({ b, first }: { b: BudgetData; first?: { part?: Part; open?: Transaction; shared?: string } }) {
   const thisMonth = b.today.slice(0, 7);
   const [month, setMonth] = useState(first?.open?.localDate.slice(0, 7) ?? thisMonth);
   const list = useTransactions(month);
@@ -86,7 +86,7 @@ export function MoneyScreen({ b, first }: { b: BudgetData; first?: { part?: Part
         </>}
         {remove.isError && <T accessibilityRole="alert" className="text-small text-danger">{`Couldn't delete it. ${errorText(remove.error, "Try again.")}`}</T>}
       </View>
-      {part === "insights" ? <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 150 }}>{yearly ? <YearPart b={b} /> : <InsightsPart key={month} b={b} month={month} />}</ScrollView> : part === "categories" ? <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 150 }}><CategoriesPart b={b} month={month} /></ScrollView> : part === "review" ? <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: 150 }}><ReviewPart b={b} onUndo={undo.offer} /></ScrollView> : <Loaded query={list} what="your transactions">
+      {part === "insights" ? <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 150 }}>{yearly ? <YearPart b={b} /> : <InsightsPart key={month} b={b} month={month} />}</ScrollView> : part === "categories" ? <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 150 }}><CategoriesPart b={b} month={month} /></ScrollView> : part === "review" ? <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: 150 }}><ReviewPart shared={first?.shared} b={b} onUndo={undo.offer} /></ScrollView> : <Loaded query={list} what="your transactions">
         {(data) => (
           <FlatList
             data={groupByDay(data.filter(matches))}

@@ -13,8 +13,9 @@
       "package": "com.financetask.app",
       "adaptiveIcon": { "foregroundImage": "./assets/adaptive-icon.png", "backgroundColor": "#ffffff" },
       "edgeToEdgeEnabled": true,
-      "allowBackup": false
+      "allowBackup": false,
+      "intentFilters": [{ "action": "SEND", "category": ["DEFAULT"], "data": [{ "mimeType": "text/plain" }] }]
     },
-    "plugins": [["expo-image-picker", { "cameraPermission": "Used to photograph a receipt or your profile picture.", "microphonePermission": false }], "expo-secure-store", "expo-local-authentication", "expo-system-ui", "./plugins/withAndroidRelease"]
+    "plugins": [["expo-image-picker", { "cameraPermission": "Used to photograph a receipt or your profile picture.", "microphonePermission": false }], ["expo-notifications", { "defaultChannel": "tasks" }], "expo-secure-store", "expo-local-authentication", "expo-system-ui", "./plugins/withAndroidRelease"]
   }
 }

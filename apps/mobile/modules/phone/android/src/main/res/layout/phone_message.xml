@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:id="@+id/phone_root" android:background="@drawable/phone_card" android:gravity="center" android:padding="12dp">
+<TextView android:id="@+id/phone_title" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="14sp" android:textColor="@color/phone_text" android:maxLines="1" android:ellipsize="end" android:textStyle="bold" android:text="FinanceTask" />
+<TextView android:id="@+id/phone_text" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="12sp" android:textColor="@color/phone_text2" android:maxLines="3" android:ellipsize="end" android:text="Open the app" />
+</LinearLayout>

@@ -2,6 +2,8 @@ import { settingsOn, errorText, formatMoneyShort, type BudgetForm } from "@finan
 import { signOut, useApiClient, useProfile, useSaveProfile, type BudgetData } from "@financetask/api";
 import { useEffect, useState } from "react";
 import { BackHandler, ScrollView, View } from "react-native";
+import { setRemindersOn, useRemindersOn } from "../lib/prefs";
+import { allowReminders } from "../lib/reminders";
 import { forgetLock, setLock, useLockOn } from "../lib/lock";
 import { useOffline } from "../lib/offline";
 import { exportEverything } from "../lib/share";
@@ -33,6 +35,14 @@ export function SettingsScreen({ b, draft, setDraft }: { b?: BudgetData; draft: 
     setLocking(true); setLockError(null);
     try { setLockError(await setLock(!lock)); } catch (e) { setLockError(errorText(e, "Nothing changed. Try again.")); }
     setLocking(false);
+  };
+  const reminding = useRemindersOn();
+  const [remindError, setRemindError] = useState<string | null>(null);
+  const switchReminders = async () => {
+    if (reminding) return setRemindersOn(false);
+    const wrong = await allowReminders();
+    setRemindError(wrong);
+    if (!wrong) setRemindersOn(true);
   };
   const [error, setError] = useState<string | null>(null);
   const [copying, setCopying] = useState<string | null>(null);
@@ -87,9 +97,15 @@ export function SettingsScreen({ b, draft, setDraft }: { b?: BudgetData; draft: 
       )}
       <Card className="gap-s3">
         <T font="semibold" accessibilityRole="header">App lock</T>
-        <T className="text-small text-text2">{lock ? "On. It asks for your fingerprint, face or PIN when the app opens, and after more than a minute away." : "Off. Anyone holding this unlocked phone can open the app."}</T>
+        <T className="text-small text-text2">{lock ? "On. It asks for your fingerprint, face or PIN when the app opens, and after more than a minute away. The app switcher shows an empty page, and screenshots are off. Widgets still show amounts unless you hide them with the eye on Home." : "Off. Anyone holding this unlocked phone can open the app."}</T>
         {lockError && <T accessibilityRole="alert" className="text-small text-danger">{lockError}</T>}
         <Button kind="outline" label={lock ? "Turn off the lock" : "Turn on the lock"} disabled={lock === null || locking} onPress={() => void switchLock()} />
+      </Card>
+      <Card className="gap-s3">
+        <T font="semibold" accessibilityRole="header">Task reminders</T>
+        <T className="text-small text-text2">{`${reminding ? "On. Tasks with a reminder notify you on this phone." : "Off. Turn them on to be notified about tasks that have a reminder."} Android can deliver one a few minutes late. A task added on the website is known here once the app has been opened.${profile.data?.quietHours ? ` Quiet hours: ${profile.data.quietHours.from} to ${profile.data.quietHours.until}; they are set on the website.` : ""}`}</T>
+        {remindError && <T accessibilityRole="alert" className="text-small text-danger">{remindError}</T>}
+        <Button kind="outline" label={reminding ? "Turn off reminders" : "Turn on reminders"} onPress={() => void switchReminders()} />
       </Card>
       <Card className="gap-s2">
         <T font="semibold" accessibilityRole="header">Your data</T>

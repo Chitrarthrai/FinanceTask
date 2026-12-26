@@ -1,5 +1,6 @@
 import { signOut, useApiClient } from "@financetask/api";
 import { errorText } from "@financetask/core";
+import { allowScreenCaptureAsync, preventScreenCaptureAsync } from "expo-screen-capture";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ActivityIndicator, BackHandler, Modal, View } from "react-native";
 import { forgetLock, unlock, useLocked, useLockOn } from "../lib/lock";
@@ -12,6 +13,8 @@ export function LockGate({ children }: { children: ReactNode }) {
   const opened = useRef(false);
   const [seen, setSeen] = useState(false);
   useEffect(() => { if (on !== null && !locked && !opened.current) { opened.current = true; setSeen(true); } }, [on, locked]);
+  // With the lock on, the app switcher shows an empty page, and screenshots are blocked with it.
+  useEffect(() => { if (on !== null) void (on ? preventScreenCaptureAsync("lock") : allowScreenCaptureAsync("lock")).catch(() => undefined); }, [on]);
   if (on === null) return <ActivityIndicator className="flex-1" accessibilityLabel="Loading" />;
   return <>{(seen || !locked) && children}{locked && <Locked onOpen={open} />}</>;
 }

@@ -1,7 +1,12 @@
-import { useBudget } from "@financetask/api";
+import { useBudget, useOpenTasks, useProfile, useTasks, useTransactions, type BudgetData } from "@financetask/api";
 import type { BudgetForm } from "@financetask/core";
-import { useEffect, useState, type ComponentProps } from "react";
+import { useCallback, useEffect, useState, type ComponentProps } from "react";
 import { ActivityIndicator, BackHandler, Pressable, View } from "react-native";
+import { useEntry, type Entry } from "../lib/entry";
+import { setWidgets } from "../lib/phone";
+import { usePrivacy, useRemindersOn } from "../lib/prefs";
+import { plan, planReminders } from "../lib/reminders";
+import { widgetData } from "../lib/widgets";
 import { Button, Icon, T, type IconName } from "../ui/kit";
 import { useColor } from "../ui/theme";
 import { OfflineBar } from "../ui/OfflineBar";
@@ -51,6 +56,20 @@ export function MainScreen() {
     else go(p);
   };
 
+  const [entry, setEntry] = useState<Entry | null>(null); // it waits until the budget is there
+  useEntry(useCallback((e: Entry) => setEntry(e), []));
+  if (entry && b) {
+    setEntry(null);
+    setAdding(null);
+    if ("shared" in entry) go("money", { money: { part: "review", shared: entry.shared } });
+    else {
+      const [what, kind] = entry.open.split("/");
+      if (what === "add" && (kind === "expense" || kind === "income" || kind === "task" || kind === "note")) quick(kind);
+      else if (what === "tasks" || what === "insights") place(what);
+      else go("home");
+    }
+  }
+
   const item = (name: Tab & IconName, label: string) => (
     <Pressable accessibilityRole="tab" accessibilityState={{ selected: tab === name }} onPress={() => go(name)} className={`h-[54px] flex-1 items-center justify-center rounded-full ${tab === name ? "bg-primary/15" : ""}`}>
       <Icon name={name} color={color(tab === name ? "text" : "muted")} />
@@ -79,9 +98,23 @@ export function MainScreen() {
         {item("settings", "Settings")}
       </View>
       </>}
+      {b && <Outside b={b} />}
       {fan && <QuickAdd onPick={quick} onClose={() => setFan(false)} />}
       {searching && b && <CommandSheet b={b} onClose={() => setSearching(false)} onPlace={place} onExpense={(d) => { setSearching(false); setAdding(d); }} onTask={(title) => go("tasks", { tasks: { add: { title } } })} onOpen={(t) => go("money", { money: { open: t } })} />}
       {adding && b && <TransactionSheet b={b} start={adding} onClose={() => setAdding(null)} />}
     </View>
   );
+}
+
+/** Keeps the widgets and the planned reminders in step with what is on screen. */
+function Outside({ b }: { b: BudgetData }) {
+  const next = useOpenTasks(3).data, list = useTransactions(b.today.slice(0, 7)).data, hidden = usePrivacy();
+  useEffect(() => { if (next) setWidgets(widgetData(b, next, list, hidden)); }, [b, next, list, hidden]);
+  const on = useRemindersOn(), tasks = useTasks().data, quiet = useProfile().data?.quietHours;
+  useEffect(() => {
+    if (on && (!tasks || quiet === undefined)) return; // not known yet: what was planned stays
+    const timer = setTimeout(() => void planReminders(on ? plan(tasks!, b.timezone, quiet ?? null, new Date()) : []).catch(() => undefined), 500);
+    return () => clearTimeout(timer);
+  }, [on, tasks, quiet, b.timezone]);
+  return null;
 }

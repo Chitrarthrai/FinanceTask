@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import "./global.css";
 import { Inter_400Regular } from "@expo-google-fonts/inter/400Regular";
 import { Inter_500Medium } from "@expo-google-fonts/inter/500Medium";
@@ -15,6 +16,8 @@ import { ActivityIndicator, AppState, useColorScheme, View } from "react-native"
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { api, demo, site } from "./src/lib/api";
 import { startOffline, useOffline } from "./src/lib/offline";
+import { setWidgets } from "./src/lib/phone";
+import { planReminders, showWhileOpen } from "./src/lib/reminders";
 import { LoginScreen } from "./src/screens/LoginScreen";
 import { MainScreen } from "./src/screens/MainScreen";
 import { LockGate } from "./src/ui/LockGate";
@@ -28,6 +31,7 @@ const queryClient = new QueryClient({
   },
 });
 startOffline(api, queryClient);
+showWhileOpen();
 // Reopening the app refetches, so yesterday's allowance is never shown as today's.
 AppState.addEventListener("change", (state) => focusManager.setFocused(state === "active"));
 const themes = { light: vars(cssVariables[":root"]), dark: vars(cssVariables[".dark"]) };
@@ -36,6 +40,9 @@ function Root() {
   const session = useSession();
   // Someone who was signed in here, with a sign-in that is still being read or can't be renewed without a connection.
   const kept = useOffline().user !== null;
+  // Signed out: nothing of the account stays on the home screen, and no reminder comes any more.
+  const out = session.status === "signedOut" && !kept;
+  useEffect(() => { if (out) { setWidgets(null); void planReminders([]).catch(() => undefined); } }, [out]);
   const [loaded, fontError] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, SpaceGrotesk_400Regular, SpaceGrotesk_600SemiBold, SpaceGrotesk_700Bold });
   // If a font fails to load the system font is used instead.
   if ((session.status === "loading" && !kept) || (!loaded && !fontError)) return <ActivityIndicator className="flex-1" accessibilityLabel="Loading" />;

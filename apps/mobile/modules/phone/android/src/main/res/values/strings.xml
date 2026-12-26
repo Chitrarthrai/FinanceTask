@@ -1,0 +1,7 @@
+<resources>
+  <string name="phone_today">What is left to spend today</string>
+  <string name="phone_quick">Add an expense, income, a task or a note</string>
+  <string name="phone_budget">What is left this month</string>
+  <string name="phone_tasks">The next things to do</string>
+  <string name="phone_month">Income, spending and each day of the month</string>
+</resources>

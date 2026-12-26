@@ -1,10 +1,14 @@
 import { computeBudget, monthTimeline, type BudgetSettings, type SpendEntry } from "@financetask/core";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { LoginScreen } from "./LoginScreen";
 import { Text } from "react-native";
 import { LockGate } from "../ui/LockGate";
 import { MainScreen } from "./MainScreen";
 
+const mockEntry: { run?: (e: object) => void } = {};
+jest.mock("../lib/entry", () => ({ useEntry: (run: (e: object) => void) => { mockEntry.run = run; } }));
+jest.mock("../lib/reminders", () => ({ plan: () => [], planReminders: async () => undefined, allowReminders: async () => null }));
+jest.mock("expo-screen-capture", () => ({ preventScreenCaptureAsync: async () => undefined, allowScreenCaptureAsync: async () => undefined }));
 const mockLock = { success: true, level: 3 };
 jest.mock("expo-local-authentication", () => ({ SecurityLevel: { NONE: 0 }, getEnrolledLevelAsync: async () => mockLock.level, authenticateAsync: async () => ({ success: mockLock.success }) }));
 const mockStore: Record<string, string> = {};
@@ -567,5 +571,18 @@ describe("Categories and reports", () => {
     await fireEvent.press(screen.getByText("Share CSV"));
     expect(mockShared.map(([n]) => n)).toEqual(["financetask-2026", "financetask-2026"]);
     expect(mockShared[1][1]).toContain('"2026-12","INR","0","70","-70","1"');
+  });
+});
+
+describe("Opened from outside", () => {
+  it("a shared message waits in Review, and a widget opens the form", async () => {
+    await render(<MainScreen />);
+    await act(async () => mockEntry.run!({ shared: "Rs.250.00 debited from a/c XX12 to VPA tea@upi" }));
+    expect(screen.getByDisplayValue(/Rs\.250\.00 debited/)).toBeTruthy();
+    expect(mockApi.useDecide().mutateAsync).not.toHaveBeenCalled();
+    await act(async () => mockEntry.run!({ open: "add/income" }));
+    expect(screen.getByText("Add income")).toBeTruthy();
+    await act(async () => mockEntry.run!({ open: "delete/everything" }));
+    expect(screen.getByTestId("hero-remaining")).toBeTruthy();
   });
 });

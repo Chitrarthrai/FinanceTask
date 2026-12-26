@@ -2,16 +2,19 @@ import { useSyncExternalStore } from "react";
 import { readJson, writeJson } from "./files";
 
 /** Choices for this phone only. */
-interface Prefs { privacy: boolean }
+interface Prefs { privacy: boolean; reminders: boolean }
 const FILE = "prefs.json";
 let prefs: Prefs | null = null;
-const now = (): Prefs => (prefs ??= { privacy: false, ...readJson<Partial<Prefs>>(FILE) });
+const now = (): Prefs => (prefs ??= { privacy: false, reminders: false, ...readJson<Partial<Prefs>>(FILE) });
 const listeners = new Set<() => void>();
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 
 export const usePrivacy = () => useSyncExternalStore(subscribe, () => now().privacy);
-export function setPrivacy(privacy: boolean): void {
-  prefs = { ...now(), privacy };
+export const useRemindersOn = () => useSyncExternalStore(subscribe, () => now().reminders);
+export const setPrivacy = (privacy: boolean) => change({ privacy });
+export const setRemindersOn = (reminders: boolean) => change({ reminders });
+function change(next: Partial<Prefs>): void {
+  prefs = { ...now(), ...next };
   try { writeJson(FILE, prefs); } catch { /* it still holds until the app closes */ }
   listeners.forEach((l) => l());
 }

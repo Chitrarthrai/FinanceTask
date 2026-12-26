@@ -1,0 +1,12 @@
+<resources>
+  <color name="phone_surface">#FFFBF5</color>
+  <color name="phone_tile">#F0E9DE</color>
+  <color name="phone_line">#D8CFC1</color>
+  <color name="phone_text">#1F1B16</color>
+  <color name="phone_text2">#5D564C</color>
+  <color name="phone_primary">#1F4E79</color>
+  <color name="phone_warn">#8A5A00</color>
+  <color name="phone_good">#2F6B4F</color>
+  <color name="phone_bad">#A33A2A</color>
+  <color name="phone_track">#E2DACD</color>
+</resources>

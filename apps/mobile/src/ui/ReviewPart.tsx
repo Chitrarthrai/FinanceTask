@@ -12,14 +12,14 @@ type Item = { waiting: Waiting | null; upiId: string | null; start: ReviewStart 
 const upi = (name: string | null | undefined) => (name && isUpiId(name) ? name.toLowerCase() : null);
 
 /** What waits to be approved, and pasting a bank SMS. Nothing counts until it is approved. */
-export function ReviewPart({ b, onUndo }: { b: BudgetData; onUndo: (text: string, run: () => Promise<unknown>) => void }) {
+export function ReviewPart({ b, onUndo, shared }: { /** A message shared from another app. */ shared?: string; b: BudgetData; onUndo: (text: string, run: () => Promise<unknown>) => void }) {
   const waiting = useWaiting();
   const categories = useCategories();
   const payees = usePayees();
   const past = useTransactions(b.today.slice(0, 7)).data ?? [];
   const decide = useDecide();
   const undecide = useUndecide();
-  const [text, setText] = useState("");
+  const [text, setText] = useState(shared ?? "");
   const [open, setOpen] = useState<Item | null>(null);
   const [error, setError] = useState<string | null>(null);
 

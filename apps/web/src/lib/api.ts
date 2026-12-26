@@ -1,4 +1,8 @@
 import { createApiClient } from "@financetask/api";
+import { forgetIfClosed } from "./keepSignedIn";
+
+// Before the client reads the sign-in it kept.
+forgetIfClosed();
 
 export const api = createApiClient(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_ANON_KEY);
 

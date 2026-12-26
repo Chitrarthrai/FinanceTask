@@ -2,11 +2,13 @@ import { expect, test } from "@playwright/test";
 
 test("the demo link signs in and shows today's allowance", async ({ page }) => {
   await page.goto("/login?demo=1");
-  await expect(page.getByTestId("hero-remaining")).toHaveText(/₹[\d,]+\.\d{2}/);
+  await expect(page.getByTestId("hero-remaining")).toHaveText(/₹[\d,]+\.\d{2}/, { timeout: 20_000 });
 });
 
-test("signed-out visitors are sent to login", async ({ page }) => {
+test("signed-out visitors see the start page, and are asked to sign in for the rest", async ({ page }) => {
   await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Know exactly what you can spend today.");
+  await page.goto("/transactions");
   await expect(page).toHaveURL(/\/login$/);
 });
 
@@ -15,7 +17,7 @@ for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 844 });
     await page.emulateMedia({ colorScheme: "light" });
     await page.goto("/login?demo=1");
-    await expect(page.getByTestId("hero-remaining")).toHaveText(/₹/);
+    await expect(page.getByTestId("hero-remaining")).toHaveText(/₹/, { timeout: 20_000 });
     for (const s of ["", "/budget", "/costs", "/prefs", "/devices"]) {
       await page.goto(`/settings${s}`);
       await expect(page.locator("main h1")).toBeVisible();

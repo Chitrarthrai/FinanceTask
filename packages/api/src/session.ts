@@ -21,6 +21,7 @@ export function useSession(): Session {
       lastUser.current = userId;
       setSession((prev) => {
         if (userId === null) return { status: "signedOut" };
+        asked = false;
         return prev.status === "signedIn" && prev.userId === userId ? prev : { status: "signedIn", userId };
       });
     });
@@ -43,8 +44,13 @@ export async function signIn(client: ApiClient, email: string, password: string)
   if (error) throw new ApiError(error.message, { code: error.code, status: error.status });
 }
 
+let asked = false;
+/** False when the sign-in simply ended: another tab signed out, or it was revoked. */
+export const signedOutOnPurpose = () => asked;
+
 /** This device only: the default "global" scope would sign every other demo visitor out too. */
 export async function signOut(client: ApiClient): Promise<void> {
+  asked = true;
   const { error } = await client.auth.signOut({ scope: "local" });
   if (error) throw new ApiError(error.message, { code: error.code, status: error.status });
 }
@@ -54,6 +60,12 @@ export async function signUp(client: ApiClient, email: string, password: string,
   const { data, error } = await client.auth.signUp({ email, password, options: { emailRedirectTo: redirectTo } });
   if (error) throw new ApiError(error.message, { code: error.code, status: error.status });
   return data.session !== null;
+}
+
+/** Sends the link that confirms a new account once more. */
+export async function resendConfirmation(client: ApiClient, email: string, redirectTo?: string): Promise<void> {
+  const { error } = await client.auth.resend({ type: "signup", email, options: { emailRedirectTo: redirectTo } });
+  if (error) throw new ApiError(error.message, { code: error.code, status: error.status });
 }
 
 export async function requestPasswordReset(client: ApiClient, email: string, redirectTo: string): Promise<void> {

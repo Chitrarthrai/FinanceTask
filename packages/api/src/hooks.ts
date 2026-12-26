@@ -115,13 +115,14 @@ export function useBudget(today?: LocalDate): UseQueryResult<BudgetData> {
 export function useSaveBudget() {
   const client = useApiClient();
   const qc = useQueryClient();
-  return useMutation<void, Error, BudgetSettingsInput>({
-    mutationFn: async (input) => saveBudgetSettings(client, await currentUserId(client), input),
-    onSuccess: (_, input) => {
+  /** `alreadySpent`: pocket money that was gone before a first budget, started partway through a month. */
+  return useMutation<void, Error, BudgetSettingsInput & { alreadySpent?: number }>({
+    mutationFn: async ({ alreadySpent, ...input }) => saveBudgetSettings(client, await currentUserId(client), input, alreadySpent),
+    onSuccess: (_, { alreadySpent, ...input }) => {
       // Show the saved budget at once: a slow or failed refetch must not bring the old numbers back after "Saved".
       qc.setQueriesData<BudgetData>({ queryKey: ["budget"] }, (d) => {
         if (!d) return d;
-        const { plan } = planAfter(d.plan, input, d.today);
+        const { plan } = planAfter(d.plan, input, d.today, alreadySpent);
         return { ...d, ...budgetOn(plan, d.spends, d.today), timeline: planTimeline(plan, d.spends, d.today), settings: input, plan };
       });
       void qc.invalidateQueries({ queryKey: ["budget"] });

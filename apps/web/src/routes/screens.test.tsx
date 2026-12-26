@@ -235,7 +235,7 @@ describe("Home", () => {
     expect(screen.getByRole("heading", { name: "Let's find what you can spend each day" })).toBeTruthy();
     expect(screen.getByText("Welcome, Aarav")).toBeTruthy();
     expect(within(screen.getByRole("list", { name: "Budget setup" })).getAllByRole("listitem")).toHaveLength(4);
-    expect(screen.getByRole("link", { name: /^Set up my budget/ }).getAttribute("href")).toBe("/settings/budget");
+    expect(screen.getByRole("link", { name: /^Set up my budget/ }).getAttribute("href")).toBe("/setup");
     expect(screen.queryByTestId("hero-remaining")).toBeNull();
     expect(screen.queryByRole("slider")).toBeNull();
     expect(document.querySelector("main")!.textContent).not.toContain("₹");

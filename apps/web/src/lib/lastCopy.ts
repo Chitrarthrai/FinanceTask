@@ -1,6 +1,8 @@
 import type { ApiClient, BudgetData } from "@financetask/api";
 import { budgetOn, clock, planTimeline, shortDate, toLocalDate, type LocalDate } from "@financetask/core";
 import type { QueryClient, QueryKey } from "@tanstack/react-query";
+import { untilClosed } from "./keepSignedIn";
+import { clearSetup } from "./setupDraft";
 
 /**
  * This month's money, kept in this browser so it can still be shown when the server can't be reached.
@@ -31,7 +33,7 @@ const isKept = (key: QueryKey, month: string) => (key[0] === "budget" && key[1] 
 
 function save(qc: QueryClient) {
   const budget = qc.getQueryData<BudgetData>(["budget", "auto"]);
-  if (!user || !budget) return;
+  if (!user || !budget || untilClosed()) return;
   const month = today(budget.timezone).slice(0, 7);
   const profile = qc.getQueryData<{ isDemo: boolean; fullName: string | null }>(["profile"]);
   const demo = profile ? (profile.isDemo ? { name: profile.fullName } : undefined) : usable()?.demo;
@@ -58,6 +60,7 @@ export function followSession(client: ApiClient, qc: QueryClient): () => void {
     const old = copy && copy.month !== today(copy.timezone).slice(0, 7);
     // Without a session but with a stored sign-in, it only couldn't be renewed.
     if (event === "SIGNED_OUT" || owner === null || old || (copy && copy.user !== owner)) { clearTimeout(timer); drop(); }
+    if (event === "SIGNED_OUT" || owner === null) clearSetup();
   });
   const unsubscribe = qc.getQueryCache().subscribe((e) => {
     if (e.type !== "updated" || e.action.type !== "success" || e.action.manual) return;

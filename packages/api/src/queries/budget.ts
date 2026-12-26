@@ -1,4 +1,4 @@
-import { BudgetSettingsInputSchema, fromMinor, monthOf, monthRange, type BudgetSettings, type BudgetSettingsInput, type BudgetVersion, type CurrencyCode, type LocalDate, type SpendEntry } from "@financetask/core";
+import { BudgetSettingsInputSchema, fromMinor, monthOf, monthRange, type BudgetSettings, type BudgetSettingsInput, type BudgetVersion, type CurrencyCode, type LocalDate, type Minor, type SpendEntry } from "@financetask/core";
 import type { ApiClient } from "../client";
 import { ApiError, unwrap } from "../errors";
 import {
@@ -42,7 +42,7 @@ export async function fetchBudgetInputs(
   };
 }
 
-export async function saveBudgetSettings(client: ApiClient, userId: string, input: BudgetSettingsInput): Promise<void> {
+export async function saveBudgetSettings(client: ApiClient, userId: string, input: BudgetSettingsInput, alreadySpent?: Minor): Promise<void> {
   const v = BudgetSettingsInputSchema.parse(input);
   const lines = (ls: BudgetSettingsInput["fixed"]) => ls.map((l) => ({
     name: l.name,
@@ -63,6 +63,7 @@ export async function saveBudgetSettings(client: ApiClient, userId: string, inpu
       savings_value: v.savings.mode === "amount" ? fromMinor(v.savings.value) : v.savings.value,
       emergency_fund: fromMinor(v.emergencyFund),
       ...(v.salaryDay !== undefined && { salary_day: v.salaryDay }),
+      ...(alreadySpent !== undefined && { already_spent: fromMinor(alreadySpent) }),
     })
     .select("user_id");
   if (unwrap(res).length === 0) throw new ApiError("Budget was not saved", { status: 404 });

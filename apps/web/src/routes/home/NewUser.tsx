@@ -1,4 +1,6 @@
 import { Link } from "react-router-dom";
+import { storedUser } from "../../lib/lastCopy";
+import { readSetup, STEP_NAMES } from "../../lib/setupDraft";
 import { useWide } from "../../lib/useWide";
 import { Icon } from "../../ui/Icon";
 import { Orb } from "../../ui/Orb";
@@ -8,6 +10,9 @@ const GHOSTS = Array.from({ length: 31 }, (_, i) => 30 + ((i * 37) % 70));
 
 /** Home before there is a budget: what to do first, and no made-up numbers. */
 export function NewUser({ name, onAdd }: { name?: string; onAdd: () => void }) {
+  const begun = readSetup(storedUser());
+  const start = <Link to="/setup" className="btn self-stretch xl:self-auto">{begun ? `Continue · ${STEP_NAMES[begun.step]}` : "Set up my budget · about 3 min"}</Link>;
+  const kept = begun && <p className="text-caption text-text2">Your answers so far are kept in this browser.</p>;
   if (!useWide()) {
     return (
       <>
@@ -15,7 +20,7 @@ export function NewUser({ name, onAdd }: { name?: string; onAdd: () => void }) {
           <Orb state="setup" fill={0} size={180} />
           <h2 id="new-title" className="font-display text-[24px] font-semibold tracking-tight">What can you spend today?</h2>
           <p className="text-[13px] text-text2">We'll know after four quick answers: salary, fixed costs, changing bills and savings. Until then, no made-up numbers.</p>
-          <Link to="/settings/budget" className="btn self-stretch">Set up my budget · 3 min</Link>
+          {start}{kept}
           <Link to="/transactions" className="btn btn-text">Look around first</Link>
         </section>
         <section className="glass flex flex-col p-4">
@@ -39,9 +44,10 @@ export function NewUser({ name, onAdd }: { name?: string; onAdd: () => void }) {
             ))}
           </ol>
           <div className="mt-1 flex flex-wrap items-center gap-2.5">
-            <Link to="/settings/budget" className="btn">Set up my budget · about 3 min</Link>
+            {start}
             <Link to="/transactions" className="btn btn-text">Look around first</Link>
           </div>
+          {kept}
         </div>
       </section>
       <section aria-labelledby="ghost-title" className="glass flex flex-col gap-3 p-[22px]">

@@ -2,12 +2,12 @@ import { useState } from "react";
 import { useCreateTask, useUpdateTask, type Task, type TaskPatch } from "@financetask/api";
 import { addDays, dayTitle, dueParts, errorText, toDue, type LocalDate } from "@financetask/core";
 import { KeyboardAvoidingView, Modal, Platform, ScrollView, View } from "react-native";
+import { newId } from "../lib/id";
 import { Button, Choice, Field, IconButton, T } from "./kit";
 
 const TIME = /^([01]?\d|2[0-3]):([0-5]\d)$/;
 const PRIORITIES = [{ value: "low", label: "Low" }, { value: "medium", label: "Medium" }, { value: "high", label: "High" }, { value: "urgent", label: "Urgent" }] as const;
 const REPEATS = [{ value: "none", label: "Never" }, { value: "daily", label: "Daily" }, { value: "weekly", label: "Weekly" }, { value: "monthly", label: "Monthly" }, { value: "yearly", label: "Yearly" }] as const;
-const newId = () => "xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx".replace(/x/g, () => Math.floor(Math.random() * 16).toString(16));
 
 /** Add or edit a task. Mount it to open it. */
 export function TaskSheet({ editing, zone, today, onClose, onDone, onDelete }: { editing?: Task; zone: string; today: LocalDate; onClose: () => void; onDone?: (t: Task) => void; onDelete?: (t: Task) => void }) {

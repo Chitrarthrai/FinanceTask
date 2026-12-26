@@ -1,8 +1,10 @@
-import { useEffect, useState } from "react";
-import { useCategories, useDeleteTransaction, useRestoreTransaction, useTransactions, type BudgetData, type Transaction } from "@financetask/api";
+import { useState } from "react";
+import { useCategories, useDeleteTransaction, useRestoreTransaction, useTransactions, useWaiting, type BudgetData, type Transaction } from "@financetask/api";
 import { dayTitle, errorText, formatMoney, groupByDay, monthTitle, shiftMonth } from "@financetask/core";
-import { FlatList, View } from "react-native";
-import { Button, Card, Choice, Field, IconButton, Loaded, T } from "../ui/kit";
+import { FlatList, ScrollView, View } from "react-native";
+import { Card, Choice, Field, IconButton, Loaded, T } from "../ui/kit";
+import { ReviewPart } from "../ui/ReviewPart";
+import { UndoBar, useUndoBar } from "../ui/UndoBar";
 import { TransactionRow } from "../ui/TransactionRow";
 import { TransactionSheet } from "../ui/TransactionSheet";
 
@@ -16,21 +18,17 @@ export function MoneyScreen({ b }: { b: BudgetData }) {
   const [editing, setEditing] = useState<Transaction | null>(null);
   const [search, setSearch] = useState("");
   const [type, setType] = useState<"all" | Transaction["type"]>("all");
-  const [undo, setUndo] = useState<Transaction | null>(null);
+  const [part, setPart] = useState<"list" | "review">("list");
+  const waiting = useWaiting().data?.length ?? 0;
+  const undo = useUndoBar();
 
-  useEffect(() => {
-    if (!undo) return;
-    const timer = setTimeout(() => setUndo(null), 10_000);
-    return () => clearTimeout(timer);
-  }, [undo]);
 
   const text = search.trim().toLowerCase();
   const matches = (t: Transaction) => t.reviewStatus !== "rejected" && (type === "all" || t.type === type) && (!text || `${t.title} ${t.notes ?? ""}`.toLowerCase().includes(text));
 
   const onDelete = (t: Transaction) => {
     setEditing(null);
-    restore.reset();
-    remove.mutate({ id: t.id, month: t.localDate.slice(0, 7) }, { onSuccess: () => setUndo(t) });
+    remove.mutate({ id: t.id, month: t.localDate.slice(0, 7) }, { onSuccess: () => undo.offer(`Deleted “${t.title}”`, () => restore.mutateAsync(t.id)) });
   };
 
   return (
@@ -38,8 +36,10 @@ export function MoneyScreen({ b }: { b: BudgetData }) {
       <View className="gap-s3 p-s4 pb-s2">
         <View>
           <T className="text-small text-text2">{`${formatMoney(Math.max(0, b.remainingToday), b.currency)} left today`}</T>
-          <T font="display" accessibilityRole="header" className="text-h2 text-text">Transactions</T>
+          <T font="display" accessibilityRole="header" className="text-h2 text-text">Money</T>
         </View>
+        <Choice options={[{ value: "list", label: "Transactions" }, { value: "review", label: waiting ? `Review · ${waiting}` : "Review" }]} value={part} onChange={setPart} />
+        {part === "list" && <>
         <View className="flex-row items-center justify-between rounded-full border border-border bg-surface1/80">
           <IconButton icon="back" label="Previous month" onPress={() => setMonth(shiftMonth(month, -1))} />
           <T font="semibold" accessibilityLiveRegion="polite">{monthTitle(month)}</T>
@@ -47,9 +47,10 @@ export function MoneyScreen({ b }: { b: BudgetData }) {
         </View>
         <Field label="Search this month" placeholder="Title or note" autoCorrect={false} value={search} onChangeText={setSearch} />
         <Choice options={[{ value: "all", label: "All" }, { value: "expense", label: "Expenses" }, { value: "income", label: "Income" }]} value={type} onChange={setType} />
+        </>}
         {remove.isError && <T accessibilityRole="alert" className="text-small text-danger">{`Couldn't delete it. ${errorText(remove.error, "Try again.")}`}</T>}
       </View>
-      <Loaded query={list} what="your transactions">
+      {part === "review" ? <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: 150 }}><ReviewPart b={b} onUndo={undo.offer} /></ScrollView> : <Loaded query={list} what="your transactions">
         {(data) => (
           <FlatList
             data={groupByDay(data.filter(matches))}
@@ -63,18 +64,13 @@ export function MoneyScreen({ b }: { b: BudgetData }) {
                   <T font="semibold" accessibilityRole="header" className="text-small text-text">{dayTitle(d.date, b.today)}</T>
                   <T font="numberLight" className="text-small text-text2">{`${d.total > 0 ? "+" : d.total < 0 ? "−" : ""}${formatMoney(Math.abs(d.total), b.currency)}`}</T>
                 </View>
-                {d.items.map((t) => <TransactionRow key={t.id} t={t} category={categories.data?.find((c) => c.id === t.categoryId)} currency={b.currency} timeZone={b.timezone} onPress={() => setEditing(t)} />)}
+                {d.items.map((t) => <TransactionRow key={t.id} t={t} category={categories.data?.find((c) => c.id === t.categoryId)} currency={b.currency} timeZone={b.timezone} onPress={() => (t.reviewStatus === "pending" ? setPart("review") : setEditing(t))} />)}
               </Card>
             )}
           />
         )}
-      </Loaded>
-      {undo && (
-        <View accessibilityLiveRegion="polite" className="absolute inset-x-4 bottom-[104px] flex-row items-center justify-between gap-s2 rounded-lg border border-border bg-surface2 pl-s4">
-          <T numberOfLines={1} className="flex-1 text-small text-text">{restore.isError ? "Couldn't restore it" : `Deleted “${undo.title}”`}</T>
-          <Button kind="text" label={restore.isError ? "Try again" : "Undo"} disabled={restore.isPending} onPress={() => restore.mutate(undo.id, { onSuccess: () => setUndo(null) })} />
-        </View>
-      )}
+      </Loaded>}
+      <UndoBar undo={undo} />
       {editing && <TransactionSheet key={editing.id} editing={editing} b={b} onClose={() => setEditing(null)} onDelete={onDelete} />}
     </View>
   );

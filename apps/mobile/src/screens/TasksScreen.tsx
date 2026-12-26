@@ -1,43 +1,41 @@
 import { statusOf, useDeleteTask, useTasks, useUpdateTask, type BudgetData, type Task } from "@financetask/api";
 import { dueText, errorText, groupTasks } from "@financetask/core";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
-import { Button, Card, Loaded, T } from "../ui/kit";
+import { Button, Card, Choice, Loaded, T } from "../ui/kit";
+import { NotesPart } from "../ui/NotesPart";
+import { UndoBar, useUndoBar } from "../ui/UndoBar";
 import { TaskSheet } from "../ui/TaskSheet";
 
 const GROUPS = [["overdue", "Overdue"], ["today", "Today"], ["upcoming", "Upcoming"], ["none", "No date"]] as const;
 const TONE = { low: "text-success", medium: "text-text2", high: "text-warning", urgent: "text-danger" };
-type Undo = { text: string; run: () => Promise<unknown> };
 
 export function TasksScreen({ b }: { b: BudgetData }) {
   const tasks = useTasks();
   const update = useUpdateTask();
   const remove = useDeleteTask();
   const [open, setOpen] = useState<Task | "new" | null>(null);
-  const [undo, setUndo] = useState<Undo | null>(null);
+  const undo = useUndoBar();
+  const [part, setPart] = useState<"tasks" | "notes">("tasks");
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!undo) return;
-    const timer = setTimeout(() => setUndo(null), 10_000);
-    return () => clearTimeout(timer);
-  }, [undo]);
-  const act = async (what: () => Promise<unknown>, failed: string, next: Undo | null) => {
+  const act = async (what: () => Promise<unknown>, failed: string, text: string, back: () => Promise<unknown>) => {
     setOpen(null); setError(null);
-    try { await what(); setUndo(next); } catch (e) { setError(`${failed} ${errorText(e, "Try again.")}`); }
+    try { await what(); undo.offer(text, back); } catch (e) { setError(`${failed} ${errorText(e, "Try again.")}`); }
   };
-  const done = (t: Task) => act(() => update.mutateAsync({ id: t.id, patch: { status: "done" } }), "Couldn't mark it done.", { text: `Done: “${t.title}”`, run: () => update.mutateAsync({ id: t.id, patch: statusOf(t) }) });
-  const drop = (t: Task) => act(() => remove.mutateAsync({ id: t.id, deleted: true }), "Couldn't delete it.", { text: `Deleted “${t.title}”`, run: () => remove.mutateAsync({ id: t.id, deleted: false }) });
+  const done = (t: Task) => act(() => update.mutateAsync({ id: t.id, patch: { status: "done" } }), "Couldn't mark it done.", `Done: “${t.title}”`, () => update.mutateAsync({ id: t.id, patch: statusOf(t) }));
+  const drop = (t: Task) => act(() => remove.mutateAsync({ id: t.id, deleted: true }), "Couldn't delete it.", `Deleted “${t.title}”`, () => remove.mutateAsync({ id: t.id, deleted: false }));
 
   return (
     <View className="flex-1">
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 150, gap: 14 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: 150, gap: 14 }}>
         <View className="flex-row items-center justify-between">
-          <T font="display" accessibilityRole="header" className="text-h2 text-text">Tasks</T>
-          <Button label="+ New task" onPress={() => setOpen("new")} />
+          <T font="display" accessibilityRole="header" className="text-h2 text-text">{part === "tasks" ? "Tasks" : "Notes"}</T>
+          {part === "tasks" && <Button label="+ New task" onPress={() => setOpen("new")} />}
         </View>
+        <Choice options={[{ value: "tasks", label: "To do" }, { value: "notes", label: "Notes" }]} value={part} onChange={setPart} />
         {error && <T accessibilityRole="alert" className="text-small text-danger">{error}</T>}
-        <Loaded query={tasks} what="your tasks">
+        {part === "notes" ? <NotesPart zone={b.timezone} today={b.today} onUndo={undo.offer} /> : <Loaded query={tasks} what="your tasks">
           {(all) => {
             const list = all.filter((t) => t.status === "todo" || t.status === "in_progress");
             if (list.length === 0) return <Card className="gap-s2"><T font="semibold">{all.length === 0 ? "No tasks yet" : "Nothing left to do"}</T><T className="text-small text-text2">{all.length === 0 ? "Write down the next thing you have to do." : "Everything on your list is finished."}</T></Card>;
@@ -60,14 +58,9 @@ export function TasksScreen({ b }: { b: BudgetData }) {
               </Card>
             ));
           }}
-        </Loaded>
+        </Loaded>}
       </ScrollView>
-      {undo && (
-        <View accessibilityLiveRegion="polite" className="absolute inset-x-4 bottom-[104px] flex-row items-center justify-between gap-s2 rounded-lg border border-border bg-surface2 pl-s4">
-          <T numberOfLines={1} className="flex-1 text-small text-text">{undo.text}</T>
-          <Button kind="text" label="Undo" disabled={update.isPending || remove.isPending} onPress={() => void act(undo.run, "Couldn't undo it.", null)} />
-        </View>
-      )}
+      <UndoBar undo={undo} />
       {open && <TaskSheet key={open === "new" ? "new" : open.id} editing={open === "new" ? undefined : open} zone={b.timezone} today={b.today} onClose={() => setOpen(null)} onDone={(t) => void done(t)} onDelete={(t) => void drop(t)} />}
     </View>
   );

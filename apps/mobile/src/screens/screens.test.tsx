@@ -4,7 +4,7 @@ import { MainScreen } from "./MainScreen";
 
 const mockApi: Record<string, jest.Mock> = {};
 jest.mock("@financetask/api", () => ({
-  ...["useBudget", "useProfile", "useTransactions", "useCategories", "useOpenTasks", "useCompleteTask", "useCreateTransaction", "useUpdateTransaction", "useDeleteTransaction", "useRestoreTransaction", "useTasks", "useUpdateTask", "useCreateTask", "useDeleteTask", "useSaveProfile"].reduce(
+  ...["useBudget", "useProfile", "useTransactions", "useCategories", "useOpenTasks", "useCompleteTask", "useCreateTransaction", "useUpdateTransaction", "useDeleteTransaction", "useRestoreTransaction", "useTasks", "useUpdateTask", "useCreateTask", "useDeleteTask", "useSaveProfile", "useWaiting", "usePayees", "useTwins", "useDecide", "useUndecide", "useNotes", "useSaveNote", "useDeleteNote"].reduce(
     (all, name) => ({ ...all, [name]: (...args: unknown[]) => mockApi[name](...args) }), {}),
   useApiClient: () => ({}),
   signOut: jest.fn(),
@@ -39,7 +39,11 @@ beforeEach(() => {
   mockApi.useCategories = jest.fn(() => ok([{ id: "food", name: "Food", kind: "pocket", color: "#F97316", icon: null, monthlyLimit: 8000 }]));
   mockApi.useOpenTasks = jest.fn(() => ok([{ id: "k", title: "Pay bill", status: "todo", priority: "high", dueAt: null }]));
   mockApi.useTasks = jest.fn(() => ok([bill, { ...bill, id: "d", title: "Old one", status: "done" }]));
-  for (const h of ["useCompleteTask", "useCreateTransaction", "useUpdateTransaction", "useDeleteTransaction", "useRestoreTransaction", "useUpdateTask", "useCreateTask", "useDeleteTask", "useSaveProfile"]) {
+  mockApi.useWaiting = jest.fn(() => ok([]));
+  mockApi.usePayees = jest.fn(() => ok([]));
+  mockApi.useTwins = jest.fn(() => ok([]));
+  mockApi.useNotes = jest.fn(() => ok([{ id: "n", title: "Trip", body: "Book the train", pinned: false, taskId: "k", updatedAt: "2026-12-20T05:00:00Z" }]));
+  for (const h of ["useCompleteTask", "useCreateTransaction", "useUpdateTransaction", "useDeleteTransaction", "useRestoreTransaction", "useUpdateTask", "useCreateTask", "useDeleteTask", "useSaveProfile", "useDecide", "useUndecide", "useSaveNote", "useDeleteNote"]) {
     const m = mutation();
     mockApi[h] = jest.fn(() => m);
   }
@@ -84,7 +88,7 @@ describe("Money", () => {
     await fireEvent.press(screen.getByText("Delete"));
     expect(mockApi.useDeleteTransaction().mutate).toHaveBeenCalledWith({ id: "t1", month: "2026-12" }, expect.anything());
     await fireEvent.press(await screen.findByText("Undo"));
-    expect(mockApi.useRestoreTransaction().mutate).toHaveBeenCalledWith("t1", expect.anything());
+    expect(mockApi.useRestoreTransaction().mutateAsync).toHaveBeenCalledWith("t1");
   });
   it("won't add without a valid amount, then saves paise", async () => {
     await render(<MainScreen />);
@@ -153,5 +157,49 @@ describe("Settings", () => {
     await fireEvent.changeText(screen.getByLabelText("Name"), "Asha");
     await fireEvent.press(screen.getByText("Save"));
     await waitFor(() => expect(mockApi.useSaveProfile().mutateAsync).toHaveBeenCalledWith({ fullName: "Asha" }));
+  });
+});
+
+describe("Review", () => {
+  const open = async () => { await render(<MainScreen />); await fireEvent.press(screen.getByText("Money")); await fireEvent.press(screen.getByText(/^Review/)); };
+  it("approves what waits, and Undo puts it back", async () => {
+    const w = { ...tx, id: "w", title: "Swiggy", reviewStatus: "pending", source: "shared_sms", rawText: "Rs 70 debited to SWIGGY" };
+    mockApi.useWaiting = jest.fn(() => ok([w]));
+    mockApi.useTwins = jest.fn(() => ok([tx]));
+    await open();
+    await fireEvent.press(screen.getByLabelText(/^Swiggy/));
+    expect(screen.getByText(/You already have ₹70.00 · Chai/)).toBeTruthy();
+    await fireEvent.press(screen.getByText("Approve"));
+    await waitFor(() => expect(mockApi.useDecide().mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ waiting: w, input: expect.objectContaining({ title: "Swiggy", amount: 7000 }) })));
+    await fireEvent.press(await screen.findByText("Undo"));
+    expect(mockApi.useUndecide().mutateAsync).toHaveBeenCalledWith(w);
+  });
+  it("reads a pasted SMS on the phone, and adds only what is approved", async () => {
+    await open();
+    await fireEvent.changeText(screen.getByLabelText("Paste a bank SMS"), "HDFC Bank: Rs 450.00 debited from a/c **1234 to SWIGGY on 03-Dec-26");
+    await fireEvent.press(screen.getByText("Read it"));
+    expect(screen.getByLabelText("Amount").props.value).toBe("450");
+    await fireEvent.press(screen.getByText("Approve"));
+    const save = mockApi.useDecide().mutateAsync;
+    await waitFor(() => expect(save).toHaveBeenCalledWith(expect.objectContaining({ waiting: null, input: expect.objectContaining({ amount: 45000, id: expect.any(String) }) })));
+    expect(JSON.stringify(save.mock.calls[0])).not.toContain("1234");
+  });
+});
+
+describe("Notes", () => {
+  const open = async () => { await render(<MainScreen />); await fireEvent.press(screen.getByText("Tasks")); await fireEvent.press(screen.getByText("Notes")); await fireEvent.press(screen.getByLabelText("Open Trip")); };
+  it("saves on closing and keeps the linked task", async () => {
+    await open();
+    await fireEvent.changeText(screen.getByLabelText("Text"), "Book the bus");
+    await fireEvent.press(screen.getByLabelText("Close"));
+    await waitFor(() => expect(mockApi.useSaveNote().mutateAsync).toHaveBeenCalledWith({ id: "n", title: "Trip", body: "Book the bus", pinned: false, taskId: "k" }));
+  });
+  it("keeps the text on screen when saving fails", async () => {
+    mockApi.useSaveNote().mutateAsync.mockRejectedValue(new Error("network down"));
+    await open();
+    await fireEvent.changeText(screen.getByLabelText("Text"), "Book the bus");
+    await fireEvent.press(screen.getByText("Save"));
+    expect(await screen.findByText(/Your text is still here/)).toBeTruthy();
+    expect(screen.getByLabelText("Text").props.value).toBe("Book the bus");
   });
 });

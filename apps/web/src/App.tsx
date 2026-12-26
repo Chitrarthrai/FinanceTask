@@ -1,6 +1,7 @@
 import { signedOutOnPurpose, useSession } from "@financetask/api";
 import { useEffect, useRef } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { AssistantProvider } from "./lib/assistant";
 import { BudgetDraftProvider } from "./lib/budgetDraft";
 import { demo } from "./lib/api";
 import { leaveForAccount, loginPath } from "./lib/leaving";
@@ -78,6 +79,7 @@ export function App() {
     <TaskEditsProvider>
     <UndoProvider>
     <RemindersProvider>
+    <AssistantProvider>
     <Routes>
       <Route path="/" element={<Home />} />
       <Route path="/transactions" element={<Transactions />} />
@@ -96,6 +98,7 @@ export function App() {
       <Route path="/privacy" element={<Privacy />} />
       <Route path="*" element={<NotFound />} />
     </Routes>
+    </AssistantProvider>
     </RemindersProvider>
     </UndoProvider>
     </TaskEditsProvider>

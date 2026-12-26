@@ -338,3 +338,6 @@ dialog.viewer::backdrop { background: var(--scrim); }
   body > :not(.print-only) { display: none !important; }
   .print-only { display: block; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }
+dialog.assistant[open] { display: flex; flex-direction: column; gap: 14px; }
+@media (min-width: 768px) { dialog.assistant { height: calc(100dvh - 48px); } }
+@media (max-width: 767.98px) { dialog.assistant { height: 94dvh; } }

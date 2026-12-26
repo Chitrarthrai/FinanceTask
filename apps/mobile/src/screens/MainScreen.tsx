@@ -2,6 +2,7 @@ import { useBudget, useOpenTasks, useProfile, useTasks, useTransactions, type Bu
 import type { BudgetForm } from "@financetask/core";
 import { useCallback, useEffect, useState, type ComponentProps } from "react";
 import { ActivityIndicator, BackHandler, Pressable, View } from "react-native";
+import { aiOn } from "../lib/ai";
 import { useEntry, type Entry } from "../lib/entry";
 import { setWidgets } from "../lib/phone";
 import { usePrivacy, useRemindersOn } from "../lib/prefs";
@@ -10,6 +11,7 @@ import { widgetData } from "../lib/widgets";
 import { Button, Icon, T, type IconName } from "../ui/kit";
 import { useColor } from "../ui/theme";
 import { OfflineBar } from "../ui/OfflineBar";
+import { AssistantSheet } from "../ui/AssistantSheet";
 import { CommandSheet, type Place } from "../ui/CommandSheet";
 import { QuickAdd, type QuickAction } from "../ui/QuickAdd";
 import { TransactionSheet, type EntryStart } from "../ui/TransactionSheet";
@@ -29,6 +31,7 @@ export function MainScreen() {
   const [fan, setFan] = useState(false);
   const [searching, setSearching] = useState(false);
   const [first, setFirst] = useState<First>({ n: 0 }); // where a page starts when something else opened it
+  const [asking, setAsking] = useState<{ open: boolean; text: string } | null>(null); // null: not used yet
   const [setup, setSetup] = useState(false);
   const [started, setStarted] = useState(false); // the setup stays in the background, so "Finish later" keeps the answers
   const [draft, setDraft] = useState<BudgetForm | null>(null); // budget edits outlive the Settings tab
@@ -85,7 +88,7 @@ export function MainScreen() {
       <OfflineBar zone={b?.timezone ?? "Asia/Kolkata"} currency={b?.currency ?? "INR"} />
       {started && b?.health === "unconfigured" && <View style={{ flex: 1, display: setup ? "flex" : "none" }}><SetupScreen b={b} onClose={() => { setSetup(false); setTab("home"); }} /></View>}
       {!(setup && b?.health === "unconfigured") && <>
-      {tab === "home" ? <HomeScreen onSearch={() => setSearching(true)} onAdd={() => setAdding({})} onSeeAll={() => setTab("money")} onTasks={() => setTab("tasks")} onSetup={() => { setStarted(true); setSetup(true); }} />
+      {tab === "home" ? <HomeScreen onAsk={aiOn() ? () => setAsking({ open: true, text: "" }) : undefined} onSearch={() => setSearching(true)} onAdd={() => setAdding({})} onSeeAll={() => setTab("money")} onTasks={() => setTab("tasks")} onSetup={() => { setStarted(true); setSetup(true); }} />
         : tab === "settings" ? <SettingsScreen b={b} draft={draft} setDraft={setDraft} />
         : !b ? needsBudget : tab === "money" ? <MoneyScreen key={first.n} b={b} first={first.money} /> : <TasksScreen key={first.n} b={b} first={first.tasks} />}
       <View className="absolute inset-x-4 bottom-4 h-[68px] flex-row items-center gap-s1 rounded-full border border-border bg-surface1 px-s2">
@@ -100,7 +103,12 @@ export function MainScreen() {
       </>}
       {b && <Outside b={b} />}
       {fan && <QuickAdd onPick={quick} onClose={() => setFan(false)} />}
-      {searching && b && <CommandSheet b={b} onClose={() => setSearching(false)} onPlace={place} onExpense={(d) => { setSearching(false); setAdding(d); }} onTask={(title) => go("tasks", { tasks: { add: { title } } })} onOpen={(t) => go("money", { money: { open: t } })} />}
+      {searching && b && <CommandSheet b={b} onAsk={aiOn() ? (text) => { setSearching(false); setAsking({ open: true, text }); } : undefined} onClose={() => setSearching(false)} onPlace={place} onExpense={(d) => { setSearching(false); setAdding(d); }} onTask={(title) => go("tasks", { tasks: { add: { title } } })} onOpen={(t) => go("money", { money: { open: t } })} />}
+      {asking && b && <AssistantSheet b={b} open={asking.open} first={asking.text} onClose={() => setAsking({ open: false, text: "" })} onEdit={({ ready }) => {
+        setAsking({ open: false, text: "" });
+        if (ready.kind === "task") go("tasks", { tasks: { add: { title: ready.input.title, date: ready.date ?? undefined } } });
+        else setAdding({ type: ready.input.type, amount: ready.input.amount, title: ready.input.title, date: ready.date });
+      }} />}
       {adding && b && <TransactionSheet b={b} start={adding} onClose={() => setAdding(null)} />}
     </View>
   );

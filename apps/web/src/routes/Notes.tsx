@@ -2,6 +2,7 @@ import { useBudget, useDeleteNote, useNotes, useProfile, useSaveNote, useTasks, 
 import { addDays, clock, errorText, toLocalDate, weekdayDate } from "@financetask/core";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { aiOn } from "../lib/assistant";
 import { quoted } from "../lib/format";
 import { storedUser } from "../lib/lastCopy";
 import { keepNoteDraft, noteDrafts } from "../lib/noteDrafts";
@@ -11,6 +12,7 @@ import { useOnline } from "../lib/useOnline";
 import { useWide } from "../lib/useWide";
 import { DemoBanner } from "../ui/Demo";
 import { Icon } from "../ui/Icon";
+import { NoteHelp } from "../ui/NoteHelp";
 import { Shell } from "../ui/Shell";
 import { Empty, LoadFailed, LoadingRows } from "../ui/States";
 import { TransactionPanel } from "../ui/TransactionPanel";
@@ -156,6 +158,7 @@ function Editor({ note, kept, fresh, when, keep, onDelete }: { note: Note; kept:
         </label>
         {linked && <Link to="/tasks" state={{ openTask: linked.id }} className="btn btn-text">Open the task</Link>}
       </div>
+      {aiOn() && <NoteHelp body={v.body} onReplace={(next) => change({ ...v, body: next })} />}
     </section>
   );
 }

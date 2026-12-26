@@ -3,6 +3,8 @@ import { clock, errorText, shortDate, toLocalDate, type LocalDate } from "@finan
 import { useState } from "react";
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View } from "react-native";
 import { isWaiting, onServer, putAside, saveOrWait, takeBack, useOffline } from "../lib/offline";
+import { aiOn } from "../lib/ai";
+import { NoteHelp } from "./NoteHelp";
 import { newId } from "../lib/id";
 import { Button, Card, Choice, Field, IconButton, Loaded, T } from "./kit";
 
@@ -86,6 +88,7 @@ function NoteSheet({ note, onClose, onDelete }: { note: Note; onClose: () => voi
             </View>
             <Field label="Title" autoFocus={isNew} maxLength={120} value={title} onChangeText={setTitle} />
             <Field label="Text" multiline textAlignVertical="top" maxLength={20000} numberOfLines={8} value={body} onChangeText={setBody} />
+            {aiOn() && <NoteHelp body={body} onReplace={setBody} />}
             <Choice options={[{ value: "no", label: "Not pinned" }, { value: "yes", label: "Pinned" }]} value={pinned ? "yes" : "no"} onChange={(v) => setPinned(v === "yes")} />
             {error && <T accessibilityRole="alert" className="text-small text-danger">{error}</T>}
             <Button label={busy ? "Saving…" : "Save"} busy={busy} disabled={busy} onPress={close} />

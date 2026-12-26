@@ -639,9 +639,11 @@ describe("function privileges", () => {
     expect(await callable("anon")).toEqual([]);
     expect(await callable("authenticated")).toEqual(["delete_category", "delete_own_account", "get_month_summary"]);
     expect(await callable("service_role")).toEqual([
+      "claim_ai_request",
       "process_recurring_rules",
       "purge_soft_deleted",
       "reset_demo_accounts",
+      "return_ai_request",
       "seed_demo_data",
       "snapshot_budget_month",
     ]);

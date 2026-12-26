@@ -10,7 +10,7 @@ export const PLACES = [["home", "Home"], ["money", "Transactions"], ["review", "
 export type Place = (typeof PLACES)[number][0];
 
 /** Type to add, to go somewhere, or to find an entry from any month. Nothing is saved from here: it opens the form. */
-export function CommandSheet({ b, onPlace, onExpense, onTask, onOpen, onClose }: { b: BudgetData; onPlace: (p: Place) => void; onExpense: (d: { amount: number; title: string; date?: string }) => void; onTask: (title: string) => void; onOpen: (t: Transaction) => void; onClose: () => void }) {
+export function CommandSheet({ b, onPlace, onExpense, onTask, onOpen, onAsk, onClose }: { onAsk?: (text: string) => void; b: BudgetData; onPlace: (p: Place) => void; onExpense: (d: { amount: number; title: string; date?: string }) => void; onTask: (title: string) => void; onOpen: (t: Transaction) => void; onClose: () => void }) {
   const [text, setText] = useState("");
   const [asked, setAsked] = useState("");
   const q = text.trim(), small = q.toLowerCase();
@@ -31,6 +31,7 @@ export function CommandSheet({ b, onPlace, onExpense, onTask, onOpen, onClose }:
       {draft && <Go label={`Add ${formatMoney(draft.amount, b.currency)} · ${draft.title}`} detail={`An expense${draft.date ? ` on ${nearDate(draft.date, b.today)}` : " today"}. You can change it before it is saved.`} onPress={() => onExpense(draft)} />}
       {almostQuickAdd(q) && <T className="text-small text-text2">Say what it was too, like “spent 250 on tea”.</T>}
       {task && <Go label={`New task · ${task}`} onPress={() => onTask(task)} />}
+      {onAsk && q && !draft && !task && <Go label={`Ask the assistant “${q}”`} detail="Nothing is sent yet" onPress={() => onAsk(q)} />}
       {places.map(([p, name]) => <Go key={p} label={name} onPress={() => onPlace(p)} />)}
       {searching && (
         <Loaded query={found} what="matching transactions">

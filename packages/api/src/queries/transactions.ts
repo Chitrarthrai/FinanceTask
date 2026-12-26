@@ -52,7 +52,7 @@ export const toColumns = (v: TransactionInput) => ({
   notes: v.notes ?? null,
 });
 
-export async function createTransaction(client: ApiClient, input: TransactionInput, source: "manual" | "shared_sms" = "manual"): Promise<Transaction> {
+export async function createTransaction(client: ApiClient, input: TransactionInput, source: "manual" | "shared_sms" | "ai" = "manual"): Promise<Transaction> {
   const v = TransactionInputSchema.parse(input); // throws ZodError before any client call
   const { data: auth, error: authError } = await client.auth.getUser();
   if (authError) throw new ApiError(authError.message, { code: authError.code, status: authError.status });

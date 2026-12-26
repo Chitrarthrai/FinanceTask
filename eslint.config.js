@@ -23,10 +23,10 @@ export default tseslint.config(
   },
   {
     // Expo, Metro and Tailwind load these as CommonJS.
-    files: ["apps/mobile/*.config.js", "apps/mobile/plugins/*.js"],
+    files: ["apps/mobile/*.config.js", "apps/mobile/plugins/*.js", "apps/mobile/scripts/*.js"],
     languageOptions: {
       sourceType: "commonjs",
-      globals: { module: "writable", require: "readonly", __dirname: "readonly" },
+      globals: { module: "writable", require: "readonly", __dirname: "readonly", process: "readonly", console: "readonly" },
     },
     rules: { "@typescript-eslint/no-require-imports": "off" },
   },

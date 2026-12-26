@@ -2,6 +2,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { useBudget, useWaiting } from "@financetask/api";
 import { formatMoney, heroView, leftToday, moodOf } from "@financetask/core";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
+import { aiOn, useAskAssistant } from "../lib/assistant";
 import { usePrefs } from "../lib/prefs";
 import { useTitle } from "../lib/useTitle";
 import { useKeys } from "../lib/useKeys";
@@ -97,8 +98,10 @@ export function Shell({ kicker, title, actions, home, back, onAdd, onNew, childr
     return () => { delete document.documentElement.dataset.mood; };
   }, [mood]);
 
+  const ask = useAskAssistant();
   const tools = (
     <>
+      {aiOn() && !wide && <button type="button" className="round glass" style={{ borderRadius: 999 }} aria-label="Assistant" onClick={() => ask()}><Icon name="ai" /></button>}
       <Bell />
       <button type="button" className="round glass" style={{ borderRadius: 999 }} aria-label="Hide amounts" aria-pressed={prefs.privacy} onClick={() => setPrefs({ privacy: !prefs.privacy })}>
         <Icon name={prefs.privacy ? "eyeOff" : "eye"} />
@@ -124,6 +127,7 @@ export function Shell({ kicker, title, actions, home, back, onAdd, onNew, childr
             <span className="tip glass-overlay" aria-hidden="true">{l.label}</span>
           </NavLink>
         ))}
+        {aiOn() && <button type="button" onClick={() => ask()} className="rail relative grid size-11 cursor-pointer place-items-center rounded-[14px] text-text2"><Icon name="ai" /><span className="sr-only">Assistant</span><span className="tip glass-overlay" aria-hidden="true">Assistant</span></button>}
       </nav>
 
       <main id="main" className="flex flex-col gap-5 px-4 pb-32 pt-6 md:px-6 lg:pb-10 lg:pl-28 lg:pr-8">

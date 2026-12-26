@@ -473,12 +473,12 @@ type Snapshot = { month: string; prev: Transaction[] | undefined };
  * the hook takes `timeZone` as an option (default Asia/Kolkata, the profile default)
  * because the profile is not otherwise known here.
  */
-export function useCreateTransaction(opts: { timeZone?: string } = {}) {
+export function useCreateTransaction(opts: { timeZone?: string; source?: "ai" } = {}) {
   const client = useApiClient();
   const qc = useQueryClient();
   const tz = opts.timeZone ?? DEFAULT_TIME_ZONE;
   return useMutation<Transaction, Error, TransactionInput, Snapshot>({
-    mutationFn: (input) => createTransaction(client, input),
+    mutationFn: (input) => createTransaction(client, input, opts.source),
     onMutate: async (input) => {
       const localDate = toLocalDate(new Date(input.occurredAt), tz);
       const month = localDate.slice(0, 7);
@@ -495,7 +495,7 @@ export function useCreateTransaction(opts: { timeZone?: string } = {}) {
         categoryId: input.categoryId,
         occurredAt: input.occurredAt,
         localDate,
-        source: "manual",
+        source: opts.source ?? "manual",
         reviewStatus: "approved",
         paymentMethod: input.paymentMethod ?? null,
         notes: input.notes ?? null,

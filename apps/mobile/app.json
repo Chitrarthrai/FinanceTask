@@ -14,6 +14,7 @@
       "adaptiveIcon": { "foregroundImage": "./assets/adaptive-icon.png", "backgroundColor": "#ffffff" },
       "edgeToEdgeEnabled": true,
       "allowBackup": false,
+      "blockedPermissions": ["android.permission.SYSTEM_ALERT_WINDOW"],
       "intentFilters": [{ "action": "SEND", "category": ["DEFAULT"], "data": [{ "mimeType": "text/plain" }] }]
     },
     "plugins": [["expo-image-picker", { "cameraPermission": "Used to photograph a receipt or your profile picture.", "microphonePermission": false }], ["expo-notifications", { "defaultChannel": "tasks" }], "expo-secure-store", "expo-local-authentication", "expo-system-ui", "./plugins/withAndroidRelease"]

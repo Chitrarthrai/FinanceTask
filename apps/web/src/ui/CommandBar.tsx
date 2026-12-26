@@ -3,6 +3,7 @@ import { almostQuickAdd, clock, errorText, formatMoney, fromMinor, guessCategory
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { useNavigate } from "react-router-dom";
 import { categoryColor, quoted } from "../lib/format";
+import { aiOn, useAskAssistant } from "../lib/assistant";
 import { usePrefs } from "../lib/prefs";
 import { useUndo } from "../lib/undo";
 import { useWide } from "../lib/useWide";
@@ -90,6 +91,7 @@ function useSettled(value: string): string {
 /** Only there while the bar is open, so nothing is asked of the server before. */
 function Results({ id, text, at, live, onAt, onRun, onType, onClose }: { id: string; text: string; at: number; live: RefObject<Live>; onAt: (i: number) => void; onRun: (i: number) => void; onType: (text: string) => void; onClose: () => void }) {
   const navigate = useNavigate();
+  const ask = useAskAssistant();
   const [prefs, setPrefs] = usePrefs();
   const undo = useUndo();
   const b = useBudget().data;
@@ -188,6 +190,7 @@ function Results({ id, text, at, live, onAt, onRun, onType, onClose }: { id: str
     }
   }
 
+  if (aiOn() && q && !draft && !task) groups.push({ name: "Assistant", items: [{ key: "ask", icon: "ai", label: `Ask ${quoted(text)}`, about: "Opens the assistant. Nothing is sent yet", go: () => ask(text) }] });
   const items = groups.flatMap((g) => g.items), active = Math.min(at, items.length - 1);
   useEffect(() => { live.current = { items, tab }; });
   useEffect(() => { document.getElementById(`${id}-${active}`)?.scrollIntoView?.({ block: "nearest" }); }, [id, active]);

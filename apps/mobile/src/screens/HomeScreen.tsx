@@ -14,7 +14,7 @@ import { TransactionRow } from "../ui/TransactionRow";
 
 const TIP: Record<HeroState, string> = { normal: "text-success", warm: "text-success", over: "text-danger", exhausted: "text-warning", setup: "text-text2" };
 
-interface Go { onSeeAll: () => void; onTasks: () => void; onSetup: () => void; onAdd: () => void }
+interface Go { onSeeAll: () => void; onTasks: () => void; onSetup: () => void; onAdd: () => void; onSearch: () => void }
 
 export function HomeScreen(go: Go) {
   const budget = useBudget();
@@ -31,6 +31,7 @@ export function HomeScreen(go: Go) {
           {b && <T className="text-small text-text2">{longDate(b.today)}</T>}
           <T font="display" accessibilityRole="header" className="text-h2 text-text">{first ? `${hello}, ${first}` : hello}</T>
         </View>
+        <IconButton icon="search" label="Search or add" disabled={!b} onPress={go.onSearch} />
         <IconButton icon={hidden ? "eyeOff" : "eye"} label={hidden ? "Show amounts" : "Hide amounts"} onPress={() => setPrivacy(!hidden)} />
       </View>
       <Loaded query={budget} what="your budget">{(data) => <Modules key={data.today} b={data} {...go} />}</Loaded>

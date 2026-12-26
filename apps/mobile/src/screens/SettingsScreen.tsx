@@ -4,12 +4,14 @@ import { useEffect, useState } from "react";
 import { BackHandler, ScrollView, View } from "react-native";
 import { forgetLock, setLock, useLockOn } from "../lib/lock";
 import { useOffline } from "../lib/offline";
+import { exportEverything } from "../lib/share";
+import { PreferencesPart } from "../ui/PreferencesPart";
 import { DeletePart, PasswordPart } from "../ui/AccountPart";
 import { Avatar, PhotoButtons } from "../ui/Avatar";
 import { BudgetEditor } from "../ui/BudgetEditor";
 import { Button, Card, Field, IconButton, Loaded, T } from "../ui/kit";
 
-const PAGES = { budget: "Budget", password: "Password", delete: "Delete account" };
+const PAGES = { preferences: "Preferences", budget: "Budget", password: "Password", delete: "Delete account" };
 
 /** Your profile, budget, app lock and account. Budget, password and deleting have a page of their own. */
 export function SettingsScreen({ b, draft, setDraft }: { b?: BudgetData; draft: BudgetForm | null; setDraft: (f: BudgetForm | null) => void }) {
@@ -33,6 +35,11 @@ export function SettingsScreen({ b, draft, setDraft }: { b?: BudgetData; draft: 
     setLocking(false);
   };
   const [error, setError] = useState<string | null>(null);
+  const [copying, setCopying] = useState<string | null>(null);
+  const copyAll = async (zone: string) => {
+    setCopying("Reading everything…");
+    try { const n = await exportEverything(client, zone); setCopying(n === null ? null : n === 0 ? "There is nothing to export." : `${n} files saved. Receipt pictures aren't in them.`); } catch (e) { setCopying(`Couldn't export. ${errorText(e, "Try again.")}`); }
+  };
   const s = b && settingsOn(b.plan, b.today);
   const sum = (lines: { amount: number }[]) => lines.reduce((t, l) => t + l.amount, 0);
   const keep = async () => {
@@ -42,7 +49,7 @@ export function SettingsScreen({ b, draft, setDraft }: { b?: BudgetData; draft: 
     <ScrollView key={page} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: 120, gap: 16 }}>
       <View className="flex-row items-center gap-s2"><IconButton icon="back" label="Back to Settings" onPress={() => setPage(null)} /><T font="display" accessibilityRole="header" className="text-h2 text-text">{PAGES[page]}</T></View>
       {page === "budget" ? b && <BudgetEditor b={b} draft={draft} setDraft={setDraft} />
-        : <Loaded query={profile} what="your account">{(p) => (page === "password" ? <PasswordPart p={p} /> : <DeletePart p={p} onCancel={() => setPage(null)} />)}</Loaded>}
+        : <Loaded query={profile} what="your account">{(p) => (page === "preferences" ? <PreferencesPart p={p} /> : page === "password" ? <PasswordPart p={p} /> : <DeletePart p={p} onCancel={() => setPage(null)} />)}</Loaded>}
     </ScrollView>
   );
   return (
@@ -84,6 +91,13 @@ export function SettingsScreen({ b, draft, setDraft }: { b?: BudgetData; draft: 
         {lockError && <T accessibilityRole="alert" className="text-small text-danger">{lockError}</T>}
         <Button kind="outline" label={lock ? "Turn off the lock" : "Turn on the lock"} disabled={lock === null || locking} onPress={() => void switchLock()} />
       </Card>
+      <Card className="gap-s2">
+        <T font="semibold" accessibilityRole="header">Your data</T>
+        <T className="text-small text-text2">Everything you typed, as CSV files in a folder you choose.</T>
+        {copying && <T accessibilityLiveRegion="polite" className="text-small">{copying}</T>}
+        <Button kind="outline" label="Export everything" disabled={!profile.data} onPress={() => void copyAll(profile.data!.timezone)} />
+      </Card>
+      <Button kind="outline" label="Preferences" onPress={() => setPage("preferences")} />
       <Card className="gap-s2">
         <T font="semibold" accessibilityRole="header">Account</T>
         <Button kind="outline" label="Change password" onPress={() => setPage("password")} />

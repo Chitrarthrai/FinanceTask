@@ -56,7 +56,7 @@ export function DeletePart({ p, onCancel }: { p: Profile; onCancel: () => void }
     <Card className="gap-s3 border-danger">
       <T font="semibold" accessibilityRole="header">What gets deleted</T>
       <T className="text-small">{"• Your budget, salary, fixed costs and bills\n• All transactions, with their receipts, and your categories\n• Your tasks and notes\n• Your profile photo, and your sign-in on every device"}</T>
-      <T className="text-small text-text2">It is removed at once and can't be brought back. Our database provider's own backups can hold a copy for a while longer. If you want to keep your data, download it first: on the website, under Settings, Data.</T>
+      <T className="text-small text-text2">It is removed at once and can't be brought back. Our database provider's own backups can hold a copy for a while longer. If you want to keep your data, export it first: in Settings, under Your data. Receipt pictures aren't in the export, so open the ones you want to keep.</T>
       {!asking ? (
         <>
           <Field label="Type DELETE to confirm" autoCapitalize="characters" autoCorrect={false} value={word} onChangeText={setWord} />

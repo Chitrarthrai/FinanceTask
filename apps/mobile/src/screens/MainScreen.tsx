@@ -1,11 +1,13 @@
 import { useBudget } from "@financetask/api";
 import type { BudgetForm } from "@financetask/core";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ComponentProps } from "react";
 import { ActivityIndicator, BackHandler, Pressable, View } from "react-native";
 import { Button, Icon, T, type IconName } from "../ui/kit";
 import { useColor } from "../ui/theme";
 import { OfflineBar } from "../ui/OfflineBar";
-import { TransactionSheet } from "../ui/TransactionSheet";
+import { CommandSheet, type Place } from "../ui/CommandSheet";
+import { QuickAdd, type QuickAction } from "../ui/QuickAdd";
+import { TransactionSheet, type EntryStart } from "../ui/TransactionSheet";
 import { HomeScreen } from "./HomeScreen";
 import { MoneyScreen } from "./MoneyScreen";
 import { SetupScreen } from "./SetupScreen";
@@ -13,11 +15,15 @@ import { SettingsScreen } from "./SettingsScreen";
 import { TasksScreen } from "./TasksScreen";
 
 type Tab = "home" | "money" | "tasks" | "settings";
+interface First { n: number; money?: ComponentProps<typeof MoneyScreen>["first"]; tasks?: ComponentProps<typeof TasksScreen>["first"] }
 
 /** The screens and the dock: Home, Money, add, Tasks, Settings. */
 export function MainScreen() {
   const [tab, setTab] = useState<Tab>("home");
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState<EntryStart | null>(null);
+  const [fan, setFan] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const [first, setFirst] = useState<First>({ n: 0 }); // where a page starts when something else opened it
   const [setup, setSetup] = useState(false);
   const [started, setStarted] = useState(false); // the setup stays in the background, so "Finish later" keeps the answers
   const [draft, setDraft] = useState<BudgetForm | null>(null); // budget edits outlive the Settings tab
@@ -32,8 +38,21 @@ export function MainScreen() {
     return () => sub.remove();
   }, [tab, setup]);
 
+  const go = (to: Tab, then: Omit<First, "n"> = {}) => { setFan(false); setSearching(false); setFirst((f) => ({ n: f.n + 1, ...then })); setTab(to); };
+  const quick = (a: QuickAction) => {
+    if (a === "task") go("tasks", { tasks: { add: {} } });
+    else if (a === "note") go("tasks", { tasks: { part: "notes", newNote: true } });
+    else if (a === "sms") go("money", { money: { part: "review" } });
+    else { setFan(false); setAdding({ type: a }); }
+  };
+  const place = (p: Place) => {
+    if (p === "review" || p === "categories" || p === "insights") go("money", { money: { part: p } });
+    else if (p === "board" || p === "calendar" || p === "notes") go("tasks", { tasks: { part: p } });
+    else go(p);
+  };
+
   const item = (name: Tab & IconName, label: string) => (
-    <Pressable accessibilityRole="tab" accessibilityState={{ selected: tab === name }} onPress={() => setTab(name)} className={`h-[54px] flex-1 items-center justify-center rounded-full ${tab === name ? "bg-primary/15" : ""}`}>
+    <Pressable accessibilityRole="tab" accessibilityState={{ selected: tab === name }} onPress={() => go(name)} className={`h-[54px] flex-1 items-center justify-center rounded-full ${tab === name ? "bg-primary/15" : ""}`}>
       <Icon name={name} color={color(tab === name ? "text" : "muted")} />
       <T font="semibold" className={`text-[11px] ${tab === name ? "text-text" : "text-muted"}`}>{label}</T>
     </Pressable>
@@ -47,20 +66,22 @@ export function MainScreen() {
       <OfflineBar zone={b?.timezone ?? "Asia/Kolkata"} currency={b?.currency ?? "INR"} />
       {started && b?.health === "unconfigured" && <View style={{ flex: 1, display: setup ? "flex" : "none" }}><SetupScreen b={b} onClose={() => { setSetup(false); setTab("home"); }} /></View>}
       {!(setup && b?.health === "unconfigured") && <>
-      {tab === "home" ? <HomeScreen onAdd={() => setAdding(true)} onSeeAll={() => setTab("money")} onTasks={() => setTab("tasks")} onSetup={() => { setStarted(true); setSetup(true); }} />
+      {tab === "home" ? <HomeScreen onSearch={() => setSearching(true)} onAdd={() => setAdding({})} onSeeAll={() => setTab("money")} onTasks={() => setTab("tasks")} onSetup={() => { setStarted(true); setSetup(true); }} />
         : tab === "settings" ? <SettingsScreen b={b} draft={draft} setDraft={setDraft} />
-        : !b ? needsBudget : tab === "money" ? <MoneyScreen b={b} /> : <TasksScreen b={b} />}
+        : !b ? needsBudget : tab === "money" ? <MoneyScreen key={first.n} b={b} first={first.money} /> : <TasksScreen key={first.n} b={b} first={first.tasks} />}
       <View className="absolute inset-x-4 bottom-4 h-[68px] flex-row items-center gap-s1 rounded-full border border-border bg-surface1 px-s2">
         {item("home", "Home")}
         {item("money", "Money")}
-        <Pressable accessibilityRole="button" accessibilityLabel="Add transaction" disabled={!b} onPress={() => setAdding(true)} className="-mt-7 h-[60px] w-[60px] items-center justify-center rounded-full border-4 border-bg bg-primary active:opacity-80 disabled:opacity-60">
+        <Pressable accessibilityRole="button" accessibilityLabel="Add" accessibilityHint="Opens five things to add. Hold for an expense." disabled={!b} onPress={() => setFan(true)} onLongPress={() => setAdding({})} className="-mt-7 h-[60px] w-[60px] items-center justify-center rounded-full border-4 border-bg bg-primary active:opacity-80 disabled:opacity-60">
           <Icon name="plus" color={color("primaryOn")} size={26} />
         </Pressable>
         {item("tasks", "Tasks")}
         {item("settings", "Settings")}
       </View>
       </>}
-      {adding && b && <TransactionSheet b={b} onClose={() => setAdding(false)} />}
+      {fan && <QuickAdd onPick={quick} onClose={() => setFan(false)} />}
+      {searching && b && <CommandSheet b={b} onClose={() => setSearching(false)} onPlace={place} onExpense={(d) => { setSearching(false); setAdding(d); }} onTask={(title) => go("tasks", { tasks: { add: { title } } })} onOpen={(t) => go("money", { money: { open: t } })} />}
+      {adding && b && <TransactionSheet b={b} start={adding} onClose={() => setAdding(null)} />}
     </View>
   );
 }

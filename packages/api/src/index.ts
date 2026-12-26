@@ -17,3 +17,4 @@ export * from "./queries/receipts";
 export * from "./queries/recurring";
 export * from "./report";
 export type { PhoneFile } from "./queries/files";
+export * from "./year";

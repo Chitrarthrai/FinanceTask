@@ -1,12 +1,15 @@
 import { useState } from "react";
 import { useCategories, useDeleteTransaction, useRestoreTransaction, useTransactions, useWaiting, type BudgetData, type Transaction } from "@financetask/api";
-import { dayTitle, errorText, formatMoney, groupByDay, monthName, monthTitle, shiftMonth } from "@financetask/core";
+import { clock, dayTitle, errorText, formatMoney, fromMinor, groupByDay, paymentLabel, toCsv, monthName, monthTitle, shiftMonth } from "@financetask/core";
 import { FlatList, ScrollView, View } from "react-native";
 import { isWaiting, putAside, takeBack } from "../lib/offline";
 import { LeftToday } from "../ui/LeftToday";
 import { Swipe } from "../ui/Swipe";
 import { Button, Card, Choice, Field, IconButton, Loaded, T } from "../ui/kit";
 import { CategoriesPart } from "../ui/CategoriesPart";
+import { YearPart } from "../ui/YearPart";
+import { ShareButtons } from "../ui/ShareButtons";
+import { shareCsv } from "../lib/share";
 import { InsightsPart } from "../ui/InsightsPart";
 import { ReviewPart } from "../ui/ReviewPart";
 import { UndoBar, useUndoBar } from "../ui/UndoBar";
@@ -15,17 +18,20 @@ import { TransactionSheet } from "../ui/TransactionSheet";
 
 const SOURCES = { manual: "Added by hand", shared_sms: "Shared SMS", recurring: "Repeats", ai: "AI" } as const;
 
-export function MoneyScreen({ b }: { b: BudgetData }) {
+type Part = "list" | "review" | "categories" | "insights";
+/** `first`: where the + button or a search sent you. */
+export function MoneyScreen({ b, first }: { b: BudgetData; first?: { part?: Part; open?: Transaction } }) {
   const thisMonth = b.today.slice(0, 7);
-  const [month, setMonth] = useState(thisMonth);
+  const [month, setMonth] = useState(first?.open?.localDate.slice(0, 7) ?? thisMonth);
   const list = useTransactions(month);
   const categories = useCategories();
   const remove = useDeleteTransaction();
   const restore = useRestoreTransaction();
-  const [editing, setEditing] = useState<Transaction | null>(null);
+  const [editing, setEditing] = useState<Transaction | null>(first?.open ?? null);
+  const [yearly, setYearly] = useState(false);
   const [search, setSearch] = useState("");
   const [type, setType] = useState<"all" | Transaction["type"]>("all");
-  const [part, setPart] = useState<"list" | "review" | "categories" | "insights">("list");
+  const [part, setPart] = useState<Part>(first?.part ?? "list");
   const [more, setMore] = useState(false);
   const [category, setCategory] = useState("");
   const [source, setSource] = useState<"" | Transaction["source"]>("");
@@ -51,7 +57,8 @@ export function MoneyScreen({ b }: { b: BudgetData }) {
           <T font="display" accessibilityRole="header" className="text-h2 text-text">Money</T>
         </View>
         <Choice options={[{ value: "list", label: "Transactions" }, { value: "review", label: waiting ? `Review · ${waiting}` : "Review" }, { value: "categories", label: "Categories" }, { value: "insights", label: "Analytics" }]} value={part} onChange={setPart} />
-        {part !== "review" && <>
+        {part === "insights" && <Choice options={[{ value: "month", label: "Month" }, { value: "year", label: "Year" }]} value={yearly ? "year" : "month"} onChange={(v) => setYearly(v === "year")} />}
+        {part !== "review" && !(part === "insights" && yearly) && <>
         <View className="flex-row items-center justify-between rounded-full border border-border bg-surface1/80">
           <IconButton icon="back" label="Previous month" onPress={() => setMonth(shiftMonth(month, -1))} />
           <T font="semibold" accessibilityLiveRegion="polite">{monthTitle(month)}</T>
@@ -79,13 +86,17 @@ export function MoneyScreen({ b }: { b: BudgetData }) {
         </>}
         {remove.isError && <T accessibilityRole="alert" className="text-small text-danger">{`Couldn't delete it. ${errorText(remove.error, "Try again.")}`}</T>}
       </View>
-      {part === "insights" ? <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 150 }}><InsightsPart key={month} b={b} month={month} /></ScrollView> : part === "categories" ? <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 150 }}><CategoriesPart b={b} month={month} /></ScrollView> : part === "review" ? <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: 150 }}><ReviewPart b={b} onUndo={undo.offer} /></ScrollView> : <Loaded query={list} what="your transactions">
+      {part === "insights" ? <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 150 }}>{yearly ? <YearPart b={b} /> : <InsightsPart key={month} b={b} month={month} />}</ScrollView> : part === "categories" ? <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 150 }}><CategoriesPart b={b} month={month} /></ScrollView> : part === "review" ? <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: 150 }}><ReviewPart b={b} onUndo={undo.offer} /></ScrollView> : <Loaded query={list} what="your transactions">
         {(data) => (
           <FlatList
             data={groupByDay(data.filter(matches))}
             keyExtractor={(d) => d.date}
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={{ padding: 16, paddingBottom: 130, gap: 12 }}
+            ListFooterComponent={data.some(matches) ? <ShareButtons csv={() => shareCsv(`financetask-${month}`, toCsv(data.filter(matches).map((t) => ({
+              date: t.localDate, time: clock(t.occurredAt, b.timezone), type: t.type, title: t.title, category: categories.data?.find((c) => c.id === t.categoryId)?.name ?? "", amount: fromMinor(t.amount),
+              currency: b.currency, paid_with: paymentLabel(t.paymentMethod) ?? "", source: SOURCES[t.source], notes: t.notes ?? "",
+            }))))} /> : null}
             ListEmptyComponent={<T className="py-s6 text-center text-text2">{text || type !== "all" || narrowed ? `Nothing in ${monthTitle(month)} matches.` : `Nothing in ${monthTitle(month)} yet. Tap + to add one.`}</T>}
             renderItem={({ item: d }) => (
               <Card className="py-s3">

@@ -15,7 +15,8 @@ export type ReviewStart = Pick<Transaction, "id" | "type" | "title" | "categoryI
 interface ReviewOf { start: ReviewStart; waiting: boolean; approve: (input: TransactionInput) => Promise<void>; reject: () => Promise<void>; error: string | null }
 
 /** Add, edit or review a transaction. Mount it to open it. */
-export function TransactionSheet({ editing, review, b, onClose, onDelete }: { editing?: Transaction; review?: ReviewOf; b: Pick<BudgetData, "timezone" | "currency">; onClose: () => void; onDelete?: (t: Transaction) => void }) {
+export interface EntryStart { type?: "expense" | "income"; amount?: number; title?: string; date?: string }
+export function TransactionSheet({ editing, review, start, b, onClose, onDelete }: { editing?: Transaction; /** What a new one begins with. */ start?: EntryStart; review?: ReviewOf; b: Pick<BudgetData, "timezone" | "currency">; onClose: () => void; onDelete?: (t: Transaction) => void }) {
   const zone = b.timezone;
   const from = review?.start ?? editing;
   const [id] = useState(newId);
@@ -28,11 +29,11 @@ export function TransactionSheet({ editing, review, b, onClose, onDelete }: { ed
   const openedDate = toLocalDate(opened, zone);
   const today = toLocalDate(new Date(), zone);
 
-  const [type, setType] = useState(from?.type ?? "expense");
-  const [amount, setAmount] = useState(from?.amount ? String(fromMinor(from.amount)) : "");
-  const [title, setTitle] = useState(from?.title ?? "");
+  const [type, setType] = useState(from?.type ?? start?.type ?? "expense");
+  const [amount, setAmount] = useState(() => { const m = from?.amount ?? start?.amount; return m ? String(fromMinor(m)) : ""; });
+  const [title, setTitle] = useState(from?.title ?? start?.title ?? "");
   const [category, setCategory] = useState(from?.categoryId ?? NONE);
-  const [date, setDate] = useState(openedDate);
+  const [date, setDate] = useState(start?.date ?? openedDate);
   const openedTime = toLocalTime(opened, zone);
   const [time, setTime] = useState(openedTime);
   const occurredAt = date === openedDate && time === openedTime ? opened.toISOString() : fromLocalDateTime(date, time, zone);

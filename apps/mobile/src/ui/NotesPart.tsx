@@ -8,11 +8,13 @@ import { Button, Card, Choice, Field, IconButton, Loaded, T } from "./kit";
 
 const nameOf = (n: Pick<Note, "title" | "body">) => n.title.trim() || n.body.trim().split("\n")[0] || "Untitled";
 
-export function NotesPart({ zone, today, onUndo }: { zone: string; today: LocalDate; onUndo: (text: string, run: () => Promise<unknown>) => void }) {
+const blank = (): Note => ({ id: newId(), title: "", body: "", pinned: false, taskId: null, updatedAt: "" });
+
+export function NotesPart({ zone, today, onUndo, startNew }: { startNew?: boolean; zone: string; today: LocalDate; onUndo: (text: string, run: () => Promise<unknown>) => void }) {
   const notes = useNotes();
   const remove = useDeleteNote();
   const [search, setSearch] = useState("");
-  const [open, setOpen] = useState<Note | null>(null);
+  const [open, setOpen] = useState<Note | null>(() => (startNew ? blank() : null));
   const unsent = useOffline().waiting;
   const q = search.trim().toLowerCase();
   const when = (iso: string) => { const day = toLocalDate(new Date(iso), zone); return day === today ? clock(iso, zone) : shortDate(day); };
@@ -26,7 +28,7 @@ export function NotesPart({ zone, today, onUndo }: { zone: string; today: LocalD
   };
   return (
     <View className="gap-s3">
-      <Button label="+ New note" onPress={() => setOpen({ id: newId(), title: "", body: "", pinned: false, taskId: null, updatedAt: "" })} />
+      <Button label="+ New note" onPress={() => setOpen(blank())} />
       <Loaded query={notes} what="your notes">
         {(all) => {
           const list = all.filter((n) => !q || `${n.title}\n${n.body}`.toLowerCase().includes(q));

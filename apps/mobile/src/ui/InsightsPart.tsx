@@ -1,7 +1,9 @@
-import { pocketSpendByCategory, reportLines, topShop, useBudget, useCategories, useTransactions, type BudgetData } from "@financetask/api";
-import { compareSpending, daysUnderBudget, formatMoneyShort, insights, monthName, monthRange, settingsOn, shiftMonth } from "@financetask/core";
+import { pocketSpendByCategory, reportLines, topShop, useBudget, useCategories, useProfile, useTransactions, type BudgetData } from "@financetask/api";
+import { compareSpending, daysUnderBudget, formatMoneyShort, fromMinor, insights, monthName, monthRange, monthTitle, settingsOn, shiftMonth, toCsv } from "@financetask/core";
 import { View } from "react-native";
+import { reportHtml, shareCsv, sharePdf } from "../lib/share";
 import { Card, Loaded, T } from "./kit";
+import { ShareButtons } from "./ShareButtons";
 import { useCategoryColor } from "./theme";
 
 const TONE = { warn: "text-warning", good: "text-success", plain: "text-text" };
@@ -12,6 +14,7 @@ export function InsightsPart({ b: now, month }: { b: BudgetData; month: string }
   const closed = useBudget(past ? monthRange(month).end : undefined);
   const list = useTransactions(month), last = useTransactions(prev), categories = useCategories();
   const color = useCategoryColor();
+  const person = useProfile().data?.fullName?.trim() || null;
   const b = past ? closed.data : now;
   const query = {
     data: b && list.data && categories.data ? { b, list: list.data, cats: categories.data } : undefined,
@@ -74,6 +77,13 @@ export function InsightsPart({ b: now, month }: { b: BudgetData; month: string }
               ))}
               {budgeted && settingsOn(b.plan, day).fixed.length === 0 && <T className="pt-s2 text-caption text-text2">No fixed costs in this budget.</T>}
             </Card>
+            <ShareButtons
+              pdf={() => sharePdf(`financetask-report-${month}`, reportHtml(`${monthTitle(month)}${past ? "" : " so far"}`, person, tiles.map(([k, v]) => [k, v]), [
+                { title: "Plan and what was logged", head: ["", "Planned", "Logged", "Difference"], rows: reportLines(b, cats, list, past).map((l) => [l.name, l.planned === null ? "—" : money(l.planned), l.actual === null ? "—" : money(l.actual), l.diff]) },
+                { title: "Pocket money by category", head: ["Category", "Spent"], rows: rows.map((r) => [r.name, money(r.amount)]) },
+              ]))}
+              csv={() => shareCsv(`financetask-report-${month}`, toCsv(reportLines(b, cats, list, past).map((l) => ({ line: l.name, currency: b.currency, planned: l.planned === null ? "" : fromMinor(l.planned), logged: l.actual === null ? "" : fromMinor(l.actual) }))))}
+            />
           </View>
         );
       }}

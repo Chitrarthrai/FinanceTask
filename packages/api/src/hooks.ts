@@ -16,6 +16,7 @@ import {
   type BudgetSettings,
   type BudgetSettingsInput,
   type BudgetVersion,
+  type CategoryInput,
   type CurrencyCode,
   type Frequency,
   type LocalDate,
@@ -32,6 +33,7 @@ import { saveProfile, type ProfileInput } from "./queries/account";
 import { replaceReceipt } from "./queries/receipts";
 import { listRepeats, startRepeat, stopRepeat, type Repeat } from "./queries/recurring";
 import { createTask, listTasks, listTasksDue, markNotDone, setTaskDeleted, updateTask, type TaskPatch } from "./queries/tasks";
+import { countInCategory, createCategory, deleteCategory, updateCategory, type AfterDelete } from "./queries/categories";
 import { completeTask, fetchProfile, listCategories, listOpenTasks } from "./queries/home";
 import {
   createTransaction,
@@ -180,6 +182,39 @@ export function useSetRepeat() {
 export function useCategories(): UseQueryResult<Category[]> {
   const client = useApiClient();
   return useQuery({ queryKey: ["categories"], queryFn: () => listCategories(client) });
+}
+
+/** Adds a category, or saves one that exists. A new group or limit changes the budget too. */
+export function useSaveCategory() {
+  const client = useApiClient();
+  const qc = useQueryClient();
+  return useMutation<Category, Error, { id?: string; input: CategoryInput }>({
+    mutationFn: async ({ id, input }) => (id ? updateCategory(client, id, input) : createCategory(client, await currentUserId(client), input)),
+    onSuccess: (saved) => {
+      qc.setQueryData<Category[]>(["categories"], (list) => list && [...list.filter((c) => c.id !== saved.id), saved].sort((a, b) => a.name.localeCompare(b.name)));
+      void qc.invalidateQueries({ queryKey: ["categories"] });
+      void qc.invalidateQueries({ queryKey: ["budget"] });
+    },
+  });
+}
+
+/** How many transactions of any month are in it; `null` doesn't ask. */
+export function useCategoryCount(id: string | null): UseQueryResult<number> {
+  const client = useApiClient();
+  return useQuery({ queryKey: ["transactions", "count", id], queryFn: () => countInCategory(client, id!), enabled: id !== null, staleTime: 0 });
+}
+
+export function useDeleteCategory() {
+  const client = useApiClient();
+  const qc = useQueryClient();
+  return useMutation<number, Error, { id: string; then: AfterDelete }>({
+    mutationFn: ({ id, then }) => deleteCategory(client, id, then),
+    onSuccess: (_, { id }) => {
+      qc.setQueryData<Category[]>(["categories"], (list) => list?.filter((c) => c.id !== id));
+      // Not awaited: the deletion is done, however slow the lists are to follow.
+      for (const key of ["categories", "transactions", "budget", "tasks", "repeats"]) void qc.invalidateQueries({ queryKey: [key] });
+    },
+  });
 }
 
 export function useOpenTasks(limit: number): UseQueryResult<Task[]> {

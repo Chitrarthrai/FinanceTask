@@ -14,6 +14,7 @@ import { AddLine, type Start } from "../ui/AddLine";
 import type { Draft, EntryType } from "../ui/entry";
 import { DemoBanner, OffInDemo, useDemo } from "../ui/Demo";
 import { Icon } from "../ui/Icon";
+import { monthIn, MonthNav } from "../ui/MonthNav";
 import { Notice } from "../ui/Notice";
 import { PickSelect } from "../ui/Pick";
 import { ReceiptViewer } from "../ui/Receipt";
@@ -37,8 +38,7 @@ export function Transactions() {
   const asked = params.get("month");
   const b = budget.data;
   const thisMonth = b?.today.slice(0, 7) ?? new Date().toISOString().slice(0, 7);
-  // There is nothing to see in a month that hasn't started.
-  const month = asked && /^\d{4}-(0[1-9]|1[0-2])$/.test(asked) && asked < thisMonth ? asked : thisMonth;
+  const month = monthIn(asked, thisMonth);
   const past = month < thisMonth;
   const lastDay = monthRange(month).end;
   const closed = useBudget(past ? lastDay : undefined);
@@ -188,14 +188,7 @@ export function Transactions() {
     <Shell kicker={wide ? "Money" : undefined} title={wide ? "Transactions" : "Money"} actions={!wide && exportButton} onAdd={() => setAdding({})} onNew={(t) => setStart({ type: t })}>
       <DemoBanner />
       <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2">
-        <nav aria-label="Month" className="glass flex h-[52px] items-center gap-1 p-1 max-lg:w-full max-lg:justify-between" style={{ borderRadius: 999 }}>
-          <button type="button" className="round" aria-label={`Previous month, ${monthTitle(shiftMonth(month, -1))}`} onClick={() => go(shiftMonth(month, -1))}><Icon name="back" /></button>
-          <span className="flex items-center justify-center gap-2 px-1 lg:min-w-[190px]" aria-live="polite">
-            <b className="font-display text-[16px] font-semibold">{monthTitle(month)}</b>
-            {past ? <span className="tag border border-(--past)" style={{ "--tone": "var(--past)" } as React.CSSProperties}>Past</span> : <span className="tag" style={{ "--tone": "var(--color-success)" } as React.CSSProperties}>● Now</span>}
-          </span>
-          {past ? <button type="button" className="round" aria-label={`Next month, ${monthTitle(shiftMonth(month, 1))}`} onClick={() => go(shiftMonth(month, 1))}><Icon name="next" /></button> : wide ? <span className="pl-1.5 pr-3.5 text-caption text-text2">Latest month</span> : <span className="w-11" />}
-        </nav>
+        <MonthNav month={month} thisMonth={thisMonth} onGo={go} />
         {past && <button type="button" className="btn min-h-11! max-lg:w-full" onClick={() => go(thisMonth)}><Icon name="undo" />Back to {monthName(thisMonth)} · now</button>}
         {wide && <span className="flex items-center gap-1.5 text-caption text-text2"><kbd className="kbd h-6!">[</kbd><kbd className="kbd h-6!">]</kbd>change month{past && <><kbd className="kbd h-6!">T</kbd>back to now</>}</span>}
         {m && pocket !== undefined && list.data && (

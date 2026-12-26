@@ -199,6 +199,33 @@ export interface Profile {
   email: string | null;
 }
 
+export interface CategoryUse {
+  category: Category;
+  /** The group it was in on that day. */
+  kind: CategoryKind;
+  spent: Minor;
+  count: number;
+  /** Its limit, or for a bill what the budget holds back for it. */
+  planned: Minor | null;
+  /** The budget's costs that are paid from it. */
+  lines: BudgetLine[];
+  payments: { localDate: LocalDate; amount: Minor }[];
+}
+
+/** What went through every category in one month, as it stood on `day`. For income categories, what came in. */
+export function categoryUse(categories: Category[], transactions: Transaction[], budget: Pick<BudgetSettings, "fixed" | "variable">, day: LocalDate): CategoryUse[] {
+  const costs = [...budget.fixed, ...budget.variable].map((line) => ({ line, id: lineCategory(line, categories)?.id }));
+  return categories.map((category) => {
+    const kind = kindOn(category, day);
+    const payments = transactions.filter((t) => t.categoryId === category.id && t.reviewStatus === "approved" && (t.type === "income") === (kind === "income")).map((t) => ({ localDate: t.localDate, amount: t.amount }));
+    const spent = payments.reduce((s, p) => s + p.amount, 0);
+    const lines = kind === "fixed" || kind === "variable" ? costs.filter((c) => c.id === category.id).map((c) => c.line) : [];
+    // A yearly cost is held back a month at a time, until the month it is paid in full.
+    const held = lines.reduce((s, l) => s + (l.yearly !== undefined && spent > 0 ? l.yearly : l.amount), 0);
+    return { category, kind, spent, count: payments.length, planned: lines.length ? held : kind === "income" ? null : category.monthlyLimit, lines, payments };
+  });
+}
+
 export interface CategorySpend {
   id: string | null;
   name: string;

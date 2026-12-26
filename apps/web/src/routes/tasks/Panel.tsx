@@ -1,22 +1,15 @@
 import { useCategories, useCreateTask, type Task, type TaskPatch } from "@financetask/api";
 import { addDays, dueParts, errorText, toDue, weekdayDate, type TaskInput } from "@financetask/core";
-import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { useTaskEdits } from "../../lib/taskEdits";
 import { Icon } from "../../ui/Icon";
+import { PanelFrame } from "../../ui/PanelFrame";
 import { PRIORITIES, PRIORITY_NAME, REPEATS, type Status, type Zone } from "./parts";
 
 export type TaskDraft = { title?: string; date?: string };
 type Values = { title: string; description: string; date: string; time: string; priority: Task["priority"]; status: "todo" | "in_progress"; repeat: Task["repeat"]; categoryId: string | null; tags: string[] };
 const fresh = (d: TaskDraft = {}): Values => ({ title: d.title ?? "", description: "", date: d.date ?? "", time: "", priority: "medium", status: "todo", repeat: "none", categoryId: null, tags: [] });
 const LONGEST = { title: 200, description: 2000, tag: 30, tags: 10 };
-
-/** Beside the page on desktop, a sheet from below on phones. */
-function Frame({ inline, label, onClose, children }: { inline: boolean; label: string; onClose: () => void; children: ReactNode }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => { if (!inline) dialog.current?.showModal(); }, [inline]);
-  return inline ? <aside className="panel glass-raised" aria-label={label}>{children}</aside>
-    : <dialog ref={dialog} aria-label={label} className="panel glass-overlay" onCancel={(e) => { e.preventDefault(); onClose(); }} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>{children}</dialog>;
-}
 
 /** Adds a task, or edits one. Edits save as you type; an empty title waits until there is one. */
 export function TaskPanel({ task, draft, inline, zone, onClose, onAdded, onDelete, onMove }: {
@@ -80,7 +73,7 @@ export function TaskPanel({ task, draft, inline, zone, onClose, onAdded, onDelet
   const quick = [["Today", zone.today], ["Tomorrow", addDays(zone.today, 1)]] as const;
 
   return (
-    <Frame inline={inline} label={task ? "Edit task" : "New task"} onClose={close}>
+    <PanelFrame inline={inline} label={task ? "Edit task" : "New task"} onClose={close}>
       <form onSubmit={(e) => void submit(e)} onKeyDown={onKeyDown} noValidate className="flex flex-col gap-3.5">
         <div className="flex min-h-8 items-center gap-2">
           <h2 className="mr-auto font-semibold">{task ? "Edit task" : "New task"}</h2>
@@ -133,6 +126,6 @@ export function TaskPanel({ task, draft, inline, zone, onClose, onAdded, onDelet
         )}
         {adding && inline && <p role="status" className="text-caption text-text2">{added ? `✓ Added “${added}”${v.date ? `. The next one is for ${weekdayDate(v.date)} too` : ""}.` : "Enter adds, and keeps this open for the next one. Esc closes."}</p>}
       </form>
-    </Frame>
+    </PanelFrame>
   );
 }

@@ -84,10 +84,10 @@ export const BudgetSettingsInputSchema = z.object({
 export type BudgetSettingsInput = z.infer<typeof BudgetSettingsInputSchema>;
 
 export const CategoryInputSchema = z.object({
-  name: z.string().min(1).max(40),
+  name: z.string().trim().min(1).max(40),
   kind: z.enum(["fixed", "variable", "pocket", "income"]),
   color: z.string().regex(/^#[0-9a-f]{6}$/i),
-  icon: z.string().optional(),
+  icon: z.string().nullish(),
   monthlyLimit: nonNegMinor.nullable(),
 });
 export type CategoryInput = z.infer<typeof CategoryInputSchema>;

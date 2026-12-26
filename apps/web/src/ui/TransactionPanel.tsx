@@ -51,7 +51,7 @@ export function TransactionPanel({ editing, draft, kept, inline, defaultDate, cu
     amount: editing ? fromMinor(editing.amount).toFixed(2) : draft ? fromMinor(draft.amount).toFixed(2) : "",
     title: editing?.title ?? draft?.title ?? "",
     categoryId: editing ? editing.categoryId : undefined,
-    date: editing ? toLocalDate(at, timeZone) : (defaultDate ?? toLocalDate(at, timeZone)),
+    date: editing ? toLocalDate(at, timeZone) : (draft?.date ?? defaultDate ?? toLocalDate(at, timeZone)),
     time: toLocalTime(at, timeZone),
     method: editing ? (editing.paymentMethod ?? "") : "upi",
     notes: editing?.notes ?? "",

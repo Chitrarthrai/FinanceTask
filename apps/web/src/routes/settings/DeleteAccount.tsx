@@ -1,13 +1,12 @@
-import { deleteAccount, exportRows, signOut, useApiClient, type Profile } from "@financetask/api";
+import { deleteAccount, signOut, useApiClient, type Profile } from "@financetask/api";
 import { errorText } from "@financetask/core";
 import { useEffect, useId, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { accountGone, markAccountGone } from "../../lib/accountGone";
-import { download, toCsv } from "../../lib/csv";
+import { EVERYTHING, exportFiles } from "../../lib/exporting";
 import { EntryCard, EntryFrame } from "../../ui/EntryFrame";
 import { Failure, Head, panel, Saved, toned } from "./parts";
 
-const TABLES = ["transactions", "tasks", "notes"] as const;
 const WORD = "DELETE";
 
 /** Three steps: what goes, the typed word, and one last question. */
@@ -41,9 +40,8 @@ export function DeleteAccount({ p }: { p: Profile }) {
   const exportAll = async () => {
     setAt("export"); setError(null); setSaved(null);
     try {
-      const rows = await Promise.all(TABLES.map((t) => exportRows(client, t)));
-      TABLES.forEach((t, i) => { if (rows[i].length) download(`financetask-${t}.csv`, toCsv(rows[i])); });
-      setSaved(rows.some((r) => r.length) ? "Downloaded" : "There is nothing to download");
+      const files = await exportFiles(client, EVERYTHING, p.timezone);
+      setSaved(files.length ? "Downloaded" : "There is nothing to download");
     } catch (e) { setError(`Nothing was downloaded. ${errorText(e, "Try again.")}`); } finally { setAt(null); }
   };
   const remove = async () => {
@@ -75,7 +73,7 @@ export function DeleteAccount({ p }: { p: Profile }) {
           </div>
           <div className={`${panel} border-border`}>
             <b className="text-small font-semibold">Download your data first</b>
-            <p className="text-small text-text2">Your transactions, tasks and notes as CSV files. Receipt pictures aren't in them: open the ones you want to keep and download them first.</p>
+            <p className="text-small text-text2">Everything you typed, as CSV files: transactions, tasks, notes, categories, repeats, budget, report notes and UPI names. Receipt pictures aren't in them: open the ones you want to keep and download them first.</p>
             <button type="button" className="btn btn-outline min-h-11! self-start" disabled={at !== null} onClick={() => void exportAll()}>{at === "export" ? "Downloading…" : "Download everything"}</button>
             <Saved show={saved !== null}>{saved ?? ""}</Saved>
           </div>

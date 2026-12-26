@@ -24,6 +24,6 @@ describe("money", () => {
   it("formatMoney", () => {
     expect(formatMoney(83636, "INR")).toBe("₹836.36");
     expect(formatMoney(8500000, "INR")).toBe("₹85,000.00");
-    expect(formatMoney(-83636, "INR")).toMatch(/^-₹836\.36$/);
+    expect(formatMoney(-83636, "INR")).toMatch(/^−₹836\.36$/);
   });
 });

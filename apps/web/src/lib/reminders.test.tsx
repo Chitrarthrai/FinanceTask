@@ -95,10 +95,10 @@ it("a limit reached now comes up; one from before only waits in the bell", () =>
   show();
   expect(card()).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Notifications, 1 new" }));
-  expect(screen.getByText("Food is over its limit")).toBeTruthy();
+  expect(screen.getByText("Food went over its limit")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Mark all read" }));
   expect(read).toHaveBeenCalledWith(["l"]);
   api.useAlerts.mockReturnValue({ data: [alert({ id: "n", name: "Fun", level: 80, spent: 500000 }), alert({ read: true })] });
   wait(15_000);
-  expect(card()?.textContent).toMatch(/Fun is at 83% of its limit/);
+  expect(card()?.textContent).toMatch(/Fun passed 80% of its limit/);
 });

@@ -28,7 +28,7 @@ const SOURCES: Record<Transaction["source"], string> = { manual: "Added by hand"
 const EVERY = { none: undefined, daily: "Daily", weekly: "Weekly", monthly: "Monthly", yearly: "Yearly" } as const;
 const TYPES = [["all", "All"], ["expense", "Expenses"], ["income", "Income"]] as const;
 
-interface Filters { search: string; type: "all" | EntryType; category: string; source: string }
+interface Filters { /** Show the matches of every month. */ everywhere?: boolean; search: string; type: "all" | EntryType; category: string; source: string }
 /** The button that was pressed is about to go, so the keyboard carries on from the search. */
 const focusSearch = () => document.getElementById("search")?.focus();
 
@@ -58,6 +58,7 @@ export function Transactions() {
   const [type, setType] = useState<"all" | EntryType>("all");
   const [category, setCategory] = useState(() => params.get("category") ?? "");
   const [source, setSource] = useState("");
+  const [everywhere, setEverywhere] = useState<string | null>(null); // the search that is shown for all months
   const [panel, setPanel] = useState<Transaction | null>(null);
   const [adding, setAdding] = useState<{ draft?: Draft } | null>(null); // the phone sheet
   const [start, setStart] = useState<Start | null>(null); // the desktop add line
@@ -86,7 +87,7 @@ export function Transactions() {
   const restore_ = asks?.restore;
   useEffect(() => {
     if (!restore_) return;
-    setSearch(restore_.search); setType(restore_.type); setCategory(restore_.category); setSource(restore_.source);
+    setSearch(restore_.search); setType(restore_.type); setCategory(restore_.category); setSource(restore_.source); setEverywhere(restore_.everywhere ? restore_.search : null);
   }, [restore_]);
   // A row belongs to the month it was opened in: Back and Forward close it.
   const [inMonth, setInMonth] = useState(month);
@@ -192,6 +193,10 @@ export function Transactions() {
   const categoryName = category === "none" ? "No category" : (byId.get(category)?.name ?? "All");
   const exportButton = demo ? <OffInDemo what="Export" why="It would download the sample data, not yours. With a free account you can export your own months as CSV." className="lg:min-h-12!">Export CSV</OffInDemo> : <button type="button" className="btn btn-outline min-h-11! lg:min-h-12!" disabled={!b || shown.length === 0} onClick={exportCsv}>{wide && <Icon name="download" />}Export CSV</button>;
 
+  // For the matches of all months, which open in the month they belong to.
+  const wanted: TransactionSearch = { text: search.trim(), type: type === "all" ? undefined : type, categoryId: !category ? undefined : category === "none" ? null : category, source: (source || undefined) as Transaction["source"] | undefined };
+  const monthRow = (t: Transaction) => <TransactionRow key={t.id} t={t} category={byId.get(t.categoryId ?? "")} currency={b!.currency} timeZone={b!.timezone} when={`${shortDate(t.localDate)} ${t.localDate.slice(0, 4)}`} onOpen={() => { navigate(pathname + query, { replace: true, state: { restore: { search, type, category, source, everywhere: everywhere === search } satisfies Filters } }); clear(); go(t.localDate.slice(0, 7)); open(t); setSeek(t.id); }} />;
+
   const addLine = roomy && b && (
     <AddLine
       start={start} onStarted={onStarted} categories={categories.data ?? []} past={history} spent={spent} defaultDate={past ? lastDay : undefined}
@@ -219,10 +224,10 @@ export function Transactions() {
         </p>
       )}
 
-      {!wide && addLine}
-      <div className="grid grid-cols-1 items-start gap-5 md:grid-cols-[minmax(0,1fr)_280px] lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_440px]">
-        <section className="flex min-w-0 flex-col gap-3.5 outline-none" aria-label="Transactions" id="transactions" tabIndex={-1}>
-          {wide && addLine}
+      <div className="grid grid-cols-1 items-start gap-5 md:grid-cols-[minmax(0,1fr)_280px] lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_440px] lg:grid-rows-[auto_1fr] lg:[&>.panel]:col-start-2 lg:[&>.panel]:row-span-2 lg:[&>.panel]:row-start-1">
+        {/* One place in the tree for every width, so turning a tablet keeps what was typed. */}
+        {addLine && <div className="min-w-0 md:col-span-2 lg:col-span-1">{addLine}</div>}
+        <section className="flex min-w-0 flex-col gap-3.5 outline-none lg:col-start-1" aria-label="Transactions" id="transactions" tabIndex={-1}>
           <div className="flex flex-wrap items-center gap-2">
             <label className="field flex min-h-12! min-w-[200px] flex-1 items-center gap-2 max-lg:basis-full">
               <span className="text-text2"><Icon name="search" /></span>
@@ -254,8 +259,7 @@ export function Transactions() {
             <LoadingRows key={month} what={`${monthName(month)}'s transactions`} />
           ) : shown.length === 0 ? (
             filtered ? (
-              <NoMatch key={search} search={search.trim()} all={restore_?.search === search} query={{ text: search.trim(), type: type === "all" ? undefined : type, categoryId: !category ? undefined : category === "none" ? null : category, source: (source || undefined) as Transaction["source"] | undefined }}
-                row={(t) => <TransactionRow key={t.id} t={t} category={byId.get(t.categoryId ?? "")} currency={b.currency} timeZone={b.timezone} when={`${shortDate(t.localDate)} ${t.localDate.slice(0, 4)}`} onOpen={() => { navigate(pathname + query, { replace: true, state: { restore: { search, type, category, source } satisfies Filters } }); clear(); go(t.localDate.slice(0, 7)); open(t); setSeek(t.id); }} />}
+              <NoMatch key={search} search={search.trim()} all={restore_?.search === search} query={wanted} row={monthRow}
                 month={month} guess={closestWord(search, all.map((t) => t.title))} onSearch={(text) => { setSearch(text); focusSearch(); }} filters={[
                 ...(category ? [{ name: categoryName, clear: () => { setCategory(""); focusSearch(); } }] : []),
                 ...(type !== "all" ? [{ name: type === "expense" ? "Expenses" : "Income", clear: () => { setType("all"); focusSearch(); } }] : []),
@@ -270,10 +274,13 @@ export function Transactions() {
           ) : (
             <div className="glass px-5 pb-3 pt-3.5">
               <div className="flex justify-between gap-3 text-caption text-text2">
-                <span role="status">{filtered ? `Showing ${shown.length} of ${all.length}` : `Showing all ${all.length}`} · Category: {categoryName} · Source: {SOURCES[source as Transaction["source"]] ?? "All"}</span>
+                <span role="status">{everywhere === search && q ? "All months" : filtered ? `Showing ${shown.length} of ${all.length}` : `Showing all ${all.length}`} · Category: {categoryName} · Source: {SOURCES[source as Transaction["source"]] ?? "All"}</span>
                 {wide && <span className="flex-none">Click a row to edit it here</span>}
               </div>
-              {groupByDay(shown).map((d) => (
+              {q && (
+                <button type="button" aria-pressed={everywhere === search} className="btn btn-text px-0!" onClick={() => setEverywhere(everywhere === search ? null : search)}>{everywhere === search ? `Only ${monthName(month)}` : "Search all months"}</button>
+              )}
+              {everywhere === search && q ? <AllMonths search={search.trim()} query={wanted} row={monthRow} /> : groupByDay(shown).map((d) => (
                 <section key={d.date} aria-label={dayTitle(d.date, b.today)}>
                   <div className="flex items-center justify-between pb-1.5 pt-3.5">
                     <h2 className="text-small font-semibold">{dayTitle(d.date, b.today)}</h2>
@@ -333,7 +340,6 @@ function NoMatch({ search, all, query, row, month, guess, filters, onSearch }: {
   const results = useRef<HTMLDivElement>(null);
   const asked = useRef(false);
   useEffect(() => { if (everywhere && asked.current) results.current?.focus(); }, [everywhere]);
-  const found = useSearchTransactions(everywhere ? query : null);
   return (
     <div role="status" className="glass flex flex-col items-start gap-3 p-[22px] lg:p-9">
       <h2 className="text-h3 font-semibold break-words">{search ? `No transactions match “${search}”${names && ` in ${names}`}` : `No transactions in ${names}`}</h2>
@@ -348,6 +354,22 @@ function NoMatch({ search, all, query, row, month, guess, filters, onSearch }: {
       )}
       {everywhere && (
         <div ref={results} tabIndex={-1} className="w-full outline-none">
+          <AllMonths search={search} query={query} row={row} />
+        </div>
+      )}
+      <div className="flex flex-wrap gap-2">
+        {search && <button type="button" className="btn btn-outline min-h-11!" onClick={() => onSearch("")}>Clear search</button>}
+        {filters.map((f) => <button key={f.name} type="button" className="cp" data-on="true" aria-label={`Remove filter: ${f.name}`} onClick={f.clear}>{f.name}<Icon name="close" size={14} /></button>)}
+      </div>
+    </div>
+  );
+}
+
+/** Matches from every month, newest first. */
+function AllMonths({ search, query, row }: { search: string; query: TransactionSearch; row: (t: Transaction) => ReactNode }) {
+  const found = useSearchTransactions(query);
+  return (
+    <>
           {found.data ? (
             <>
               <p className="text-small font-semibold">{found.data.length === 0 ? "Nothing in any month" : found.data.length === SEARCH_LIMIT ? `The newest ${SEARCH_LIMIT} matches in all months` : `${found.data.length} ${found.data.length === 1 ? "match" : "matches"} in all months`}</p>
@@ -357,13 +379,7 @@ function NoMatch({ search, all, query, row, month, guess, filters, onSearch }: {
           ) : found.isError ? (
             <p role="alert" className="flex flex-wrap items-center gap-2 text-small">Couldn't search the other months. {errorText(found.error, "")}<button type="button" className="btn btn-text" onClick={() => void found.refetch()}>Try again</button></p>
           ) : <LoadingRows what="matches from all months" rows={3} className="" />}
-        </div>
-      )}
-      <div className="flex flex-wrap gap-2">
-        {search && <button type="button" className="btn btn-outline min-h-11!" onClick={() => onSearch("")}>Clear search</button>}
-        {filters.map((f) => <button key={f.name} type="button" className="cp" data-on="true" aria-label={`Remove filter: ${f.name}`} onClick={f.clear}>{f.name}<Icon name="close" size={14} /></button>)}
-      </div>
-    </div>
+    </>
   );
 }
 

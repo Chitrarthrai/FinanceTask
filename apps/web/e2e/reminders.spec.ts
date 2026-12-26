@@ -41,7 +41,7 @@ test("a reminder comes up, waits in the bell, and quiet hours are kept", async (
   await card.getByRole("button", { name: "Dismiss" }).click();
   await page.getByRole("button", { name: "Notifications, 1 new" }).click();
   const list = page.getByRole("dialog", { name: "Notifications" });
-  await expect(list).toContainText("Food is over its limit");
+  await expect(list).toContainText("Food went over its limit");
   await shot(page, "bell-390");
   await page.setViewportSize({ width: 1440, height: 900 });
   await shot(page, "bell");

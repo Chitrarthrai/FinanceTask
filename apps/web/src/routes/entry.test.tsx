@@ -157,6 +157,20 @@ it("the budget is poured step by step, and picked up again where it was left", a
   await waitFor(() => expect(at()).toBe("/"));
   expect(localStorage.getItem("financetask.setup")).toBeNull();
 });
+it("two costs can't share a name, in either list", () => {
+  setup();
+  type("Salary each month", "85000");
+  press("Next · Fixed costs");
+  type("Rent, each month", "22000"); type("Maid, each month", "500");
+  type("Name of cost 2", "rent");
+  press("Next · Changing bills");
+  expect(screen.getByRole("alert").textContent).toBe("You have two costs called “rent”. Rename or remove one.");
+  type("Name of cost 2", "Maid");
+  press("Next · Changing bills");
+  type("Electricity, each month", "900"); type("Name of cost 1", "RENT");
+  press("Next · Set aside");
+  expect(screen.getByRole("alert").textContent).toBe("You have two costs called “RENT”. Rename or remove one.");
+});
 it("on the 1st nothing can have been spent, and a failed save keeps the answers", async () => {
   api.useBudget.mockReturnValue(budget("2026-12-01"));
   save.mockRejectedValue(new Error("Failed to fetch"));

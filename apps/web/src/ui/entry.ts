@@ -1,7 +1,7 @@
 import type { Category, Transaction } from "@financetask/api";
 import { amountAdvice, fromLocalDateTime, isDueDate, nth, parseAmount, shortDate, toLocalDate, toLocalTime, type LocalDate, type TransactionInput } from "@financetask/core";
 
-export interface Draft { amount: number; title: string }
+export interface Draft { amount: number; title: string; date?: LocalDate }
 export type EntryType = Transaction["type"];
 
 export const forType = (categories: Category[], type: EntryType) => categories.filter((c) => (c.kind === "income") === (type === "income"));

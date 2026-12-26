@@ -64,6 +64,12 @@ for (const width of [320, 390, 768, 1024, 1440]) {
     await page.getByRole("link", { name: "Continue · Fixed costs" }).click();
     await page.getByRole("button", { name: "Next · Changing bills" }).click();
     await page.getByLabel("Electricity, each month").fill("2200");
+    await page.goBack();
+    await expect(page.getByLabel("Rent, each month"), "Back goes one step back").toHaveValue("22000");
+    await page.getByRole("button", { name: "Next · Changing bills" }).click();
+    await page.getByRole("button", { name: "Back to Fixed costs" }).click();
+    await page.getByRole("button", { name: "Next · Changing bills" }).click();
+    await expect(page.getByLabel("Electricity, each month")).toHaveValue("2200");
     await page.getByRole("button", { name: "Next · Set aside" }).click();
     await fits("setup4");
     await page.getByRole("button", { name: "Next · Already spent" }).click();

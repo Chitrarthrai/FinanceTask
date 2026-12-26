@@ -529,7 +529,7 @@ describe("Loading, failed, empty and no matches", () => {
     const old = tx({ id: "o", title: "Dentist", localDate: "2026-09-04", occurredAt: "2026-09-04T05:50:00Z" });
     show(<Transactions />);
     fireEvent.change(screen.getByLabelText("Search transactions"), { target: { value: "dentist" } });
-    expect(api.useSearchTransactions).toHaveBeenLastCalledWith(null);
+    expect(screen.queryByText(/in all months/)).toBeNull();
     api.useSearchTransactions.mockReturnValue(ok([old]));
     fireEvent.click(screen.getByRole("button", { name: "Search all months" }));
     expect(api.useSearchTransactions).toHaveBeenLastCalledWith({ text: "dentist", type: undefined, categoryId: undefined, source: undefined });
@@ -538,6 +538,17 @@ describe("Loading, failed, empty and no matches", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Dentist/ }));
     expect(screen.getByText("September 2026")).toBeTruthy();
     expect((screen.getByLabelText("Title") as HTMLInputElement).value).toBe("Dentist");
+  });
+  it("searches every month even when this one has matches, and goes back to the month", () => {
+    api.useTransactions.mockReturnValue(ok([tx({ id: "n", title: "Dentist now" })]));
+    api.useSearchTransactions.mockReturnValue(ok([tx({ id: "n", title: "Dentist now" }), tx({ id: "o", title: "Dentist", localDate: "2026-09-04" })]));
+    show(<Transactions />);
+    fireEvent.change(screen.getByLabelText("Search transactions"), { target: { value: "dentist" } });
+    expect(screen.queryByRole("button", { name: /^Dentist,/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Search all months" }));
+    expect(screen.getByText("2 matches in all months")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Only December" }));
+    expect(screen.queryByText("2 matches in all months")).toBeNull();
   });
   it("Settings waits with shapes, and says what couldn't load", () => {
     const at = () => show(<BudgetDraftProvider><Routes><Route path="/settings/:section?" element={<Settings />} /></Routes></BudgetDraftProvider>, "/settings/budget");

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { ApiError, requestPasswordReset, resendConfirmation, signIn, signUp, useApiClient } from "@financetask/api";
 import { errorText } from "@financetask/core";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { useTitle } from "../lib/useTitle";
 import { keepSignedIn } from "../lib/keepSignedIn";
 import { goodPassword, PASSWORD_HINT } from "../lib/password";
 import { EntryCard, EntryFrame, LegalLinks } from "../ui/EntryFrame";
@@ -27,6 +28,10 @@ function message(e: unknown): string {
 }
 
 const here = () => window.location.origin;
+const SENT = "financetask.sent";
+function readSent(): Sent | null {
+  try { const s = JSON.parse(sessionStorage.getItem(SENT) ?? "null") as Sent | null; return s?.email && s.kind ? s : null; } catch { return null; }
+}
 const LABELS: Record<Mode, [string, string]> = { signin: ["Sign in", "Signing in…"], signup: ["Create account", "Creating…"], forgot: ["Send reset link", "Sending…"], again: ["Send a new link", "Sending…"] };
 const Wrong = ({ children }: { children: React.ReactNode }) => <p role="alert" className="flex items-start gap-1.5 text-caption text-danger"><span className="flex-none"><Icon name="warn" size={16} /></span><span className="wrap-anywhere min-w-0">{children}</span></p>;
 
@@ -46,7 +51,12 @@ export function Login({ demo }: { demo: { email?: string; password?: string } })
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ text: string; code?: string } | null>(null);
   const [tries, setTries] = useState(0);
-  const [sent, setSent] = useState<Sent | null>(null);
+  const [sent, setSent] = useState<Sent | null>(() => (link || params.get("demo") ? null : readSent()));
+  useTitle(mode === "signup" ? "Create account" : "Sign in");
+  // A reload on "Check your inbox" keeps it, in this tab only.
+  useEffect(() => { try { if (sent) sessionStorage.setItem(SENT, JSON.stringify(sent)); else sessionStorage.removeItem(SENT); } catch { /* it lasts as long as the page */ } }, [sent]);
+  // Signed in, here or in another tab: it is of no use any more. A reload doesn't come through here.
+  useEffect(() => () => { try { sessionStorage.removeItem(SENT); } catch { /* nothing was kept */ } }, []);
   const autoStarted = useRef(false);
 
   const run = useCallback(async (action: () => Promise<void>) => {

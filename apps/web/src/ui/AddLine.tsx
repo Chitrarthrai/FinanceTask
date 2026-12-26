@@ -49,7 +49,7 @@ export function AddLine({ start, onStarted, categories, past, spent, defaultDate
     setSeen(start);
     if (start) {
       if (start.type !== type) { setType(start.type); setPicked(undefined); }
-      if (start.draft) { setAmount(fromMinor(start.draft.amount).toFixed(2)); setTitle(start.draft.title); setPicked(undefined); setAdded(""); }
+      if (start.draft) { setAmount(fromMinor(start.draft.amount).toFixed(2)); setTitle(start.draft.title); setPicked(undefined); setDate(start.draft.date); setAdded(""); }
     }
   }
   useEffect(() => {

@@ -39,7 +39,7 @@ export function formatMoney(m: Minor, currency: CurrencyCode, locale = "en-IN"):
     currency,
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-  }).format(fromMinor(m));
+  }).format(fromMinor(m)).replace("-", "−");
 }
 
 /** Like formatMoney but without a trailing `.00`, for supporting text. */

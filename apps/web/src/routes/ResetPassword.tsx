@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { updatePassword, useApiClient, useProfile } from "@financetask/api";
 import { useNavigate } from "react-router-dom";
 import { errorText } from "@financetask/core";
+import { useTitle } from "../lib/useTitle";
 import { Aurora } from "../ui/Shell";
 import { goodPassword, PASSWORD_HINT } from "../lib/password";
 import { NewPassword } from "../ui/NewPassword";
@@ -10,6 +11,8 @@ import { NewPassword } from "../ui/NewPassword";
 export function ResetPassword() {
   const client = useApiClient();
   const navigate = useNavigate();
+  const [done, setDone] = useState(false);
+  useTitle("New password");
   const email = useProfile().data?.email;
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -24,13 +27,23 @@ export function ResetPassword() {
     setError(null);
     try {
       await updatePassword(client, password);
-      navigate("/", { replace: true });
+      setDone(true);
     } catch (err) {
       setError(errorText(err, "Couldn't change the password. Try again."));
       setBusy(false);
     }
   };
 
+  if (done) return (
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center p-4">
+      <Aurora />
+      <section role="status" className="glass-raised flex flex-col gap-4 p-7">
+        <h1 className="font-display text-h2 font-semibold">Password changed</h1>
+        <p className="text-text2">Use the new one the next time you sign in.</p>
+        <button type="button" autoFocus className="btn" onClick={() => void navigate("/", { replace: true })}>Go to Home</button>
+      </section>
+    </main>
+  );
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center p-4">
       <Aurora />

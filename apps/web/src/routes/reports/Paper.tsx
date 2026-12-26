@@ -37,7 +37,7 @@ export function PaperPreview({ children }: { children: ReactNode }) {
 
 const Heading = ({ kind, title, sub, right }: { kind: string; title: string; sub: string; right?: [string, string] }) => (
   <header className="mb-5 flex items-end justify-between gap-6 border-b-2 border-[#1f1b16] pb-3.5">
-    <div className="min-w-0"><p className="font-mono text-[10.5px] tracking-widest">FINANCETASK · {kind}</p><h1>{title}</h1><p className="soft wrap-anywhere">{sub}</p></div>
+    <div className="min-w-0"><p className="font-mono text-[10.5px] tracking-widest">FINANCETASK · {kind}</p><p className="paper-title">{title}</p><p className="soft wrap-anywhere">{sub}</p></div>
     {right && <div className="flex-none text-right"><p className="soft">{right[0]}</p><p className="font-display text-[26px] font-semibold leading-tight">{right[1]}</p></div>}
   </header>
 );

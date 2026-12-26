@@ -1,5 +1,5 @@
 import { statusOf, useAlerts, useProfile, useReadAlerts, useTasks, useUpdateTask, type LimitAlert, type Task } from "@financetask/api";
-import { addDays, clock, dueText, formatMoneyShort, fromLocalDateTime, isQuiet, monthName, MORNING, percentOf, remindersDue, toLocalDate, weekdayDate, type CurrencyCode, type Reminder } from "@financetask/core";
+import { addDays, clock, dueText, errorText, formatMoneyShort, fromLocalDateTime, isQuiet, monthName, MORNING, remindersDue, toLocalDate, weekdayDate, type CurrencyCode, type Reminder } from "@financetask/core";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { ReminderCard } from "../ui/ReminderCard";
@@ -25,7 +25,7 @@ interface Bell { items: BellItem[]; unread: number; readAll: () => void; failed:
 const Context = createContext<Bell>({ items: [], unread: 0, readAll: () => {}, failed: false });
 export const useBell = () => useContext(Context);
 
-export const alertTitle = (a: LimitAlert) => `${a.name} ${a.level === 80 ? `is at ${percentOf(a.spent, a.limit)}% of its limit` : a.spent > a.limit ? "is over its limit" : "has reached its limit"}`;
+export const alertTitle = (a: LimitAlert) => `${a.name} ${a.level === 80 ? "passed 80% of its limit" : a.spent > a.limit ? "went over its limit" : "reached its limit"}`;
 
 /** Task reminders and limit alerts: the bell's list, and the card that comes up by itself while the app is open. */
 export function RemindersProvider({ children }: { children: ReactNode }) {
@@ -39,7 +39,7 @@ export function RemindersProvider({ children }: { children: ReactNode }) {
   const [now, setNow] = useState(() => new Date());
   const [opened] = useState(() => Date.now());
   const [marks, setMarks] = useState(read);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
   const zone = me?.timezone ?? "Asia/Kolkata", quiet = me?.quietHours ?? null, currency = (me?.currency ?? "INR") as CurrencyCode;
 
   useEffect(() => {
@@ -93,7 +93,7 @@ export function RemindersProvider({ children }: { children: ReactNode }) {
     })),
     ...(alerts.data ?? []).map((a) => ({
       key: a.id, title: alertTitle(a), unread: !a.read, tone: a.level === 80 ? "warn" as const : "over" as const, when: Date.parse(a.at),
-      detail: `${formatMoneyShort(a.spent, currency)} of ${formatMoneyShort(a.limit, currency)} ${a.month === today.slice(0, 7) ? "this month" : `in ${monthName(a.month)}`} · ${at(Date.parse(a.at))}`,
+      detail: `Was ${formatMoneyShort(a.spent, currency)} of ${formatMoneyShort(a.limit, currency)}${a.month === today.slice(0, 7) ? "" : ` for ${monthName(a.month)}`} · ${at(Date.parse(a.at))}`,
       open: () => { if (!a.read) readAlerts([a.id]); void navigate(a.month === today.slice(0, 7) ? "/categories" : `/categories?month=${a.month}`); },
     })),
   ].sort((a, b) => b.when - a.when);
@@ -103,11 +103,11 @@ export function RemindersProvider({ children }: { children: ReactNode }) {
   };
 
   const done = async (r: Reminder<Task>) => {
-    setFailed(false);
+    setFailed(null);
     try {
       await update({ id: r.task.id, patch: { status: "done" } });
       undo.offer({ title: `Done: “${r.task.title}”`, detail: r.task.repeat === "none" ? "It's off your list" : "The next one is on your list", run: async () => { await update({ id: r.task.id, patch: statusOf(r.task) }); mark([r.key], { seen: true }); } });
-    } catch { setFailed(true); }
+    } catch (e) { setFailed(`Not saved. ${errorText(e, "Check your connection and try again.")}`); }
   };
   const snooze = (r: Reminder<Task>, until: string) => mark([r.key], { until, told: false, seen: false });
 
@@ -115,7 +115,7 @@ export function RemindersProvider({ children }: { children: ReactNode }) {
     <Context.Provider value={bell}>
       {children}
       {reminder ? (
-        <ReminderCard key={reminder.key} icon="tasks" title={reminder.task.title} detail={dueLine(reminder.task)} failed={failed} onOpen={() => items.find((i) => i.key === reminder.key)?.open()} onClose={() => { setFailed(false); mark([reminder.key], { seen: true }); }}
+        <ReminderCard key={reminder.key} icon="tasks" title={reminder.task.title} detail={dueLine(reminder.task)} failed={failed} onOpen={() => items.find((i) => i.key === reminder.key)?.open()} onClose={() => { setFailed(null); mark([reminder.key], { seen: true }); }}
           actions={[
             { label: "Done", main: true, busy: isPending, run: () => void done(reminder) },
             { label: "Snooze 1 hour", run: () => snooze(reminder, new Date(now.getTime() + HOUR).toISOString()) },

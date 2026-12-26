@@ -104,11 +104,17 @@ export async function signOutEverywhere(client: ApiClient): Promise<void> {
 
 const PAGE = 1000; // the server returns at most this many rows per request
 
-export async function exportRows(client: ApiClient, table: "transactions" | "tasks" | "notes"): Promise<Record<string, unknown>[]> {
+export type ExportTable = "transactions" | "tasks" | "notes" | "categories" | "recurring_rules" | "budget_versions" | "month_notes" | "payee_names";
+/** What puts the rows in a fixed order, so no page repeats or misses one. */
+const ORDER: Record<ExportTable, string[]> = { transactions: ["created_at", "id"], tasks: ["created_at", "id"], notes: ["created_at", "id"], categories: ["created_at", "id"], recurring_rules: ["created_at", "id"], budget_versions: ["starts_on"], month_notes: ["month"], payee_names: ["upi_id"] };
+
+export async function exportRows(client: ApiClient, table: ExportTable): Promise<Record<string, unknown>[]> {
   const all: Record<string, unknown>[] = [];
   for (let from = 0; ; from += PAGE) {
-    const res = await client.from(table).select("*").is("deleted_at", null).order("created_at", { ascending: true }).order("id", { ascending: true }).range(from, from + PAGE - 1);
-    const rows = unwrap(res) as Record<string, unknown>[];
+    let q = client.from(table).select("*");
+    if (table === "transactions" || table === "tasks" || table === "notes") q = q.is("deleted_at", null);
+    for (const column of ORDER[table]) q = q.order(column, { ascending: true });
+    const rows = unwrap(await q.range(from, from + PAGE - 1)) as Record<string, unknown>[];
     all.push(...rows);
     if (rows.length < PAGE) return all;
   }

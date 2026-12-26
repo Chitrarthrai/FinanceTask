@@ -101,7 +101,7 @@ export function BudgetSection({ b, form, change, state, onSave, onDiscard, onDon
 
 const Total = ({ to, label, amount, changed }: { to: string; label: string; amount: string | null; changed: number }) => (
   <div className={`label ${changed ? "border-l-4 border-warning pl-2" : ""}`}>{label}
-    <Link to={to} aria-label={`Edit ${label.toLowerCase()}`} className="field flex items-center justify-between gap-1 pr-2!"><span className="num amt truncate font-medium">{amount ?? "—"}</span><Icon name="next" size={16} /></Link>
+    <Link to={to} aria-label={`Edit ${label.toLowerCase()}`} className="field flex items-center justify-between gap-1 pr-2!"><span className="num amt truncate font-medium max-[359px]:text-[13px]">{amount ?? "—"}</span><Icon name="next" size={16} /></Link>
     {changed > 0 && <span className="text-caption font-normal text-warning">● {changed} {changed === 1 ? "change" : "changes"}</span>}
   </div>
 );

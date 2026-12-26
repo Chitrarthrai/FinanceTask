@@ -1,5 +1,5 @@
 import { SEARCH_LIMIT, useBudget, useCategories, useCreateTransaction, useDeleteTransaction, useNotes, useSearchTransactions, useTasks, useTransactions, type Transaction } from "@financetask/api";
-import { clock, errorText, formatMoney, fromMinor, guessCategory, monthName, parseQuickAdd, quickTask, shortDate, signedMoney, toLocalDate, toLocalTime, weekdayDate } from "@financetask/core";
+import { almostQuickAdd, clock, errorText, formatMoney, fromMinor, guessCategory, monthName, parseQuickAdd, quickTask, shortDate, signedMoney, toLocalDate, toLocalTime, weekdayDate } from "@financetask/core";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { useNavigate } from "react-router-dom";
 import { categoryColor, quoted } from "../lib/format";
@@ -15,6 +15,7 @@ interface Item { key: string; icon: IconName; label: ReactNode; about: ReactNode
 interface Group { name: string; note?: ReactNode; items: Item[] }
 interface Live { items: Item[]; /** Tab, on a draft. */ tab?: () => void }
 
+const KEYS = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘K" : "Ctrl K";
 const EXAMPLES = ["spent 120 on chai", "go to reports", "₹450"];
 const MOVE = <><kbd className="kbd h-[22px]! px-1.5!">↑</kbd><kbd className="kbd h-[22px]! px-1.5!">↓</kbd></>;
 
@@ -73,7 +74,7 @@ export function CommandBar() {
           className="min-w-0 flex-1 bg-transparent text-small outline-none" placeholder={wide ? "Ask or do anything · “spent 250 on zomato” · “go to settings”" : "Ask or do anything"} autoComplete="off" maxLength={200}
           value={text} onChange={(e) => type(e.target.value)} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)} onKeyDown={onKeyDown}
         />
-        <kbd className="kbd">{open ? "Esc" : "⌘K"}</kbd>
+        <kbd className="kbd">{open ? "Esc" : KEYS}</kbd>
       </div>
       {open && <Results id={id} text={text.trim()} at={at} live={live} onAt={setAt} onRun={run} onType={type} onClose={close} />}
     </div>
@@ -100,7 +101,7 @@ function Results({ id, text, at, live, onAt, onRun, onType, onClose }: { id: str
 
   const q = text.replace(/^(go to|open|show)\s+/i, "").trim(), low = q.toLowerCase();
   const task = quickTask(text);
-  const draft = task ? null : parseQuickAdd(text);
+  const draft = task ? null : parseQuickAdd(text, b?.today);
   const settled = useSettled(q);
   const asked = settled.length > 1 && !task && !draft ? settled : null;
   const search = useSearchTransactions(asked ? { text: asked } : null);
@@ -113,15 +114,15 @@ function Results({ id, text, at, live, onAt, onRun, onType, onClose }: { id: str
   if (draft && b) {
     const past = recent ?? [], options = forType(categories ?? [], "expense");
     const categoryId = guessCategory(draft.title, "expense", past, options), category = options.find((c) => c.id === categoryId);
-    const now = new Date(), today = toLocalDate(now, b.timezone), counts = !category || category.kind === "pocket", left = b.remainingToday - (counts ? draft.amount : 0);
+    const now = new Date(), today = toLocalDate(now, b.timezone), date = draft.date ?? today, counts = !category || category.kind === "pocket", left = b.remainingToday - (counts ? draft.amount : 0);
     const save = async () => {
       if (create.isPending) return;
-      const made = toInput({ type: "expense", amount: fromMinor(draft.amount).toFixed(2), title: draft.title, categoryId, date: today, time: toLocalTime(now, b.timezone), method: "upi", notes: "" }, today, b.timezone);
+      const made = toInput({ type: "expense", amount: fromMinor(draft.amount).toFixed(2), title: draft.title, categoryId, date, time: date === today ? toLocalTime(now, b.timezone) : "12:00", method: "upi", notes: "" }, today, b.timezone);
       if (!("input" in made)) return;
       if (entry.current?.text !== text) entry.current = { text, id: crypto.randomUUID() };
       try {
         const t = await create.mutateAsync({ ...made.input, id: entry.current.id });
-        undo.offer({ title: `Added “${t.title}”`, amount: formatMoney(t.amount, b.currency), detail: category ? `In ${category.name}, today` : "Without a category, today", run: async () => { await remove.mutateAsync({ id: t.id, month: t.localDate.slice(0, 7) }); } });
+        undo.offer({ title: `Added “${t.title}”`, amount: formatMoney(t.amount, b.currency), detail: `${category ? `In ${category.name}` : "Without a category"}, ${date === today ? "today" : weekdayDate(date)}`, run: async () => { await remove.mutateAsync({ id: t.id, month: t.localDate.slice(0, 7) }); } });
         onClose();
       } catch { /* shown on the card, which stays */ }
     };
@@ -134,10 +135,10 @@ function Results({ id, text, at, live, onAt, onRun, onType, onClose }: { id: str
         <p className="mt-2 flex flex-wrap items-baseline gap-x-3"><b className="num amt text-[30px] font-bold">{formatMoney(draft.amount, b.currency)}</b><span className="wrap-anywhere text-small">{draft.title}</span></p>
         <p className="mt-2 flex flex-wrap gap-2 text-small font-semibold">
           <span className="flex min-h-9 items-center gap-2 rounded-full border border-borderStrong px-3"><span className="bead size-3.5" style={{ "--c": category ? categoryColor(category.color) : "var(--color-muted)" } as React.CSSProperties} aria-hidden="true" />{category ? `${category.name} · guessed` : "No category"}</span>
-          <span className="flex min-h-9 items-center rounded-full border border-borderStrong px-3">Today · {clock(now.toISOString(), b.timezone)}</span>
+          <span className="flex min-h-9 items-center rounded-full border border-borderStrong px-3">{date === today ? `Today · ${clock(now.toISOString(), b.timezone)}` : weekdayDate(date)}</span>
           <span className="flex min-h-9 items-center rounded-full border border-borderStrong px-3">UPI</span>
         </p>
-        {b.health !== "unconfigured" && <p className="mt-2.5 text-[13px] text-text2">{!counts ? `${category.name} isn't pocket money, so today's number stays.` : left < 0 ? <>After saving, over today: <b className="num amt text-text">{formatMoney(-left, b.currency)}</b></> : <>After saving, left today: <b className="num amt text-text">{formatMoney(left, b.currency)}</b></>}</p>}
+        {b.health !== "unconfigured" && <p className="mt-2.5 text-[13px] text-text2">{!counts ? `${category.name} isn't pocket money, so today's number stays.` : date !== today ? `It counts on ${weekdayDate(date)}, not today.` : left < 0 ? <>After saving, over today: <b className="num amt text-text">{formatMoney(-left, b.currency)}</b></> : <>After saving, left today: <b className="num amt text-text">{formatMoney(left, b.currency)}</b></>}</p>}
         {create.isError && <p role="alert" className="mt-2 text-[13px] text-danger">Not saved. {errorText(create.error, "Check your connection and try again.")}</p>}
         <div role="listbox" id={`${id}-list`} aria-label="Results" className="mt-3 flex flex-wrap gap-2">
           {choices.map((c, i) => (
@@ -176,9 +177,9 @@ function Results({ id, text, at, live, onAt, onRun, onType, onClose }: { id: str
         groups.push({
           name: "Transactions",
           note: !all ? null : list.length >= SEARCH_LIMIT ? <> · the newest {SEARCH_LIMIT}</> : <> · {list.length} {list.length === 1 ? "match" : "matches"}{sums.map(([type, v]) => <span key={type}> · <span className="amt">{formatMoney(v, b.currency)}</span>{type === "income" || sums.length > 1 ? (type === "income" ? " in" : " out") : ""}</span>)}</>,
-          items: list.slice(0, 3).map((t) => ({ key: t.id, icon: "money", label: t.title, about: [categories?.find((c) => c.id === t.categoryId)?.name, t.localDate.slice(0, 4) === b.today.slice(0, 4) ? weekdayDate(t.localDate) : `${shortDate(t.localDate)} ${t.localDate.slice(0, 4)}`].filter(Boolean).join(" · "), right: <span className="num amt font-semibold">{signedMoney(t, b.currency)}</span>, go: () => open(t) })),
+          items: list.slice(0, 3).map((t) => ({ key: t.id, icon: "money", label: t.title, about: [t.reviewStatus === "pending" && "To review, not counted", categories?.find((c) => c.id === t.categoryId)?.name, t.localDate.slice(0, 4) === b.today.slice(0, 4) ? weekdayDate(t.localDate) : `${shortDate(t.localDate)} ${t.localDate.slice(0, 4)}`].filter(Boolean).join(" · "), right: <span className="num amt font-semibold">{signedMoney(t, b.currency)}</span>, go: () => open(t) })),
         });
-        if (list.length > 3) groups.push({ name: "", items: [{ key: "all", icon: "search", label: `Show all ${quoted(q)} transactions`, about: "Opens Transactions with this search", go: () => void navigate("/transactions", { state: { restore: { search: q, type: "all", category: "", source: "" } } }) }] });
+        if (list.length > 3) groups.push({ name: "", items: [{ key: "all", icon: "search", label: `Show all ${quoted(q)} transactions`, about: "Opens Transactions with this search", go: () => void navigate("/transactions", { state: { restore: { search: q, type: "all", category: "", source: "", everywhere: true } } }) }] });
       }
       const jobs = (tasks ?? []).filter((t) => t.title.toLowerCase().includes(low)).slice(0, 3);
       if (jobs.length) groups.push({ name: "Tasks", items: jobs.map((t) => ({ key: t.id, icon: "tasks", label: t.title, about: t.status === "done" ? "Done" : t.status === "not_done" ? "Not done" : t.dueAt && b ? `Due ${weekdayDate(toLocalDate(new Date(t.dueAt), b.timezone))}` : "No date", go: () => void navigate("/tasks", { state: { openTask: t.id } }) })) });
@@ -215,8 +216,8 @@ function Results({ id, text, at, live, onAt, onRun, onType, onClose }: { id: str
           </div>
         ) : !waiting && !search.isError && (
           <div className="flex flex-col items-start gap-2.5 p-3">
-            <p className="wrap-anywhere text-body font-semibold">Nothing matches “{q}”</p>
-            <p className="text-small text-text2">No page, transaction, task or note has that. You can search by amount, name or note, or type an expense.</p>
+            <p className="wrap-anywhere text-body font-semibold">{almostQuickAdd(text) ? "Almost an expense" : `Nothing matches “${q}”`}</p>
+            <p className="text-small text-text2">{almostQuickAdd(text) ? "Write the whole amount and what it was for, like “spent 250 on zomato”." : "No page, transaction, task or note has that. You can search by amount, name or note, or type an expense."}</p>
             <div className="flex flex-wrap gap-2">{EXAMPLES.map((x) => <button key={x} type="button" tabIndex={-1} className="chip" onClick={() => onType(x)}>{x}</button>)}</div>
           </div>
         ))}

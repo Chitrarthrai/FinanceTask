@@ -1,8 +1,8 @@
 import { useRef, useState, type FormEvent } from "react";
-import { changePassword, exportRows, signOut, signOutEverywhere, useApiClient, useSaveProfile, type Profile } from "@financetask/api";
+import { changePassword, signOut, signOutEverywhere, useApiClient, useSaveProfile, type Profile, type ExportTable } from "@financetask/api";
 import { errorText } from "@financetask/core";
 import { Link } from "react-router-dom";
-import { download, toCsv } from "../../lib/csv";
+import { EVERYTHING, exportFiles } from "../../lib/exporting";
 import { deviceName } from "../../lib/device";
 import { useLeaveWarning } from "../../lib/useLeaveWarning";
 import { goodPassword, PASSWORD_HINT } from "../../lib/password";
@@ -125,21 +125,17 @@ export function DevicesSection({ demo }: { demo: boolean }) {
   );
 }
 
-type Table = Parameters<typeof exportRows>[1];
-const EXPORTS: { name: string; tables: Table[] }[] = [{ name: "All transactions · CSV", tables: ["transactions"] }, { name: "Tasks and notes · CSV", tables: ["tasks", "notes"] }];
+const EXPORTS: { name: string; tables: ExportTable[] }[] = [{ name: "All transactions · CSV", tables: ["transactions"] }, { name: "Everything · CSV files", tables: EVERYTHING }];
 
-export function DataSection({ demo }: { demo: boolean }) {
+export function DataSection({ demo, timeZone }: { demo: boolean; timeZone: string }) {
   const client = useApiClient();
   const { at, error, run } = useAction();
   const [result, setResult] = useState<string | null>(null);
-  const save = (name: string, tables: Table[]) => {
+  const save = (name: string, tables: ExportTable[]) => {
     setResult(null);
     void run(name, async () => {
-      // Read everything first, so a failure never leaves half an export behind.
-      const rows = await Promise.all(tables.map((t) => exportRows(client, t)));
-      const full = tables.filter((_, i) => rows[i].length > 0);
-      full.forEach((t) => download(`financetask-${t}.csv`, toCsv(rows[tables.indexOf(t)])));
-      setResult(full.length ? `Downloaded ${full.join(" and ")}` : `Nothing to export: no ${tables.join(" or ")} yet`);
+      const files = await exportFiles(client, tables, timeZone);
+      setResult(files.length ? `Downloaded ${files.join(", ")}` : "Nothing to export yet");
     }, "Couldn't export");
   };
   return (
@@ -147,7 +143,7 @@ export function DataSection({ demo }: { demo: boolean }) {
       <Head title="Your data" />
       <div className={`${panel} border-border`}>
         <b className="text-small font-semibold">Export</b>
-        <p className="text-small text-text2">{demo ? "Off in the demo. Create an account to export your own data." : "Everything you've added, as files you can open in any spreadsheet."}</p>
+        <p className="text-small text-text2">{demo ? "Off in the demo. Create an account to export your own data." : "Files you can open in any spreadsheet. “Everything” is one file each for transactions, tasks, notes, categories, repeats, budget, report notes and UPI names. Pictures of receipts aren't in it."}</p>
         <div className="flex flex-wrap gap-2">
           {EXPORTS.map((x) => <button key={x.name} type="button" className="btn btn-outline min-h-11!" disabled={demo || at !== null} onClick={() => save(x.name, x.tables)}>{at === x.name ? "Exporting…" : x.name}</button>)}
         </div>

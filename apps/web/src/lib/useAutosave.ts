@@ -26,8 +26,8 @@ export function useAutosave<T>({ start, kept, save, remember }: {
   const flush = useCallback((): Promise<boolean> => {
     clearTimeout(timer.current);
     if (running.current) return running.current;
+    if (!draft.current) return Promise.resolve(true);
     const run = async () => {
-      if (!draft.current) return true;
       try {
         while (draft.current) {
           const now: { value: T } = draft.current;

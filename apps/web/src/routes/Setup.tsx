@@ -1,10 +1,11 @@
 import { useBudget, useSaveBudget } from "@financetask/api";
 import { budgetOn, errorText, formatMoneyShort, monthName, nth, planAfter, shortDate, type BudgetSettings } from "@financetask/core";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Link, Navigate, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { amountOf, parseBudget, type CostKind, type Form, type Line } from "../lib/budgetForm";
 import { storedUser } from "../lib/lastCopy";
 import { clearSetup, readSetup, STEP_NAMES, writeSetup, type SetupDraft } from "../lib/setupDraft";
+import { useTitle } from "../lib/useTitle";
 import { useOnline } from "../lib/useOnline";
 import { useWide } from "../lib/useWide";
 import { Brand } from "../ui/Brand";
@@ -33,7 +34,10 @@ const total = (ls: Line[]) => used(ls).reduce((t, l) => t + tryOr(() => amountOf
 /** The first budget, one question at a time. The answers stay in this browser until it is finished. */
 export function Setup() {
   const budget = useBudget(), save = useSaveBudget();
-  const navigate = useNavigate();
+  const navigate = useNavigate(), location = useLocation();
+  // Each step has its own place in the history, so Back goes one step back.
+  const place = location.state as { step?: number; from?: boolean } | null;
+  useTitle("Your budget");
   const wide = useWide(), online = useOnline();
   const [draft, setDraft] = useState<SetupDraft>(() => readSetup(storedUser()) ?? START);
   const [error, setError] = useState<string | null>(null);
@@ -42,16 +46,22 @@ export function Setup() {
   const moved = useRef(false);
   const b = budget.data;
   const steps = b?.today.endsWith("-01") ? 4 : 5; // on the 1st nothing can have been spent before
-  const step = Math.min(draft.step, steps - 1);
+  const step = Math.min(place?.step ?? draft.step, steps - 1);
   useEffect(() => { if (moved.current) title.current?.focus(); }, [step]);
 
   if (!b) return <main className="mx-auto max-w-[760px] p-6"><Aurora />{budget.isError || !online ? <LoadFailed what="your budget" error={budget.error} onRetry={() => void budget.refetch()} /> : <LoadingRows what="your budget" />}</main>;
   if (b.health !== "unconfigured" && !saving) return <Navigate to="/settings/budget" replace />;
 
   const { form, spent } = draft;
-  const put = (d: Partial<SetupDraft>) => { const next = { ...draft, ...d }; setDraft(next); setError(null); writeSetup(storedUser(), next); };
+  const put = (d: Partial<SetupDraft>) => { const next = { ...draft, step, ...d }; setDraft(next); setError(null); writeSetup(storedUser(), next); };
   const change = (c: Partial<Form>) => put({ form: { ...form, ...c } });
-  const go = (n: number) => { moved.current = true; put({ step: n }); };
+  const go = (n: number) => {
+    moved.current = true;
+    put({ step: n });
+    if (n === step - 1 && place?.from) return void navigate(-1);
+    void navigate("/setup", { replace: true, state: { ...place, step: n > step ? step : n } });
+    if (n > step) void navigate("/setup", { state: { step: n, from: true } });
+  };
   const money = (m: number) => formatMoneyShort(m, b.currency), sign = symbolOf(b.currency);
 
   const salary = tryOr(() => amountOf(form.salary, ""), 0), fixed = total(form.fixed), variable = total(form.variable);
@@ -72,6 +82,9 @@ export function Setup() {
       // Later answers can't be wrong yet: they have a start value.
       settings = settingsOf(step < 1 ? { ...form, fixed: [], variable: [] } : form);
       if (settings.monthlySalary === 0) { if (step > 0) go(0); return setError("Salary: enter an amount above 0."); }
+      // Payments are found by the cost's name, so two costs can't share one.
+      const names = [...(step > 0 ? settings.fixed : []), ...(step > 1 ? settings.variable : [])].map((l) => l.name), twice = names.find((n, i) => names.findIndex((o) => o.toLowerCase() === n.toLowerCase()) !== i);
+      if (twice) return setError(`You have two costs called “${twice}”. Rename or remove one.`);
       alreadySpent = step === 4 ? amountOf(spent, "Already spent") : 0;
     } catch (err) { return setError(errorText(err, "Check the amounts.")); }
     if (step < steps - 1) return go(step + 1);
@@ -122,7 +135,7 @@ export function Setup() {
             </fieldset>
             <div className="glass-raised flex flex-col gap-1 p-4 lg:p-5" aria-live="polite">
               <p className="flex justify-between gap-3 text-caption text-text2"><span className="amt">{how}{gone > 0 && ` − ${money(gone)} spent`}</span><span>updates as you type</span></p>
-              <p className="flex items-baseline justify-between gap-3"><span className="text-[13px] font-semibold">{left < 0 ? "More than your salary by" : step === 3 ? `Pocket money for ${month}` : step === 4 ? "Left for the month" : "Left in the glass"}</span><b className={`num amt wrap-anywhere font-display text-[28px] font-semibold tracking-tight ${left - gone < 0 ? "text-danger" : ""}`}>{money(left < 0 ? -left : left - gone)}</b></p>
+              <p className="flex items-baseline justify-between gap-3"><span className="text-[13px] font-semibold">{left < 0 ? "More than your salary by" : step === 3 ? `Pocket money for ${month}` : step === 4 ? "Left for the month" : "Left in the glass"}</span><b className={`num amt whitespace-nowrap font-display text-[clamp(18px,6.4vw,28px)] font-semibold tracking-tight ${left - gone < 0 ? "text-danger" : ""}`}>{money(left < 0 ? -left : left - gone)}</b></p>
               {step > 2 && left >= 0 && start && <p className="text-caption text-text2">{start.poolRemaining > 0 ? <>That is <b className="amt text-text">{money(start.dailyAllowance)}</b> for today, with {start.daysRemaining} {start.daysRemaining === 1 ? "day" : "days"} to go.{step === 3 && steps === 5 && " Next we take off what you already spent."}</> : `Nothing is left for the rest of ${month}. You can still go on: it starts afresh on the 1st.`}</p>}
               {left < 0 && <p className="text-caption text-text2">You can go on, but there would be no pocket money.</p>}
             </div>

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { lineCategory, pocketSpendByCategory, statusOf, useBudget, useCategories, useOpenTasks, useProfile, useRepeats, useTransactions, useUpdateTask, type BudgetData, type Task, type Transaction } from "@financetask/api";
 import { addDays, addMonthsClamped, billsAhead, budgetOn, dayTitle, daysInMonth, dueLabel, errorText, formatMoney, formatMoneyShort, greeting, heroView, longDate, monthName, monthTitle, nth, percentOf, ranOutOn, settingsOn, shortDate, waitingBudget, weekdayDate, type HeroState, type LocalDate } from "@financetask/core";
 import { useQueryClient } from "@tanstack/react-query";
@@ -42,15 +42,24 @@ export function Home() {
   const setup = b?.health === "unconfigured";
   const hello = b && !setup ? greeting(new Date(), b.timezone) : "Welcome";
 
-  // The day being looked back at. It belongs to this visit: following any link to Home shows today again.
-  const visit = useLocation().key;
+  // Looking back has its own place in the history, so Back returns to today, and any link to Home shows today again.
+  const { key: visit, state } = useLocation();
+  const looking = (state as { looking?: boolean } | null)?.looking === true;
+  const pushed = useRef<string>(undefined);
   const navigate = useNavigate();
-  const [picked, setPicked] = useState<{ day: LocalDate; visit: string }>();
-  const past = b && !setup && picked?.visit === visit && picked.day < b.today && picked.day.slice(0, 7) === b.today.slice(0, 7) ? picked.day : undefined;
-  const pick = (day: LocalDate) => setPicked({ day, visit });
+  const [picked, setPicked] = useState<LocalDate>();
+  const past = b && !setup && looking && picked && picked < b.today && picked.slice(0, 7) === b.today.slice(0, 7) ? picked : undefined;
+  const pick = (day: LocalDate) => {
+    setPicked(day);
+    // Once, not for every day a drag passes over.
+    if (looking || day === b?.today || pushed.current === visit) return;
+    pushed.current = visit;
+    void navigate("/", { state: { looking: true } });
+  };
+  const leave = () => { pushed.current = undefined; void navigate(-1); };
   const shown = past ?? (b && !setup ? b.today : undefined);
   useKeys({
-    t: past ? () => setPicked(undefined) : undefined,
+    t: past ? leave : undefined,
     arrowleft: shown && !shown.endsWith("-01") ? () => pick(addDays(shown, -1)) : undefined,
     arrowright: past ? () => pick(addDays(past, 1)) : undefined,
   });
@@ -65,7 +74,7 @@ export function Home() {
       ) : b && setup ? (
         <NewUser name={first} onAdd={() => (wide ? navigate("/transactions", { state: { add: "expense" } }) : setAdding(true))} />
       ) : b ? (
-        <Dashboard b={b} past={past} onPick={pick} />
+        <Dashboard b={b} past={past} onPick={pick} onLeave={leave} />
       ) : (
         <LoadingRows what="your budget" />
       )}
@@ -80,11 +89,11 @@ export function Home() {
 }
 
 /** The timeline keeps its place in the tree on past days, so a drag or the keyboard focus survives the change of layout. */
-function Dashboard({ b, past, onPick }: { b: BudgetData; past?: LocalDate; onPick: (day: LocalDate) => void }) {
+function Dashboard({ b, past, onPick, onLeave }: { b: BudgetData; past?: LocalDate; onPick: (day: LocalDate) => void; onLeave: () => void }) {
   const day = b.timeline.find((d) => d.date === past);
   return (
     <>
-      {past && <PastRibbon b={b} day={past} onBack={() => onPick(b.today)} />}
+      {past && <PastRibbon b={b} day={past} onBack={onLeave} />}
       <div className={`grid grid-cols-2 gap-4 lg:gap-5 ${day ? "max-lg:pb-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]" : "md:max-lg:grid-rows-[auto_auto_1fr] lg:grid-cols-12"}`}>
         {day ? <PastHero b={b} day={day} /> : <Today b={b} />}
         <div className={`col-span-2 grid min-w-0 ${day ? "lg:col-span-1" : "md:max-lg:row-start-4 lg:col-span-12 xl:col-span-6"}`}>
@@ -340,7 +349,7 @@ function Recent({ b }: { b: BudgetData }) {
   const transactions = useTransactions(b.today.slice(0, 7));
   const categories = useCategories();
   return (
-    <section className={card}>
+    <section className={`${card} md:max-lg:col-span-2!`}>
       <Head title="Recent" to="/transactions" link="Transactions" />
       {transactions.isError && !transactions.data ? <Note>Couldn't load your transactions.</Note> : !transactions.data ? <Wait what="your transactions" /> : transactions.data.length === 0 ? <Note>Nothing logged this month yet.</Note> : transactions.data.slice(0, 5).map((t) => (
         <TransactionRow key={t.id} t={t} category={categories.data?.find((c) => c.id === t.categoryId)} currency={b.currency} timeZone={b.timezone} when={t.localDate === b.today ? undefined : dayTitle(t.localDate, b.today).split(" · ")[0]} />

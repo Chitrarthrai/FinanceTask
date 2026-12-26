@@ -79,7 +79,7 @@ export function Settings() {
       case "prefs": return withProfile((x) => <PreferencesSection p={x} b={b} />);
       case "security": return withProfile((x) => <PasswordSection p={x} />);
       case "devices": return withProfile((x) => <DevicesSection demo={x.isDemo} />);
-      case "data": return withProfile((x) => <DataSection demo={x.isDemo} />);
+      case "data": return withProfile((x) => <DataSection demo={x.isDemo} timeZone={x.timezone} />);
       case "delete": return withProfile((x) => <DeleteAccount p={x} />);
       default:
         if (!budgetProps) return <Waiting query={budget} what="your budget" copy />;

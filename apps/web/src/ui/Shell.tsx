@@ -3,6 +3,7 @@ import { useBudget, useWaiting } from "@financetask/api";
 import { formatMoney, heroView, leftToday, moodOf } from "@financetask/core";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { usePrefs } from "../lib/prefs";
+import { useTitle } from "../lib/useTitle";
 import { useKeys } from "../lib/useKeys";
 import { useRoomy, useWide } from "../lib/useWide";
 import { Bell } from "./Bell";
@@ -78,6 +79,8 @@ export function Shell({ kicker, title, actions, home, back, onAdd, onNew, childr
 }) {
   const [prefs, setPrefs] = usePrefs();
   const wide = useWide();
+  const here = useLocation().pathname;
+  useTitle(PAGES.find((p) => p.to === here || (p.to !== "/" && here.startsWith(`${p.to}/`)))?.label ?? title);
   const tablet = useRoomy() && !wide;
   const b = useBudget().data;
   const hero = b && heroView(b, b.currency);

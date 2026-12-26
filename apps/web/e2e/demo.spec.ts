@@ -148,10 +148,12 @@ for (const answer of ["slow", "500", "dropped"] as const) {
 
 test("a very long name doesn't push the demo banner off the page", async ({ page }) => {
   await page.route(/rest\/v1\/profiles/, async (r) => {
-    const response = await r.fetch();
-    const body = await response.json();
-    const long = (p: object) => ({ ...p, full_name: "W".repeat(80) });
-    await r.fulfill({ response, json: Array.isArray(body) ? body.map(long) : long(body) });
+    try {
+      const response = await r.fetch();
+      const body = await response.json();
+      const long = (p: object) => ({ ...p, full_name: "W".repeat(80) });
+      await r.fulfill({ response, json: Array.isArray(body) ? body.map(long) : long(body) });
+    } catch { /* the page moved on before this answer came */ }
   });
   await page.goto("/login?demo=1");
   await expect(page.getByTestId("hero-remaining")).toHaveText(/₹/, { timeout: 20_000 });

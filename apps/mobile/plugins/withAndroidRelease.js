@@ -21,6 +21,8 @@ const SPLITS = `
     }`;
 
 function addRelease(gradle) {
+  // prebuild also runs over a project it made before.
+  if (gradle.includes("MYAPP_UPLOAD_STORE_FILE")) return gradle;
   const replaceOnce = (src, pattern, to) => {
     if (!pattern.test(src)) throw new Error(`withAndroidRelease: ${pattern} not found in app/build.gradle`);
     return src.replace(pattern, to);

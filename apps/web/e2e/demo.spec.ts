@@ -168,3 +168,25 @@ test("a very long name doesn't push the demo banner off the page", async ({ page
     }
   }
 });
+
+test("the command bar finds, drafts and never saves by itself", async ({ page }) => {
+  await page.route("**/rest/v1/transactions*", (r) => (r.request().method() === "GET" ? r.continue() : r.fulfill({ status: 500, json: { message: "blocked by the test" } })));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/login?demo=1");
+  await expect(page.getByTestId("hero-remaining")).toBeVisible({ timeout: 20_000 });
+  const bar = page.getByRole("combobox"), shot = async (name: string) => { if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` }); };
+  await page.keyboard.press("Control+k");
+  await shot("cmd-empty");
+  await bar.fill("swiggy");
+  await expect(page.getByRole("group", { name: "Transactions" })).toContainText(/matches|newest/, { timeout: 10_000 });
+  await shot("cmd-txns");
+  await bar.fill("spent 250 on zomato");
+  await expect(page.getByText("Draft · not saved yet")).toBeVisible();
+  await shot("cmd-draft");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("alert").filter({ hasText: "Not saved." })).toBeVisible();
+  await bar.fill("xqzv");
+  await expect(page.getByText("Nothing matches “xqzv”")).toBeVisible();
+  await page.setViewportSize({ width: 1024, height: 700 });
+  await shot("cmd-none");
+});

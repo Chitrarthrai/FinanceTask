@@ -2,7 +2,8 @@ import { ApiError } from "@financetask/api";
 import { budgetOn, planTimeline } from "@financetask/core";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { loadAll } from "../lib/page";
 import { App } from "../App";
 import { forgetIfClosed, keepSignedIn } from "../lib/keepSignedIn";
 import { PrefsProvider } from "../lib/prefs";
@@ -26,6 +27,7 @@ const press = (name: string | RegExp) => fireEvent.click(screen.getByRole("butto
 const none = { monthlySalary: 0, fixed: [], variable: [], savings: { mode: "percent" as const, value: 0 }, emergencyFund: 0 };
 const budget = (today: string) => ({ data: { ...budgetOn([], [], today), timeline: planTimeline([], [], today), plan: [], spends: [], settings: none, today, currency: "INR", timezone: "Asia/Kolkata" }, isError: false });
 let save: ReturnType<typeof vi.fn>;
+beforeAll(async () => { await loadAll(); }, 30_000);
 beforeEach(() => {
   localStorage.clear();
   document.cookie = "financetask-open=; max-age=0; path=/";

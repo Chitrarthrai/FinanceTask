@@ -23,7 +23,7 @@ import * as lastCopy from "../lib/lastCopy";
 const api = vi.hoisted(() => ({
   useBudget: vi.fn(), useProfile: vi.fn(), useTransactions: vi.fn(), useCategories: vi.fn(), useOpenTasks: vi.fn(),
   useWaiting: vi.fn(() => ({ data: [] })), useUpdateTask: vi.fn(), useTasks: vi.fn(), useTasksDue: vi.fn(), useCreateTask: vi.fn(), useNotDone: vi.fn(), useDeleteTask: vi.fn(), useCreateTransaction: vi.fn(), useUpdateTransaction: vi.fn(), useDeleteTransaction: vi.fn(), useRestoreTransaction: vi.fn(),
-  useSearchTransactions: vi.fn(), useSetReceipt: vi.fn(), useSetRepeat: vi.fn(), useRepeats: vi.fn(), useApiClient: vi.fn(() => ({ auth: {} })), useSaveBudget: vi.fn(), useSaveProfile: vi.fn(),
+  useSearchTransactions: vi.fn(), useNotes: vi.fn(() => ({ data: [] })), useSetReceipt: vi.fn(), useSetRepeat: vi.fn(), useRepeats: vi.fn(), useApiClient: vi.fn(() => ({ auth: {} })), useSaveBudget: vi.fn(), useSaveProfile: vi.fn(),
   signOut: vi.fn(), signOutEverywhere: vi.fn(), exportRows: vi.fn(),
 }));
 vi.mock("@financetask/api", async (original) => ({ ...(await original<object>()), ...api }));
@@ -63,6 +63,7 @@ beforeEach(() => {
   ]));
   api.useRepeats.mockReturnValue(ok([]));
   api.useSearchTransactions.mockReturnValue({ ...ok(undefined), isSuccess: false });
+  api.useTasks.mockReturnValue(ok([]));
   api.useOpenTasks.mockReturnValue(ok([{ id: "k", title: "Pay electricity bill", status: "todo", priority: "high", dueAt: "2026-12-21T12:30:00Z" }]));
   for (const h of [api.useUpdateTask, api.useCreateTask, api.useNotDone, api.useDeleteTask, api.useCreateTransaction, api.useUpdateTransaction, api.useDeleteTransaction, api.useRestoreTransaction, api.useSetReceipt, api.useSetRepeat, api.useSaveBudget, api.useSaveProfile]) h.mockReturnValue(mutation());
 });
@@ -606,7 +607,7 @@ describe("Desktop", () => {
     fireEvent.keyDown(window, { key: "k", ctrlKey: true });
     const bar = screen.getByRole("combobox", { name: "Ask or do anything" });
     fireEvent.change(bar, { target: { value: "spent 250 on zomato" } });
-    fireEvent.keyDown(bar, { key: "Enter" });
+    fireEvent.keyDown(bar, { key: "Tab" });
     expect((screen.getByLabelText("Amount") as HTMLInputElement).value).toBe("250.00");
     expect((screen.getByLabelText("What was it?") as HTMLInputElement).value).toBe("Zomato");
     expect(screen.getByRole("button", { name: "Category: Food" })).toBeTruthy();
@@ -703,7 +704,7 @@ describe("Desktop", () => {
     fireEvent.keyDown(window, { key: "k", ctrlKey: true });
     const bar = screen.getByRole("combobox", { name: "Ask or do anything" });
     fireEvent.change(bar, { target: { value: "spent 250 on zomato" } });
-    fireEvent.keyDown(bar, { key: "Enter" });
+    fireEvent.keyDown(bar, { key: "Tab" });
     const amount = () => screen.getByLabelText("Amount") as HTMLInputElement;
     fireEvent.click(screen.getByRole("button", { name: "Add expense" }));
     await waitFor(() => expect(amount().value).toBe(""));

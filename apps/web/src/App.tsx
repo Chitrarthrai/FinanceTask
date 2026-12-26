@@ -9,25 +9,30 @@ import { TaskEditsProvider } from "./lib/taskEdits";
 import { UndoProvider } from "./lib/undo";
 import { useOnline } from "./lib/useOnline";
 import { KeptProvider } from "./lib/kept";
+import { loadOthers, loadPage, page } from "./lib/page";
 import { RowDraftsProvider } from "./lib/rowDrafts";
-import { Home } from "./routes/Home";
-import { Login } from "./routes/Login";
 import { Landing } from "./routes/Landing";
-import { Privacy, Terms } from "./routes/Legal";
+import { Login } from "./routes/Login";
 import { NotFound } from "./routes/NotFound";
-import { Setup } from "./routes/Setup";
-import { ResetPassword } from "./routes/ResetPassword";
-import { Settings } from "./routes/Settings";
-import { Analytics } from "./routes/Analytics";
-import { Reports } from "./routes/Reports";
-import { Repeats } from "./routes/Repeats";
-import { Review } from "./routes/Review";
-import { Categories } from "./routes/Categories";
-import { Notes } from "./routes/Notes";
-import { Tasks } from "./routes/Tasks";
-import { Transactions } from "./routes/Transactions";
 import { PAGES } from "./ui/pages";
 import { LoadingRows } from "./ui/States";
+
+const Home = page("/", () => import("./routes/Home").then((m) => m.Home));
+const Privacy = page("/privacy", () => import("./routes/Legal").then((m) => m.Privacy));
+const Terms = page("/terms", () => import("./routes/Legal").then((m) => m.Terms));
+const Setup = page("/setup", () => import("./routes/Setup").then((m) => m.Setup));
+const ResetPassword = page("/reset-password", () => import("./routes/ResetPassword").then((m) => m.ResetPassword));
+const Settings = page("/settings", () => import("./routes/Settings").then((m) => m.Settings));
+const Analytics = page("/analytics", () => import("./routes/Analytics").then((m) => m.Analytics));
+const Reports = page("/reports", () => import("./routes/Reports").then((m) => m.Reports));
+const Repeats = page("/repeats", () => import("./routes/Repeats").then((m) => m.Repeats));
+const Review = page("/review", () => import("./routes/Review").then((m) => m.Review));
+const Categories = page("/categories", () => import("./routes/Categories").then((m) => m.Categories));
+const Notes = page("/notes", () => import("./routes/Notes").then((m) => m.Notes));
+const Tasks = page("/tasks", () => import("./routes/Tasks").then((m) => m.Tasks));
+const Transactions = page("/transactions", () => import("./routes/Transactions").then((m) => m.Transactions));
+// Alongside the sign-in check, not after it.
+if (storedUser()) loadPage(location.pathname);
 
 const BEHIND_SIGN_IN = ["/setup", "/reset-password", ...PAGES.map((p) => p.to).filter((to) => to !== "/")];
 /** Signing in leads back to the page that was asked for. */
@@ -44,6 +49,7 @@ export function App() {
   const kept = session.status !== "signedIn" && (waiting || opened.current) && storedUser() !== null;
   opened.current = kept;
   useEffect(() => { if (session.status === "signedIn") { leaveForAccount(false); been.current = true; } }, [session.status]);
+  useEffect(() => (session.status === "signedIn" ? loadOthers() : undefined), [session.status]);
   if (session.status === "loading" && !kept) return <LoadingRows what="FinanceTask" className="mx-auto max-w-[760px] p-6" />;
   if (session.status === "signedOut" && !kept) {
     const ended = been.current && !signedOutOnPurpose();

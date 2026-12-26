@@ -109,5 +109,5 @@ it("a note saves by itself, and one that fails is kept when the page is left", a
   await act(async () => {});
   if (screen.queryByRole("button", { name: "Try again" })) fireEvent.click(screen.getByRole("button", { name: "Try again" }));
   await waitFor(() => expect(screen.getByText("✓ Saved")).toBeTruthy());
-  expect(anyUnsaved()).toBe(false);
+  await waitFor(() => expect(anyUnsaved()).toBe(false));
 });

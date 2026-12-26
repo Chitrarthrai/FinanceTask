@@ -22,6 +22,7 @@ import { Reports } from "./routes/Reports";
 import { Repeats } from "./routes/Repeats";
 import { Review } from "./routes/Review";
 import { Categories } from "./routes/Categories";
+import { Notes } from "./routes/Notes";
 import { Tasks } from "./routes/Tasks";
 import { Transactions } from "./routes/Transactions";
 import { PAGES } from "./ui/pages";
@@ -73,6 +74,7 @@ export function App() {
       <Route path="/analytics" element={<Analytics />} />
       <Route path="/reports" element={<Reports />} />
       <Route path="/tasks" element={<Tasks />} />
+      <Route path="/notes" element={<Notes />} />
       <Route path="/settings/:section?" element={<Settings />} />
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/setup" element={<Setup />} />

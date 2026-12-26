@@ -13,5 +13,5 @@ export function keepSignedIn(keep: boolean): void {
 /** Drops a sign-in that was only meant for the last time the browser was open, and what was kept with it. */
 export function forgetIfClosed(): void {
   if (!untilClosed() || document.cookie.includes(OPEN)) return;
-  for (const k of Object.keys(localStorage)) if (/^sb-.*-auth-token/.test(k) || k === "financetask.lastCopy" || k === "financetask.setup" || k === KEY) localStorage.removeItem(k);
+  for (const k of Object.keys(localStorage)) if (/^sb-.*-auth-token/.test(k) || k === "financetask.lastCopy" || k === "financetask.setup" || k === "financetask.notes" || k === KEY) localStorage.removeItem(k);
 }

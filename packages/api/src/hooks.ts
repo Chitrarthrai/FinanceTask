@@ -33,6 +33,7 @@ import { saveProfile, type ProfileInput } from "./queries/account";
 import { replaceReceipt } from "./queries/receipts";
 import { changeRepeat, listRepeats, startRepeat, stopRepeat, type Repeat, type RepeatChange } from "./queries/recurring";
 import { fetchMonthNote, firstLogged, listYear, saveMonthNote } from "./queries/reports";
+import { listNotes, saveNote, setNoteDeleted, sortNotes, type Note, type NoteInput } from "./queries/notes";
 import { createTask, listTasks, listTasksDue, markNotDone, setTaskDeleted, updateTask, type TaskPatch } from "./queries/tasks";
 import { countInCategory, createCategory, deleteCategory, updateCategory, type AfterDelete } from "./queries/categories";
 import { decide, findTwins, listPayees, listWaiting, rememberPayee, undecide, type Payee, type Waiting } from "./queries/review";
@@ -373,6 +374,33 @@ export function useYear(year: string | null): UseQueryResult<Transaction[]> {
 export function useFirstLogged(): UseQueryResult<LocalDate | null> {
   const client = useApiClient();
   return useQuery({ queryKey: ["first-logged"], queryFn: () => firstLogged(client) });
+}
+
+export function useNotes(): UseQueryResult<Note[]> {
+  const client = useApiClient();
+  return useQuery({ queryKey: ["notes"], queryFn: () => listNotes(client) });
+}
+
+export function useSaveNote() {
+  const client = useApiClient();
+  const qc = useQueryClient();
+  return useMutation<Note, Error, NoteInput>({
+    mutationFn: async (n) => saveNote(client, await currentUserId(client), n),
+    onSuccess: (n) => qc.setQueryData<Note[]>(["notes"], (list) => list && sortNotes([n, ...list.filter((x) => x.id !== n.id)])),
+  });
+}
+
+/** Also brings one back. */
+export function useDeleteNote() {
+  const client = useApiClient();
+  const qc = useQueryClient();
+  return useMutation<void, Error, { id: string; deleted: boolean }>({
+    mutationFn: ({ id, deleted }) => setNoteDeleted(client, id, deleted),
+    onSuccess: (_, { id, deleted }) => {
+      if (deleted) qc.setQueryData<Note[]>(["notes"], (list) => list?.filter((n) => n.id !== id));
+      return qc.invalidateQueries({ queryKey: ["notes"] });
+    },
+  });
 }
 
 export function useMonthNote(month: string): UseQueryResult<string> {

@@ -2,6 +2,7 @@ import type { ApiClient, BudgetData } from "@financetask/api";
 import { budgetOn, clock, planTimeline, shortDate, toLocalDate, type LocalDate } from "@financetask/core";
 import type { QueryClient, QueryKey } from "@tanstack/react-query";
 import { untilClosed } from "./keepSignedIn";
+import { clearNoteDrafts } from "./noteDrafts";
 import { clearSetup } from "./setupDraft";
 
 /**
@@ -60,7 +61,7 @@ export function followSession(client: ApiClient, qc: QueryClient): () => void {
     const old = copy && copy.month !== today(copy.timezone).slice(0, 7);
     // Without a session but with a stored sign-in, it only couldn't be renewed.
     if (event === "SIGNED_OUT" || owner === null || old || (copy && copy.user !== owner)) { clearTimeout(timer); drop(); }
-    if (event === "SIGNED_OUT" || owner === null) clearSetup();
+    if (event === "SIGNED_OUT" || owner === null) { clearSetup(); clearNoteDrafts(); }
   });
   const unsubscribe = qc.getQueryCache().subscribe((e) => {
     if (e.type !== "updated" || e.action.type !== "success" || e.action.manual) return;

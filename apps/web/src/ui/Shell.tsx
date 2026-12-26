@@ -9,17 +9,17 @@ import { Brand } from "./Brand";
 import { CommandBar } from "./CommandBar";
 import { Icon } from "./Icon";
 import { TasksWaiting } from "./TasksWaiting";
-import { DOCK, MONEY, PAGES, RAIL, type Page } from "./pages";
+import { DOCK, PAGES, RAIL, tabsOf, type Page } from "./pages";
 
 export const Aurora = () => <div className="aurora" aria-hidden="true" />;
 
 /** The page, or the one it belongs to. */
 const homeOf = (pathname: string) => PAGES.find((p) => p.to === pathname)?.within ?? pathname;
 
-/** Money stays marked on each of its pages. */
+/** A dock page stays marked on each of the pages in its tabs. */
 function DockLink({ l }: { l: Page }) {
   const pathname = homeOf(useLocation().pathname);
-  const inside = Boolean(l.money) && MONEY.some((m) => m.to === pathname);
+  const inside = tabsOf(pathname).includes(l);
   return (
     <NavLink to={l.to} end={l.to === "/"} className={({ isActive }) => `flex h-[52px] w-full max-w-[66px] flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-semibold ${isActive || inside ? "bg-(--pill) text-text" : "text-muted"}`}>
       <Icon name={l.icon} size={22} />
@@ -34,9 +34,10 @@ function Badge() {
   return n === 0 ? null : <span className="num grid h-[18px] min-w-[18px] place-items-center rounded-full bg-primary px-1 text-[11px] font-bold text-primaryOn">{n}<span className="sr-only"> waiting</span></span>;
 }
 
-/** Phone: the pages of Money. Desktop has them in the rail. */
-function MoneyTabs() {
+/** Phone: the pages that share a place in the dock. Desktop has them in the rail. */
+function Tabs() {
   const pathname = homeOf(useLocation().pathname);
+  const tabs = tabsOf(pathname);
   // Five tabs don't fit a phone: the one you are on is brought into view.
   const bar = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -50,10 +51,10 @@ function MoneyTabs() {
     for (const tab of nav.children) sizes.observe(tab);
     return () => sizes.disconnect();
   }, [pathname]);
-  if (!MONEY.some((m) => m.to === pathname)) return null;
+  if (tabs.length === 0) return null;
   return (
-    <nav ref={bar} aria-label="Money" className="glass strip relative flex gap-0.5 p-1 lg:hidden" style={{ borderRadius: 999 }}>
-      {MONEY.map((m) => <NavLink key={m.to} to={m.to} aria-current={m.to === pathname ? "page" : undefined} className={() => `flex min-h-10 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] font-semibold ${m.to === pathname ? "bg-(--pill) text-text shadow-[inset_0_0_0_1px_var(--color-primary)]" : "text-text2"}`}>{m.money}{m.to === "/review" && <Badge />}</NavLink>)}
+    <nav ref={bar} aria-label={tabs[0].tab!.of} className={`glass ${tabs.length > 3 ? "strip" : ""} relative flex gap-0.5 p-1 lg:hidden`} style={{ borderRadius: 999 }}>
+      {tabs.map((m) => <NavLink key={m.to} to={m.to} aria-current={m.to === pathname ? "page" : undefined} className={() => `flex min-h-10 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] font-semibold ${m.to === pathname ? "bg-(--pill) text-text shadow-[inset_0_0_0_1px_var(--color-primary)]" : "text-text2"}`}>{m.tab!.label}{m.to === "/review" && <Badge />}</NavLink>)}
     </nav>
   );
 }
@@ -131,7 +132,7 @@ export function Shell({ kicker, title, actions, home, back, onAdd, onNew, childr
           </button>
           {actions}
         </header>
-        <MoneyTabs />
+        <Tabs />
         <TasksWaiting />
         {children}
       </main>

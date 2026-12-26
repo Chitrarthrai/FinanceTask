@@ -11,11 +11,12 @@ const mockStore: Record<string, string> = {};
 jest.mock("expo-secure-store", () => ({ getItemAsync: async (k: string) => mockStore[k] ?? null, setItemAsync: async (k: string, v: string) => { mockStore[k] = v; }, deleteItemAsync: async (k: string) => { delete mockStore[k]; } }));
 
 const mockApi: Record<string, jest.Mock> = {};
+jest.mock("../lib/picture", () => ({ pickPicture: async () => ({ type: "image/jpeg", size: 3, data: new ArrayBuffer(3) }), toUri: async () => "data:," }));
 jest.mock("@financetask/api", () => ({
-  ...["useBudget", "useProfile", "useTransactions", "useCategories", "useOpenTasks", "useCompleteTask", "useCreateTransaction", "useUpdateTransaction", "useDeleteTransaction", "useRestoreTransaction", "useTasks", "useUpdateTask", "useCreateTask", "useDeleteTask", "useSaveProfile", "useWaiting", "usePayees", "useTwins", "useDecide", "useUndecide", "useNotes", "useSaveNote", "useDeleteNote", "useSaveBudget", "useSaveCategory"].reduce(
+  ...["useAvatar", "useSaveAvatar", "useSetReceipt", "useBudget", "useProfile", "useTransactions", "useCategories", "useOpenTasks", "useCompleteTask", "useCreateTransaction", "useUpdateTransaction", "useDeleteTransaction", "useRestoreTransaction", "useTasks", "useUpdateTask", "useCreateTask", "useDeleteTask", "useSaveProfile", "useWaiting", "usePayees", "useTwins", "useDecide", "useUndecide", "useNotes", "useSaveNote", "useDeleteNote", "useSaveBudget", "useSaveCategory"].reduce(
     (all, name) => ({ ...all, [name]: (...args: unknown[]) => mockApi[name](...args) }), {}),
   useApiClient: () => ({}),
-  ...["signIn", "signUp", "requestPasswordReset", "resendConfirmation"].reduce((all, name) => ({ ...all, [name]: (...args: unknown[]) => mockApi[name](...args) }), {}),
+  ...["changePassword", "deleteAccount", "signIn", "signUp", "requestPasswordReset", "resendConfirmation"].reduce((all, name) => ({ ...all, [name]: (...args: unknown[]) => mockApi[name](...args) }), {}),
   ApiError: class extends Error {},
   categoryUse: () => [{ category: { id: "food", name: "Food", kind: "pocket", color: "#F97316", icon: "bowl", monthlyLimit: 8000 }, kind: "pocket", spent: 7000, count: 1, planned: 8000, lines: [], payments: [] }],
   reportLines: () => [{ name: "Fixed costs", planned: 2850000, actual: 2850000, diff: "—" }],
@@ -52,11 +53,14 @@ beforeEach(() => {
   mockApi.useCategories = jest.fn(() => ok([{ id: "food", name: "Food", kind: "pocket", color: "#F97316", icon: null, monthlyLimit: 8000 }]));
   mockApi.useOpenTasks = jest.fn(() => ok([{ id: "k", title: "Pay bill", status: "todo", priority: "high", dueAt: null }]));
   mockApi.useTasks = jest.fn(() => ok([bill, { ...bill, id: "d", title: "Old one", status: "done" }]));
+  mockApi.useAvatar = jest.fn(() => ok(undefined));
+  mockApi.changePassword = jest.fn(async () => undefined);
+  mockApi.deleteAccount = jest.fn(async () => true);
   mockApi.useWaiting = jest.fn(() => ok([]));
   mockApi.usePayees = jest.fn(() => ok([]));
   mockApi.useTwins = jest.fn(() => ok([]));
   mockApi.useNotes = jest.fn(() => ok([{ id: "n", title: "Trip", body: "Book the train", pinned: false, taskId: "k", updatedAt: "2026-12-20T05:00:00Z" }]));
-  for (const h of ["useCompleteTask", "useCreateTransaction", "useUpdateTransaction", "useDeleteTransaction", "useRestoreTransaction", "useUpdateTask", "useCreateTask", "useDeleteTask", "useSaveProfile", "useDecide", "useUndecide", "useSaveNote", "useDeleteNote", "useSaveBudget", "useSaveCategory"]) {
+  for (const h of ["useSaveAvatar", "useSetReceipt", "useCompleteTask", "useCreateTransaction", "useUpdateTransaction", "useDeleteTransaction", "useRestoreTransaction", "useUpdateTask", "useCreateTask", "useDeleteTask", "useSaveProfile", "useDecide", "useUndecide", "useSaveNote", "useDeleteNote", "useSaveBudget", "useSaveCategory"]) {
     const m = mutation();
     mockApi[h] = jest.fn(() => m);
   }
@@ -314,5 +318,90 @@ describe("App lock", () => {
     mockLock.success = true;
     await fireEvent.press(screen.getByText("Unlock"));
     expect(await screen.findByText("Secret")).toBeTruthy();
+  });
+});
+
+describe("Settings pages", () => {
+  const go = async (label: string) => {
+    await render(<MainScreen />);
+    await fireEvent.press(screen.getByText("Settings"));
+    await fireEvent.press(screen.getByText(label));
+  };
+  it("changes the budget: shows tomorrow's amount, keeps the draft across tabs, then saves", async () => {
+    await go("Change budget");
+    expect(screen.getByText("Nothing to save")).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText("Salary each month, after tax"), "90000");
+    expect(screen.getByText(/^Your daily amount from tomorrow: .* → /)).toBeTruthy();
+    await fireEvent.press(screen.getByText("Home"));
+    await fireEvent.press(screen.getByText("Settings"));
+    expect(screen.getByText("You have edits that aren't saved yet.")).toBeTruthy();
+    await fireEvent.press(screen.getByText("Change budget"));
+    await fireEvent.press(screen.getByLabelText("Edit Rent"));
+    await fireEvent.changeText(screen.getByLabelText("Name"), "power");
+    await fireEvent.press(screen.getByText("Update"));
+    expect(screen.getByText("You already have a cost with this name.")).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText("Name"), "Rent");
+    await fireEvent.press(screen.getByText("Once a year"));
+    await fireEvent.changeText(screen.getByLabelText("Amount a year"), "120000");
+    expect(screen.getByText("₹10,000.00 is held back each month.")).toBeTruthy();
+    await fireEvent.press(screen.getByText("Update"));
+    await fireEvent.press(screen.getByText("Save 2 changes"));
+    const sent = mockApi.useSaveBudget().mutateAsync.mock.calls[0][0];
+    expect(sent).toMatchObject({ monthlySalary: 9000000, fixed: [{ name: "Rent", amount: 1000000, yearly: 12000000, dueMonth: 12, dueDay: 21 }], variable: [{ name: "Power", amount: 320000 }] });
+    expect(screen.getByText("Budget saved.")).toBeTruthy();
+  });
+  it("won't wipe the budget with an empty salary, and keeps the edits when saving fails", async () => {
+    await go("Change budget");
+    await fireEvent.changeText(screen.getByLabelText("Salary each month, after tax"), "");
+    await fireEvent.press(screen.getByText("Save 1 change"));
+    expect(screen.getByText("Salary: enter an amount above 0.")).toBeTruthy();
+    mockApi.useSaveBudget().mutateAsync.mockRejectedValueOnce(new Error("Network request failed"));
+    await fireEvent.changeText(screen.getByLabelText("Salary each month, after tax"), "90000");
+    await fireEvent.press(screen.getByText("Save 1 change"));
+    expect(screen.getByText(/^Couldn't save\. .*Your edits are still here\.$/)).toBeTruthy();
+    expect(screen.getByLabelText("Salary each month, after tax").props.value).toBe("90000");
+  });
+  it("refuses a short password before asking the server", async () => {
+    await go("Change password");
+    await fireEvent.changeText(screen.getByLabelText("Current password"), "old");
+    await fireEvent.changeText(screen.getByLabelText("New password"), "short");
+    const button = screen.getAllByText("Change password").at(-1)!;
+    await fireEvent.press(button);
+    expect(mockApi.changePassword).not.toHaveBeenCalled();
+    await fireEvent.changeText(screen.getByLabelText("New password"), "long enough one");
+    await fireEvent.press(button);
+    expect(screen.getByText("Password changed.")).toBeTruthy();
+  });
+  it("deletes only after the typed word and the last question", async () => {
+    await go("Delete account");
+    await fireEvent.press(screen.getByText("Continue"));
+    expect(screen.queryByText("Delete my account")).toBeNull();
+    await fireEvent.changeText(screen.getByLabelText("Type DELETE to confirm"), "DELETE");
+    await fireEvent.press(screen.getByText("Continue"));
+    expect(mockApi.deleteAccount).not.toHaveBeenCalled();
+    mockApi.deleteAccount.mockRejectedValueOnce(Object.assign(new Error("no"), { status: 500 }));
+    await fireEvent.press(screen.getByText("Delete my account"));
+    expect(screen.getByText(/^Nothing was removed and you're still signed in/)).toBeTruthy();
+    await fireEvent.press(screen.getByText("Delete my account"));
+    expect(mockApi.deleteAccount).toHaveBeenCalledTimes(2);
+  });
+  it("the shared demo can change neither", async () => {
+    mockApi.useProfile = jest.fn(() => ok({ fullName: "Demo", isDemo: true }));
+    await go("Delete account");
+    expect(screen.queryByLabelText("Type DELETE to confirm")).toBeNull();
+  });
+});
+
+describe("Receipts", () => {
+  it("a picture chosen for a new expense goes to that same expense", async () => {
+    await render(<MainScreen />);
+    await fireEvent.press(screen.getByLabelText("Add transaction"));
+    await fireEvent.changeText(screen.getByLabelText(/^Amount/), "50");
+    await fireEvent.changeText(screen.getByLabelText(/^(Title|What|Name)/), "Tea");
+    await fireEvent.press(screen.getByText("Take a photo"));
+    expect(screen.getByText("A picture is ready. It is sent when you save.")).toBeTruthy();
+    await fireEvent.press(screen.getByText("Add expense"));
+    const made = mockApi.useCreateTransaction().mutateAsync.mock.calls[0][0];
+    expect(mockApi.useSetReceipt().mutateAsync.mock.calls[0][0]).toMatchObject({ tx: { id: made.id, receiptPath: null }, file: { size: 3 } });
   });
 });

@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { errorText } from "@financetask/core";
 import { useTitle } from "../lib/useTitle";
 import { Aurora } from "../ui/Shell";
-import { goodPassword, PASSWORD_HINT } from "../lib/password";
+import { goodPassword, PASSWORD_HINT } from "@financetask/core";
 import { NewPassword } from "../ui/NewPassword";
 
 /** Reached from the emailed link, which signs the user in. */

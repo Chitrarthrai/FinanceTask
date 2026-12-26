@@ -10,7 +10,7 @@ describe("parseQuickAdd", () => {
     expect(parseQuickAdd("add rs 40 to chai")).toEqual({ amount: 4000, title: "Chai" });
   });
   it("is not fooled by plain text, zero or half-typed input", () => {
-    expect(["go to reports", "spent 250", "spent 0 on tea", "spent on tea", ""].map(parseQuickAdd)).toEqual([null, null, null, null, null]);
+    expect(["go to reports", "spent 250", "spent 0 on tea", "spent on tea", ""].map((text) => parseQuickAdd(text))).toEqual([null, null, null, null, null]);
   });
 });
 

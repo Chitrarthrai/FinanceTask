@@ -11,7 +11,7 @@ import { queryClient } from "../lib/queryClient";
 import { RowDraftsProvider } from "../lib/rowDrafts";
 import { UndoProvider } from "../lib/undo";
 import { parseBudget } from "../lib/budgetForm";
-import { goodPassword } from "../lib/password";
+import { goodPassword } from "@financetask/core";
 import { Transactions } from "./Transactions";
 import { PrefsProvider } from "../lib/prefs";
 import { planets } from "../ui/galaxy";

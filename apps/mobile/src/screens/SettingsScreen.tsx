@@ -1,13 +1,24 @@
-import { settingsOn, errorText, formatMoneyShort } from "@financetask/core";
+import { settingsOn, errorText, formatMoneyShort, type BudgetForm } from "@financetask/core";
 import { signOut, useApiClient, useProfile, useSaveProfile, type BudgetData } from "@financetask/api";
-import { useState } from "react";
-import { ScrollView, View } from "react-native";
+import { useEffect, useState } from "react";
+import { BackHandler, ScrollView, View } from "react-native";
 import { forgetLock, setLock, useLockOn } from "../lib/lock";
 import { useOffline } from "../lib/offline";
-import { Button, Card, Field, Loaded, T } from "../ui/kit";
+import { DeletePart, PasswordPart } from "../ui/AccountPart";
+import { Avatar, PhotoButtons } from "../ui/Avatar";
+import { BudgetEditor } from "../ui/BudgetEditor";
+import { Button, Card, Field, IconButton, Loaded, T } from "../ui/kit";
 
-/** Your name, the budget to read, and signing out. The budget itself is changed on the website for now. */
-export function SettingsScreen({ b }: { b?: BudgetData }) {
+const PAGES = { budget: "Budget", password: "Password", delete: "Delete account" };
+
+/** Your profile, budget, app lock and account. Budget, password and deleting have a page of their own. */
+export function SettingsScreen({ b, draft, setDraft }: { b?: BudgetData; draft: BudgetForm | null; setDraft: (f: BudgetForm | null) => void }) {
+  const [page, setPage] = useState<keyof typeof PAGES | null>(null);
+  useEffect(() => {
+    if (!page) return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => { setPage(null); return true; });
+    return () => sub.remove();
+  }, [page]);
   const client = useApiClient();
   const profile = useProfile();
   const save = useSaveProfile();
@@ -27,6 +38,13 @@ export function SettingsScreen({ b }: { b?: BudgetData }) {
   const keep = async () => {
     try { await save.mutateAsync({ fullName: name }); setName(null); } catch { /* shown below; the typed name stays */ }
   };
+  if (page) return (
+    <ScrollView key={page} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: 120, gap: 16 }}>
+      <View className="flex-row items-center gap-s2"><IconButton icon="back" label="Back to Settings" onPress={() => setPage(null)} /><T font="display" accessibilityRole="header" className="text-h2 text-text">{PAGES[page]}</T></View>
+      {page === "budget" ? b && <BudgetEditor b={b} draft={draft} setDraft={setDraft} />
+        : <Loaded query={profile} what="your account">{(p) => (page === "password" ? <PasswordPart p={p} /> : <DeletePart p={p} onCancel={() => setPage(null)} />)}</Loaded>}
+    </ScrollView>
+  );
   return (
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: 120, gap: 16 }}>
       <T font="display" accessibilityRole="header" className="text-h2 text-text">Settings</T>
@@ -34,9 +52,13 @@ export function SettingsScreen({ b }: { b?: BudgetData }) {
         <T font="semibold" accessibilityRole="header">Profile</T>
         <Loaded query={profile} what="your profile">
           {(p) => name === null ? (
+            <View className="gap-s3">
             <View className="flex-row items-center justify-between gap-s3">
+              <Avatar path={p.avatarPath} letter={(p.fullName?.trim() || p.email || "You")[0].toUpperCase()} />
               <View className="min-w-0 flex-1"><T font="medium" numberOfLines={1}>{p.fullName?.trim() || "No name yet"}</T><T numberOfLines={1} className="text-small text-text2">{p.email}</T></View>
               <Button kind="text" label="Edit name" onPress={() => { save.reset(); setName(p.fullName ?? ""); }} />
+            </View>
+            <PhotoButtons p={p} />
             </View>
           ) : (
             <View className="gap-s3">
@@ -52,7 +74,8 @@ export function SettingsScreen({ b }: { b?: BudgetData }) {
           {([["Monthly salary", s.monthlySalary], ["Fixed costs", sum(s.fixed)], ["Changing bills", sum(s.variable)], ["Savings", b.savings], ["Emergency fund", s.emergencyFund]] as const).map(([k, v]) => (
             <View key={k} accessible className="min-h-[40px] flex-row items-center justify-between border-t border-border"><T className="text-small text-text2">{k}</T><T font="number" className="text-small text-text">{formatMoneyShort(v, b.currency)}</T></View>
           ))}
-          <T className="text-caption text-text2">To change it, open Settings on the website.</T>
+          {draft && <T className="text-small text-warning">You have edits that aren't saved yet.</T>}
+          {b.health !== "unconfigured" && <Button kind="outline" label="Change budget" onPress={() => setPage("budget")} />}
         </Card>
       )}
       <Card className="gap-s3">
@@ -60,6 +83,11 @@ export function SettingsScreen({ b }: { b?: BudgetData }) {
         <T className="text-small text-text2">{lock ? "On. It asks for your fingerprint, face or PIN when the app opens, and after more than a minute away." : "Off. Anyone holding this unlocked phone can open the app."}</T>
         {lockError && <T accessibilityRole="alert" className="text-small text-danger">{lockError}</T>}
         <Button kind="outline" label={lock ? "Turn off the lock" : "Turn on the lock"} disabled={lock === null || locking} onPress={() => void switchLock()} />
+      </Card>
+      <Card className="gap-s2">
+        <T font="semibold" accessibilityRole="header">Account</T>
+        <Button kind="outline" label="Change password" onPress={() => setPage("password")} />
+        <Button kind="text" label="Delete account" onPress={() => setPage("delete")} />
       </Card>
       {error && <T accessibilityRole="alert" className="text-danger">{error}</T>}
       {unsent > 0 && <T className="text-small text-warning">{`${unsent === 1 ? "1 entry hasn't" : `${unsent} entries haven't`} been sent yet. If you sign out, ${unsent === 1 ? "it stays" : "they stay"} on this phone and ${unsent === 1 ? "is" : "are"} sent when you sign in here again.`}</T>}

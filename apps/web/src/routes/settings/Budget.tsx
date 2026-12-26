@@ -3,7 +3,7 @@ import { lineCategory, useCategories, useTransactions, type BudgetData } from "@
 import { amountAdvice, budgetOn, costStatus, formatMoney, formatMoneyShort, monthlyShare, monthName, nearDate, nth, parseAmount, planAfter, shortDate, type BudgetLine, type BudgetSettings, type LocalDate } from "@financetask/core";
 import { Link } from "react-router-dom";
 import { useLeaveWarning } from "../../lib/useLeaveWarning";
-import { changesIn, lineChanged, parseBudget, plain, type CostKind, type Form, type Line } from "../../lib/budgetForm";
+import { changesIn, costNameTaken, lineChanged, parseBudget, plain, type CostKind, type Form, type Line } from "../../lib/budgetForm";
 import { symbolOf } from "../../ui/entry";
 import { Icon } from "../../ui/Icon";
 import { Head, panel, toned } from "./parts";
@@ -189,14 +189,8 @@ export function CostsSection({ kind, b, form, change, state }: Props & { kind: C
   };
   const filed = categories?.filter((c) => c.kind === "variable").map((c) => c.name) ?? [];
   const waiting = lines.filter(lineChanged).length;
-  // Payments are found by name. Two that were already saved with one name stay as they are.
-  const savedAs = (l: Line) => l.was?.name.trim().toLowerCase();
-  const nameTaken = (line: Line) => {
-    const name = line.name.trim().toLowerCase();
-    return [...form.fixed, ...form.variable].some((l) => l.key !== line.key && !l.removed && l.name.trim().toLowerCase() === name && !(savedAs(line) === name && savedAs(l) === name));
-  };
   const toggle = (l: Line) => {
-    if (l.removed && nameTaken(l)) return setClash(l.key);
+    if (l.removed && costNameTaken(form, l)) return setClash(l.key);
     put({ ...l, removed: !l.removed });
     if (open !== "new" && open?.key === l.key) setOpen(null);
   };

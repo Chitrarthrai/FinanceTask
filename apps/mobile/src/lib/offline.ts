@@ -86,6 +86,9 @@ export function takeBack(id: string): Waiting | undefined {
   return was;
 }
 
+/** For a deleted account: there is nobody left to send it for. */
+export function forgetWaiting(): void { if (state.user) setWaiting([]); }
+
 /** Changes the status of a task that still waits. Once it has been sent this does nothing, and the list shows the server's. */
 export function finishWaiting(id: string, status: "todo" | "in_progress" | "done" | "not_done"): void {
   const w = state.waiting.find((x) => x.id === id);

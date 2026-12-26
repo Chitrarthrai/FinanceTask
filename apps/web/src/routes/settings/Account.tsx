@@ -5,7 +5,7 @@ import { Link } from "react-router-dom";
 import { EVERYTHING, exportFiles } from "../../lib/exporting";
 import { deviceName } from "../../lib/device";
 import { useLeaveWarning } from "../../lib/useLeaveWarning";
-import { goodPassword, PASSWORD_HINT } from "../../lib/password";
+import { goodPassword, PASSWORD_HINT } from "@financetask/core";
 import { Icon } from "../../ui/Icon";
 import { NewPassword } from "../../ui/NewPassword";
 import { PhotoEditor, Photo } from "./Photo";

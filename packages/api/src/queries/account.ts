@@ -1,6 +1,7 @@
 import type { QuietHours } from "@financetask/core";
 import type { ApiClient } from "../client";
 import { ApiError, unwrap } from "../errors";
+import { bodyOf, fileId, type PhoneFile } from "./files";
 
 export interface ProfileInput {
   fullName?: string | null;
@@ -26,10 +27,10 @@ export async function saveProfile(client: ApiClient, userId: string, v: ProfileI
 const photos = (client: ApiClient) => client.storage.from("avatars");
 
 /** New file first, then the profile, then the old file: whatever fails, the profile never points at a missing photo. */
-export async function saveAvatar(client: ApiClient, userId: string, old: string | null, photo: Blob | null): Promise<void> {
-  const path = photo && `${userId}/${crypto.randomUUID()}.jpg`;
-  if (path) {
-    const { error } = await photos(client).upload(path, photo, { contentType: "image/jpeg" });
+export async function saveAvatar(client: ApiClient, userId: string, old: string | null, photo: Blob | PhoneFile | null): Promise<void> {
+  const path = photo && `${userId}/${fileId()}.jpg`;
+  if (photo && path) {
+    const { error } = await photos(client).upload(path, bodyOf(photo), { contentType: "image/jpeg" });
     if (error) throw new ApiError(error.message);
   }
   try {

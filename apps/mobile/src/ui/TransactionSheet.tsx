@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { useCategories, useCreateTransaction, useTwins, useUpdateTransaction, type BudgetData, type Transaction } from "@financetask/api";
+import { useCategories, useCreateTransaction, useSetReceipt, useTwins, useUpdateTransaction, type BudgetData, type PhoneFile, type Transaction } from "@financetask/api";
 import { addDays, dayTitle, errorText, fromLocalDateTime, fromMinor, parseAmount, PAYMENT_METHODS, paymentLabel, toLocalDate, toLocalTime, formatMoney, shortDate, type TransactionInput } from "@financetask/core";
-import { KeyboardAvoidingView, Modal, Platform, ScrollView, View } from "react-native";
+import { Alert, KeyboardAvoidingView, Modal, Platform, ScrollView, View } from "react-native";
 import { isWaiting, saveOrWait } from "../lib/offline";
 import { newId } from "../lib/id";
 import { Button, Choice, Field, IconButton, T } from "./kit";
+import { Receipt } from "./Receipt";
 import { useCategoryColor } from "./theme";
 
 const NONE = "none";
@@ -34,9 +35,13 @@ export function TransactionSheet({ editing, review, b, onClose, onDelete }: { ed
   const [method, setMethod] = useState(from ? (from.paymentMethod ?? NONE) : "upi");
   const [notes, setNotes] = useState(from?.notes ?? "");
   const [tried, setTried] = useState(false);
+  const [photo, setPhoto] = useState<PhoneFile | null>(null);
+  const [sending, setSending] = useState(false);
+  const receipt = useSetReceipt();
+  const saved = editing && !isWaiting(editing.id) ? editing : undefined;
 
   const minor = parseAmount(amount);
-  const busy = create.isPending || update.isPending || deciding;
+  const busy = create.isPending || update.isPending || deciding || sending;
   const twin = useTwins(review && minor !== null ? { type, amount: minor, date } : null).data?.find((t) => t.id !== review?.start.id);
   const failure = create.error ?? update.error;
   const noun = type === "income" ? "income" : "expense";
@@ -59,8 +64,16 @@ export function TransactionSheet({ editing, review, b, onClose, onDelete }: { ed
     };
     if (review) return decide(() => review.approve(input));
     try {
-      if (editing && !isWaiting(editing.id)) await update.mutateAsync({ id: editing.id, input });
-      else { const own = editing?.id ?? id; await saveOrWait({ kind: "transaction", id: own, input, source: editing?.source === "shared_sms" ? "shared_sms" : "manual" }, () => create.mutateAsync({ ...input, id: own })); }
+      if (saved) await update.mutateAsync({ id: saved.id, input });
+      else { const own = editing?.id ?? id;
+        const how = await saveOrWait({ kind: "transaction", id: own, input, source: editing?.source === "shared_sms" ? "shared_sms" : "manual" }, () => create.mutateAsync({ ...input, id: own }));
+        if (photo) {
+          setSending(true);
+          // The entry is in by now, so a receipt that can't be sent is no reason to call it failed.
+          const sent = how === "saved" && (await receipt.mutateAsync({ tx: { id: own, receiptPath: null }, file: photo }).then(() => true, () => false));
+          if (!sent) Alert.alert("Saved without its receipt", how === "saved" ? "The picture couldn't be sent. Open the entry to add it again." : "There is no connection. Once the entry has been sent, open it to add the picture again.");
+        }
+      }
       onClose();
     } catch {
       // shown below from the mutation's error; the form keeps what was typed
@@ -97,6 +110,7 @@ export function TransactionSheet({ editing, review, b, onClose, onDelete }: { ed
               <Choice options={[...new Set<string>([...PAYMENT_METHODS, method, NONE])].map((m) => ({ value: m, label: m === NONE ? "Not set" : (paymentLabel(m) ?? m) }))} value={method} onChange={setMethod} />
             </View>
             <Field label="Notes" placeholder="Optional" maxLength={500} value={notes} onChangeText={setNotes} />
+            {!review && (saved ? <Receipt key={saved.receiptPath} of={saved} /> : <Receipt picked={photo} onPick={setPhoto} />)}
             {failure && <T accessibilityRole="alert" className="text-small text-danger">{`Not saved. ${errorText(failure, "Check your connection and try again.")}`}</T>}
             {review?.error && <T accessibilityRole="alert" className="text-small text-danger">{`Not saved. ${review.error}`}</T>}
             <Button label={busy ? "Saving…" : review ? "Approve" : editing ? "Save" : `Add ${noun}`} busy={busy} disabled={busy} onPress={() => void submit()} />

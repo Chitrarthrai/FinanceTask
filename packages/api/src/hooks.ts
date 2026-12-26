@@ -38,6 +38,7 @@ import { listNotes, saveNote, setNoteDeleted, sortNotes, type Note, type NoteInp
 import { createTask, listTasks, listTasksDue, markNotDone, setTaskDeleted, updateTask, type TaskPatch } from "./queries/tasks";
 import { countInCategory, createCategory, deleteCategory, updateCategory, type AfterDelete } from "./queries/categories";
 import { decide, findTwins, listPayees, listWaiting, rememberPayee, undecide, type Payee, type Waiting } from "./queries/review";
+import type { PhoneFile } from "./queries/files";
 import { completeTask, fetchProfile, listCategories, listOpenTasks } from "./queries/home";
 import {
   createTransaction,
@@ -186,7 +187,7 @@ export function useAvatar(path: string | null | undefined): UseQueryResult<Blob>
 export function useSaveAvatar() {
   const client = useApiClient();
   const qc = useQueryClient();
-  return useMutation<void, Error, { old: string | null; photo: Blob | null }>({
+  return useMutation<void, Error, { old: string | null; photo: Blob | PhoneFile | null }>({
     mutationFn: async ({ old, photo }) => saveAvatar(client, await currentUserId(client), old, photo),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["profile"] }),
   });
@@ -198,7 +199,7 @@ type ReceiptOwner = Pick<Transaction, "id" | "receiptPath">;
 export function useSetReceipt() {
   const client = useApiClient();
   const qc = useQueryClient();
-  return useMutation<boolean, Error, { tx: ReceiptOwner; file: File | null; signal?: AbortSignal }>({
+  return useMutation<boolean, Error, { tx: ReceiptOwner; file: File | PhoneFile | null; signal?: AbortSignal }>({
     mutationFn: async ({ tx, file, signal }) => replaceReceipt(client, await currentUserId(client), tx, file, signal),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["transactions"] }),
   });

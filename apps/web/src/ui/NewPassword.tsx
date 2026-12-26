@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { passwordChecks } from "../lib/password";
+import { passwordChecks } from "@financetask/core";
 
 /** A new password, with its rules ticked off while typing. */
 export function NewPassword({ label = "New password", value, email, disabled, onChange }: { label?: string; value: string; email?: string | null; disabled?: boolean; onChange: (v: string) => void }) {

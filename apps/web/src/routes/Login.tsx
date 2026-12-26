@@ -4,7 +4,7 @@ import { errorText } from "@financetask/core";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { useTitle } from "../lib/useTitle";
 import { keepSignedIn } from "../lib/keepSignedIn";
-import { goodPassword, PASSWORD_HINT } from "../lib/password";
+import { goodPassword, PASSWORD_HINT } from "@financetask/core";
 import { EntryCard, EntryFrame, LegalLinks } from "../ui/EntryFrame";
 import { Icon } from "../ui/Icon";
 import { NewPassword } from "../ui/NewPassword";

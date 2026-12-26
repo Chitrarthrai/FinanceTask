@@ -15,6 +15,6 @@
       "edgeToEdgeEnabled": true,
       "allowBackup": false
     },
-    "plugins": ["expo-secure-store", "expo-local-authentication", "expo-system-ui", "./plugins/withAndroidRelease"]
+    "plugins": [["expo-image-picker", { "cameraPermission": "Used to photograph a receipt or your profile picture.", "microphonePermission": false }], "expo-secure-store", "expo-local-authentication", "expo-system-ui", "./plugins/withAndroidRelease"]
   }
 }

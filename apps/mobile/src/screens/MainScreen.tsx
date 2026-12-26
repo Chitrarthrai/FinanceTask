@@ -1,4 +1,5 @@
 import { useBudget } from "@financetask/api";
+import type { BudgetForm } from "@financetask/core";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, BackHandler, Pressable, View } from "react-native";
 import { Button, Icon, T, type IconName } from "../ui/kit";
@@ -19,6 +20,7 @@ export function MainScreen() {
   const [adding, setAdding] = useState(false);
   const [setup, setSetup] = useState(false);
   const [started, setStarted] = useState(false); // the setup stays in the background, so "Finish later" keeps the answers
+  const [draft, setDraft] = useState<BudgetForm | null>(null); // budget edits outlive the Settings tab
   const color = useColor();
   const budget = useBudget();
   const b = budget.data;
@@ -46,7 +48,7 @@ export function MainScreen() {
       {started && b?.health === "unconfigured" && <View style={{ flex: 1, display: setup ? "flex" : "none" }}><SetupScreen b={b} onClose={() => { setSetup(false); setTab("home"); }} /></View>}
       {!(setup && b?.health === "unconfigured") && <>
       {tab === "home" ? <HomeScreen onSeeAll={() => setTab("money")} onTasks={() => setTab("tasks")} onSetup={() => { setStarted(true); setSetup(true); }} />
-        : tab === "settings" ? <SettingsScreen b={b} />
+        : tab === "settings" ? <SettingsScreen b={b} draft={draft} setDraft={setDraft} />
         : !b ? needsBudget : tab === "money" ? <MoneyScreen b={b} /> : <TasksScreen b={b} />}
       <View className="absolute inset-x-4 bottom-4 h-[68px] flex-row items-center gap-s1 rounded-full border border-border bg-surface1 px-s2">
         {item("home", "Home")}

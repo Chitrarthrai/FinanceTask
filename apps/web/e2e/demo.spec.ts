@@ -115,3 +115,52 @@ for (const expired of [false, true]) {
     await expect(page.getByLabel("Salary, after tax")).toHaveValue("123456");
   });
 }
+
+test("the card about export stays inside the page at every width", async ({ page }) => {
+  await page.goto("/login?demo=1");
+  await expect(page.getByTestId("hero-remaining")).toHaveText(/₹/, { timeout: 20_000 });
+  for (const width of [320, 360, 390, 768, 1024, 1100, 1180, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/transactions");
+    await page.getByRole("button", { name: "Export CSV" }).click();
+    const card = (await page.getByRole("dialog", { name: "Export is off in the demo" }).boundingBox())!;
+    expect(card.x, `${width}`).toBeGreaterThanOrEqual(width >= 1024 ? 90 : 0); // clear of the side menu
+    expect(card.x + card.width, `${width}`).toBeLessThanOrEqual(width);
+  }
+});
+
+for (const answer of ["slow", "500", "dropped"] as const) {
+  test(`Create free account opens the new account form when the sign-out is ${answer}`, async ({ page }) => {
+    await page.goto("/login?demo=1");
+    await expect(page.getByTestId("hero-remaining")).toHaveText(/₹/, { timeout: 20_000 });
+    await page.route(/auth\/v1\/logout/, async (r) => {
+      if (answer === "dropped") return r.abort();
+      if (answer === "500") return r.fulfill({ status: 500, body: "{}" });
+      await new Promise((done) => setTimeout(done, 3000));
+      return r.continue().catch(() => {});
+    });
+    await page.goto("/transactions");
+    await page.getByRole("button", { name: "Create free account" }).click();
+    await expect(page).toHaveURL(/\/login\?signup=1$/, { timeout: 2000 });
+    await expect(page.getByRole("radio", { name: "Create account" })).toBeChecked();
+  });
+}
+
+test("a very long name doesn't push the demo banner off the page", async ({ page }) => {
+  await page.route(/rest\/v1\/profiles/, async (r) => {
+    const response = await r.fetch();
+    const body = await response.json();
+    const long = (p: object) => ({ ...p, full_name: "W".repeat(80) });
+    await r.fulfill({ response, json: Array.isArray(body) ? body.map(long) : long(body) });
+  });
+  await page.goto("/login?demo=1");
+  await expect(page.getByTestId("hero-remaining")).toHaveText(/₹/, { timeout: 20_000 });
+  for (const width of [390, 1024]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const path of ["/", "/transactions", "/settings/profile"]) {
+      await page.goto(path);
+      await expect(path === "/" ? page.getByTestId("hero-remaining") : page.getByText("WWWWW").first()).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `${path} ${width}`).toBeLessThanOrEqual(0);
+    }
+  }
+});

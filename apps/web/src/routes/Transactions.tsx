@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { kindOn, toSpendEntry, useBudget, useCategories, useDeleteTransaction, useProfile, useRepeats, useRestoreTransaction, useSearchTransactions, useTransactions, SEARCH_LIMIT, type BudgetData, type Transaction, type TransactionSearch } from "@financetask/api";
+import { kindOn, toSpendEntry, useBudget, useCategories, useDeleteTransaction, useRepeats, useRestoreTransaction, useSearchTransactions, useTransactions, SEARCH_LIMIT, type BudgetData, type Transaction, type TransactionSearch } from "@financetask/api";
 import { budgetOn, clock, closestWord, dayTitle, daysUnderBudget, errorText, formatMoney, fromMinor, groupByDay, leftToday, monthName, monthRange, monthTitle, paymentLabel, settingsOn, shiftMonth, shortDate, withoutSpend, type CurrencyCode } from "@financetask/core";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { download, toCsv } from "../lib/csv";
@@ -11,7 +11,7 @@ import { useOnline } from "../lib/useOnline";
 import { useWide } from "../lib/useWide";
 import { AddLine, type Start } from "../ui/AddLine";
 import type { Draft, EntryType } from "../ui/entry";
-import { DemoBanner, OffInDemo } from "../ui/Demo";
+import { DemoBanner, OffInDemo, useDemo } from "../ui/Demo";
 import { Icon } from "../ui/Icon";
 import { Notice } from "../ui/Notice";
 import { PickSelect } from "../ui/Pick";
@@ -46,7 +46,7 @@ export function Transactions() {
   const before = useTransactions(shiftMonth(month, -1));
   const categories = useCategories();
   const repeats = useRepeats();
-  const demo = useProfile().data?.isDemo;
+  const demo = useDemo();
   const remove = useDeleteTransaction();
   const restore = useRestoreTransaction();
   const wide = useWide();

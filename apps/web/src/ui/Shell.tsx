@@ -72,9 +72,9 @@ export function Shell({ kicker, title, actions, home, back, onAdd, onNew, childr
       <main id="main" className="flex flex-col gap-5 px-4 pb-32 pt-6 lg:pb-10 lg:pl-28 lg:pr-8">
         <header className="flex flex-wrap items-center gap-x-4 gap-y-3">
           {back && <Link to={back.to} aria-label={back.label} className="round -mr-2"><Icon name="back" /></Link>}
-          <div className="min-w-0 flex-1 lg:min-w-[220px] lg:flex-none">
+          <div className="min-w-0 flex-1 lg:min-w-[220px] lg:max-w-[40%] lg:flex-none">
             {kicker && <p className="text-[13px] text-text2">{kicker}</p>}
-            <h1 className="font-display text-[24px] font-semibold tracking-tight lg:text-[26px]">{title}</h1>
+            <h1 className="wrap-anywhere font-display text-[24px] font-semibold tracking-tight lg:text-[26px]">{title}</h1>
           </div>
           {wide && <div className="flex flex-1 justify-center"><CommandBar /></div>}
           {!home && b && hero && hero.state !== "setup" && (

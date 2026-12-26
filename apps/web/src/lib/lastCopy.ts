@@ -8,7 +8,8 @@ import type { QueryClient, QueryKey } from "@tanstack/react-query";
  */
 const KEY = "financetask.lastCopy";
 interface Entry { key: QueryKey; data: unknown; at: number }
-interface Copy { user: string; month: string; timezone: string; entries: Entry[] }
+interface Copy { user: string; month: string; timezone: string; entries: Entry[]; /** Set for the shared demo only: a real account's name isn't kept. */ demo?: Demo }
+export interface Demo { name: string | null }
 
 let user: string | null = null;
 let opened = Date.now();
@@ -32,6 +33,8 @@ function save(qc: QueryClient) {
   const budget = qc.getQueryData<BudgetData>(["budget", "auto"]);
   if (!user || !budget) return;
   const month = today(budget.timezone).slice(0, 7);
+  const profile = qc.getQueryData<{ isDemo: boolean; fullName: string | null }>(["profile"]);
+  const demo = profile ? (profile.isDemo ? { name: profile.fullName } : undefined) : usable()?.demo;
   // What couldn't be fetched this time stays as it was.
   const entries = new Map((usable()?.entries ?? []).map((e) => [JSON.stringify(e.key), e]));
   for (const q of qc.getQueryCache().getAll()) {
@@ -40,7 +43,7 @@ function save(qc: QueryClient) {
     const data = q.queryKey[0] === "transactions" ? (q.state.data as { id: string }[]).filter((t) => !t.id.startsWith("temp-")) : q.state.data;
     entries.set(JSON.stringify(q.queryKey), { key: q.queryKey, data, at: q.state.dataUpdatedAt });
   }
-  try { localStorage.setItem(KEY, JSON.stringify({ user, month, timezone: budget.timezone, entries: [...entries.values()] } satisfies Copy)); } catch { /* full or blocked: there is simply no copy */ }
+  try { localStorage.setItem(KEY, JSON.stringify({ user, month, timezone: budget.timezone, entries: [...entries.values()], demo } satisfies Copy)); } catch { /* full or blocked: there is simply no copy */ }
 }
 
 /** Keeps the copy up to date while someone is signed in. Call once, before the app starts. */
@@ -63,6 +66,9 @@ export function followSession(client: ApiClient, qc: QueryClient): () => void {
   });
   return () => { clearTimeout(timer); unsubscribe(); data.subscription.unsubscribe(); };
 }
+
+/** The demo this browser is signed in to, as far as the copy knows: before the profile has loaded, or without internet. */
+export const keptDemo = (): Demo | null => usable()?.demo ?? null;
 
 /** When the copy was loaded, "9:41 PM" or "9:41 PM on 21 Dec". Null when there is none to show. */
 export function copyTime(): string | null {

@@ -1,6 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { copyTime, followSession, showCopy } from "./lastCopy";
+import { copyTime, followSession, keptDemo, showCopy } from "./lastCopy";
 
 const settings = { monthlySalary: 3100000, fixed: [], variable: [], savings: { mode: "amount", value: 0 }, emergencyFund: 0 };
 const budget = { today: "2026-12-21", timezone: "Asia/Kolkata", currency: "INR", settings, plan: [{ startsOn: "2000-01-01", settings, alreadySpent: 0 }], spends: [{ amount: 1000000, localDate: "2026-12-21", countsAgainstPocket: true }], remainingToday: 1 };
@@ -85,4 +85,21 @@ it("a session that can't be checked offline doesn't throw the copy away", async 
   expect(copyTime()).toBeNull();
   expect(JSON.stringify(localStorage)).not.toContain("Chai");
   vi.restoreAllMocks();
+});
+it("remembers that it is the demo, and never the name of a real account", async () => {
+  auth("SIGNED_IN", { user: { id: "a" } });
+  await fetched(["profile"], { email: "demo@x.in", fullName: "Aarav Shah", isDemo: true });
+  await fetched(["budget", "auto"], budget);
+  vi.advanceTimersByTime(1000);
+  load();
+  auth("INITIAL_SESSION", { user: { id: "a" } });
+  expect(keptDemo()).toEqual({ name: "Aarav Shah" });
+  // The next save, before the profile has loaded, doesn't forget it.
+  await fetched(["budget", "auto"], budget);
+  vi.advanceTimersByTime(1000);
+  expect(keptDemo()).toEqual({ name: "Aarav Shah" });
+  await fetched(["profile"], { email: "a@b.in", fullName: "Asha Rao", isDemo: false });
+  vi.advanceTimersByTime(1000);
+  expect(keptDemo()).toBeNull();
+  expect(JSON.stringify(localStorage)).not.toContain("Asha");
 });

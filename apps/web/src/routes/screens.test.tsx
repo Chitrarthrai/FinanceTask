@@ -408,6 +408,31 @@ describe("Demo", () => {
     expect(save).toHaveBeenCalled();
     save.mockRestore();
   });
+  it("asks before Create free account throws unsaved edits away", async () => {
+    api.signOut.mockClear();
+    api.signOut.mockResolvedValue(undefined);
+    show(<BudgetDraftProvider><Routes><Route path="/settings/:section?" element={<Settings />} /></Routes></BudgetDraftProvider>, "/settings/budget");
+    fireEvent.change(screen.getByLabelText(/^Salary, after tax/), { target: { value: "123456" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create free account" }));
+    expect(screen.getByRole("alert").textContent).toContain("Your unsaved changes will be lost.");
+    expect(api.signOut).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Keep editing" }));
+    expect((screen.getByLabelText(/^Salary, after tax/) as HTMLInputElement).value).toBe("123456");
+    fireEvent.click(screen.getByRole("button", { name: "Create free account" }));
+    fireEvent.click(screen.getByRole("button", { name: "Leave without saving" }));
+    await waitFor(() => expect(api.signOut).toHaveBeenCalledTimes(1));
+  });
+  it("still knows it is the demo when only the kept copy is there", () => {
+    api.useProfile.mockReturnValue({ ...ok(undefined), isSuccess: false });
+    const kept = vi.spyOn(lastCopy, "keptDemo").mockReturnValue({ name: "Aarav Shah" });
+    const save = vi.spyOn(csv, "download").mockImplementation(() => {});
+    show(<Transactions />);
+    expect(screen.getByRole("note", { name: "Demo account" }).textContent).toContain("for “Aarav”");
+    fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));
+    expect(screen.getByRole("dialog", { name: "Export is off in the demo" })).toBeTruthy();
+    expect(save).not.toHaveBeenCalled();
+    kept.mockRestore(); save.mockRestore();
+  });
   it("the sign-in page opens on a new account when asked", () => {
     show(<Login demo={{}} />, "/login?signup=1");
     expect((screen.getByRole("radio", { name: "Create account" }) as HTMLInputElement).checked).toBe(true);

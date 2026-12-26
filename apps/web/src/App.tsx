@@ -1,8 +1,9 @@
 import { useSession } from "@financetask/api";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { BudgetDraftProvider } from "./lib/budgetDraft";
 import { demo } from "./lib/api";
+import { leaveForAccount, loginPath } from "./lib/leaving";
 import { storedUser } from "./lib/lastCopy";
 import { useOnline } from "./lib/useOnline";
 import { RowDraftsProvider } from "./lib/rowDrafts";
@@ -21,12 +22,13 @@ export function App() {
   // Once open it stays open while the sign-in is renewed, or edits made offline would be lost.
   const kept = session.status !== "signedIn" && (waiting || opened.current) && storedUser() !== null;
   opened.current = kept;
+  useEffect(() => { if (session.status === "signedIn") leaveForAccount(false); }, [session.status]);
   if (session.status === "loading" && !kept) return <LoadingRows what="FinanceTask" className="mx-auto max-w-[760px] p-6" />;
   if (session.status === "signedOut" && !kept) {
     return (
       <Routes>
         <Route path="/login" element={<Login demo={demo} />} />
-        <Route path="*" element={<Navigate to="/login" replace />} />
+        <Route path="*" element={<Navigate to={loginPath()} replace />} />
       </Routes>
     );
   }

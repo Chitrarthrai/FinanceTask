@@ -5,6 +5,7 @@ import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { usePrefs } from "../lib/prefs";
 import { useKeys } from "../lib/useKeys";
 import { useWide } from "../lib/useWide";
+import { Bell } from "./Bell";
 import { Brand } from "./Brand";
 import { CommandBar } from "./CommandBar";
 import { Icon } from "./Icon";
@@ -128,6 +129,7 @@ export function Shell({ kicker, title, actions, home, back, onAdd, onNew, childr
               </span>
             </Link>
           )}
+          <Bell />
           <button type="button" className="round glass" style={{ borderRadius: 999 }} aria-label="Hide amounts" aria-pressed={prefs.privacy} onClick={() => setPrefs({ privacy: !prefs.privacy })}>
             <Icon name={prefs.privacy ? "eyeOff" : "eye"} />
           </button>

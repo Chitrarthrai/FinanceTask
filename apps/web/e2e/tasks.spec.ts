@@ -1,4 +1,5 @@
-import { expect, test, type BrowserContext } from "@playwright/test";
+import type { BrowserContext } from "@playwright/test";
+import { expect, test } from "./test";
 
 type Row = Record<string, unknown> & { id: string; status: string; title?: string };
 /** The demo is shared, so its tasks are read once and every change stays in this browser. */

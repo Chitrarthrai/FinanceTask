@@ -1,5 +1,6 @@
 import type { ApiClient } from "../client";
 import { ApiError, unwrap } from "../errors";
+import { toQuietHours } from "@financetask/core";
 import { toCategory, toCurrency, toTask, type Category, type Profile, type Task } from "../mappers";
 
 export async function listCategories(client: ApiClient): Promise<Category[]> {
@@ -7,9 +8,9 @@ export async function listCategories(client: ApiClient): Promise<Category[]> {
 }
 
 export async function fetchProfile(client: ApiClient, userId: string): Promise<Omit<Profile, "email">> {
-  const res = await client.from("profiles").select("full_name, timezone, currency, is_demo, week_start, avatar_url").eq("id", userId).single();
+  const res = await client.from("profiles").select("full_name, timezone, currency, is_demo, week_start, avatar_url, quiet_hours").eq("id", userId).single();
   const p = unwrap(res);
-  return { fullName: p.full_name, timezone: p.timezone, currency: toCurrency(p.currency), isDemo: p.is_demo, weekStart: p.week_start === 0 ? 0 : 1, avatarPath: p.avatar_url };
+  return { fullName: p.full_name, timezone: p.timezone, currency: toCurrency(p.currency), isDemo: p.is_demo, weekStart: p.week_start === 0 ? 0 : 1, avatarPath: p.avatar_url, quietHours: toQuietHours(p.quiet_hours) };
 }
 
 /** Open tasks, soonest due first, undated last. */

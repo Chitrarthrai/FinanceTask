@@ -51,8 +51,8 @@ export function DeleteAccount({ p }: { p: Profile }) {
     try { markAccountGone(await deleteAccount(client)); } catch (e) {
       setAt(null);
       // Only an answer from the server proves that nothing happened.
-      const status = Number((e as { status?: number }).status);
-      return setError(status >= 400 ? "Nothing was removed and you're still signed in. Try again in a few minutes." : `We couldn't tell whether it worked. ${errorText(e, "Check your connection.")} Reload the page: if you can still see your money, nothing was removed.`);
+      const { status, code } = e as { status?: number; code?: string };
+      return setError(code === "not_started" || Number(status) >= 400 ? "Nothing was removed and you're still signed in. Try again in a few minutes." : `We couldn't tell whether it worked. ${errorText(e, "Check your connection.")} Reload the page: if you can still see your money, nothing was removed.`);
     }
     // The account is gone, so this only clears what the browser kept.
     try { await signOut(client); } catch { location.reload(); }

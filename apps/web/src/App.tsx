@@ -11,6 +11,7 @@ import { accountGone } from "./lib/accountGone";
 import { useOnline } from "./lib/useOnline";
 import { KeptProvider } from "./lib/kept";
 import { loadOthers, loadPage, page } from "./lib/page";
+import { RemindersProvider } from "./lib/reminders";
 import { RowDraftsProvider } from "./lib/rowDrafts";
 import { Landing } from "./routes/Landing";
 import { Login } from "./routes/Login";
@@ -76,6 +77,7 @@ export function App() {
     <KeptProvider>
     <TaskEditsProvider>
     <UndoProvider>
+    <RemindersProvider>
     <Routes>
       <Route path="/" element={<Home />} />
       <Route path="/transactions" element={<Transactions />} />
@@ -94,6 +96,7 @@ export function App() {
       <Route path="/privacy" element={<Privacy />} />
       <Route path="*" element={<NotFound />} />
     </Routes>
+    </RemindersProvider>
     </UndoProvider>
     </TaskEditsProvider>
     </KeptProvider>

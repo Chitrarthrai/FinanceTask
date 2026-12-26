@@ -26,6 +26,7 @@ const PATHS = {
   undo: "M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3",
   history: "M12 7v5l3 2M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5",
   rotate: "M20 11a8 8 0 1 0-2.3 6M20 4v7h-7",
+  bell: "M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 21h4",
   user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21a8 8 0 0 1 16 0",
   calendar: "M3 5h18v16H3zM3 9h18M8 3v4M16 3v4",
   bolt: "M13 2 4 14h7l-1 8 9-12h-7Z",

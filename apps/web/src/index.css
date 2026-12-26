@@ -267,10 +267,15 @@ aside.panel { padding: 20px; position: sticky; top: 24px; max-height: calc(100dv
 }
 dialog.panel { margin: 0; color: var(--color-text); padding: 20px; overflow-y: auto; }
 dialog.panel::backdrop { background: var(--scrim); }
+dialog.bell { margin: 0; inset: 10px 10px auto; width: auto; max-width: none; max-height: calc(100dvh - 20px); padding: 14px 16px; overflow-y: auto; color: var(--color-text); }
+dialog.bell[open] { display: flex; flex-direction: column; gap: 10px; }
+dialog.bell::backdrop { background: var(--scrim); }
 dialog.viewer { margin: auto; width: min(680px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 20px; overflow-y: auto; color: var(--color-text); }
 dialog.viewer[open] { display: flex; flex-direction: column; gap: 14px; }
 dialog.viewer::backdrop { background: var(--scrim); }
 @media (min-width: 900px) {
+  dialog.bell { inset: 84px 24px auto auto; width: 420px; max-height: calc(100dvh - 108px); }
+  dialog.bell::backdrop { background: transparent; }
   dialog.panel { inset: 24px 24px 24px auto; width: 420px; max-height: calc(100dvh - 48px); }
 }
 @media (max-width: 899.98px) {

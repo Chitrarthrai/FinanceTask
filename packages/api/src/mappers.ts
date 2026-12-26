@@ -6,6 +6,7 @@ import {
   type CurrencyCode,
   type LocalDate,
   type Minor,
+  type QuietHours,
   type SpendEntry,
   type TaskInput,
 } from "@financetask/core";
@@ -202,6 +203,7 @@ export interface Profile {
   weekStart: 0 | 1;
   /** Where the photo is in storage, or null. */
   avatarPath: string | null;
+  quietHours: QuietHours | null;
   isDemo: boolean;
   email: string | null;
 }

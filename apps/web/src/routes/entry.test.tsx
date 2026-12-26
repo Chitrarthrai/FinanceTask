@@ -15,6 +15,7 @@ vi.mock("./Tasks", () => ({ Tasks: () => <p>Tasks page</p> }));
 vi.mock("./Settings", () => ({ Settings: () => <p>Settings page</p> }));
 vi.mock("../lib/api", () => ({ demo: { email: "demo@x.co", password: "demo-pass" } }));
 vi.mock("../lib/taskEdits", () => ({ TaskEditsProvider: ({ children }: { children: React.ReactNode }) => children }));
+vi.mock("../lib/reminders", () => ({ RemindersProvider: ({ children }: { children: React.ReactNode }) => children }));
 vi.mock("../ui/Shell", () => ({ Aurora: () => null, Shell: ({ children }: { children: React.ReactNode }) => children }));
 
 const At = () => { const l = useLocation(); return <output>{l.pathname + l.search}</output>; };

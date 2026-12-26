@@ -4,6 +4,7 @@ import { leftToday, errorText, formatMoney, type CurrencyCode } from "@financeta
 import { ACCENTS, HEROES, THEMES, usePrefs, VISUALS } from "../../lib/prefs";
 import { symbolOf } from "../../ui/entry";
 import { Icon } from "../../ui/Icon";
+import { RemindersSettings } from "./Reminders";
 import { Failure, Head, panel, Saved, toned } from "./parts";
 
 const BLEND = { ai: ["#1F4E79", "#86B6DB"], matcha: ["#3D6B2F", "#9DC88A"], fuji: ["#5B4B8A", "#B7A8E0"], sakura: ["#9A4659", "#EBAAB7"] };
@@ -41,7 +42,7 @@ export function PreferencesSection({ p, b }: { p: Profile; b?: BudgetData }) {
         <span><span className="block text-small">Privacy mode</span><span className="block text-caption text-text2">Hides every amount behind ••••</span></span>
         <input type="checkbox" role="switch" className="switch" checked={prefs.privacy} onChange={(e) => setPrefs({ privacy: e.target.checked })} />
       </label>
-      <Choice name="week" legend="Week starts on" options={["1", "0"]} labels={{ 1: "Monday", 0: "Sunday" }} value={(p.weekStart ?? 1) === 0 ? "0" : "1"} disabled={save.isPending} onChange={(d) => change({ weekStart: d === "0" ? 0 : 1 })} hint="How the task calendar lays out its weeks." />
+      <Choice name="week" legend="Week starts on" options={["1", "0"]} labels={{ 1: "Monday", 0: "Sunday" }} value={((save.isPending ? save.variables.weekStart : undefined) ?? p.weekStart ?? 1) === 0 ? "0" : "1"} disabled={save.isPending} onChange={(d) => change({ weekStart: d === "0" ? 0 : 1 })} hint="How the task calendar lays out its weeks." />
       <div className="grid items-start gap-2.5 sm:grid-cols-2">
         <label className="label">Currency symbol
           <select className="field" value={next ?? now} disabled={save.isPending} onChange={(e) => { save.reset(); setNext(e.target.value === now ? null : (e.target.value as CurrencyCode)); }}>{(Object.keys(CURRENCIES) as CurrencyCode[]).map((c) => <option key={c} value={c}>{symbolOf(c)} {CURRENCIES[c]}</option>)}</select>
@@ -72,6 +73,7 @@ export function PreferencesSection({ p, b }: { p: Profile; b?: BudgetData }) {
       <Failure>{save.error && `Not saved. ${errorText(save.error, "Try again.")}`}</Failure>
       <Saved show={save.isSuccess && !next} />
       <p className="text-caption text-text2">Preferences save as you change them. Currency, time zone and the start of the week follow your account; the rest stay on this device.</p>
+      <RemindersSettings p={p} />
     </>
   );
 }

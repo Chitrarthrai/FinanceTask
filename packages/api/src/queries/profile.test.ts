@@ -38,6 +38,12 @@ describe("deleteAccount", () => {
     expect(await deleteAccount(f.client)).toBe(true);
     expect(f.log.slice(2)).toEqual(["delete_own_account", "remove receipts u/a.png"]);
   });
+  it("says so when it stopped before the account was touched", async () => {
+    const f = fake();
+    (f.client.storage as unknown as { from: () => object }).from = () => ({ list: async () => ({ data: null, error: { message: "offline" } }) });
+    await expect(deleteAccount(f.client)).rejects.toMatchObject({ code: "not_started" });
+    expect(f.log).toEqual([]);
+  });
   it("touches nothing when the account can't be deleted", async () => {
     const f = fake({ rpcError: "no" });
     await expect(deleteAccount(f.client)).rejects.toThrow("no");

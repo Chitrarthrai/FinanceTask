@@ -12,5 +12,6 @@ export * from "./queries/notes";
 export * from "./queries/categories";
 export * from "./queries/review";
 export * from "./queries/account";
+export * from "./queries/notifications";
 export * from "./queries/receipts";
 export * from "./queries/recurring";

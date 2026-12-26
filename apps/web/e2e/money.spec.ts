@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 
 /** Reads the live demo; every write stops in the browser. */
 test.beforeEach(async ({ context, page }) => {

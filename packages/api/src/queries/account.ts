@@ -1,3 +1,4 @@
+import type { QuietHours } from "@financetask/core";
 import type { ApiClient } from "../client";
 import { ApiError, unwrap } from "../errors";
 
@@ -6,6 +7,7 @@ export interface ProfileInput {
   timezone?: string;
   currency?: string;
   weekStart?: 0 | 1;
+  quietHours?: QuietHours | null;
 }
 
 /** Changes only the fields given. */
@@ -15,6 +17,7 @@ export async function saveProfile(client: ApiClient, userId: string, v: ProfileI
     ...(v.timezone !== undefined && { timezone: v.timezone }),
     ...(v.currency !== undefined && { currency: v.currency }),
     ...(v.weekStart !== undefined && { week_start: v.weekStart }),
+    ...(v.quietHours !== undefined && { quiet_hours: v.quietHours && { ...v.quietHours } }),
   };
   const res = await client.from("profiles").update(row).eq("id", userId).select("id");
   if (unwrap(res).length === 0) throw new ApiError("Profile not found", { status: 404 });
@@ -44,6 +47,8 @@ export async function downloadAvatar(client: ApiClient, path: string): Promise<B
   return data;
 }
 
+/** Deleting stopped before anything was asked of the server. */
+export const NOT_STARTED = "not_started";
 const FILES = 1000;
 async function filesOf(client: ApiClient, bucket: string, userId: string): Promise<string[]> {
   const all: string[] = [];
@@ -60,10 +65,14 @@ async function filesOf(client: ApiClient, bucket: string, userId: string): Promi
  * Returns false when some pictures couldn't be removed afterwards.
  */
 export async function deleteAccount(client: ApiClient): Promise<boolean> {
-  const { data, error } = await client.auth.getUser();
-  if (error) throw new ApiError(error.message, { status: error.status });
-  const id = data.user.id;
-  const files = await Promise.all(["receipts", "avatars"].map(async (bucket) => ({ bucket, paths: await filesOf(client, bucket, id) })));
+  let files: { bucket: string; paths: string[] }[];
+  try {
+    const { data, error } = await client.auth.getUser();
+    if (error) throw new ApiError(error.message);
+    files = await Promise.all(["receipts", "avatars"].map(async (bucket) => ({ bucket, paths: await filesOf(client, bucket, data.user.id) })));
+  } catch (e) {
+    throw new ApiError(e instanceof Error ? e.message : "Couldn't start", { code: NOT_STARTED });
+  }
   const res = await client.rpc("delete_own_account");
   if (res.error) throw new ApiError(res.error.message, { code: res.error.code, status: res.status });
   let clean = true;

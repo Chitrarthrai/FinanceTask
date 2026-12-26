@@ -9,7 +9,7 @@ import { PhotoEditor } from "./Photo";
 
 const api = vi.hoisted(() => ({ deleteAccount: vi.fn(), exportRows: vi.fn(), signOut: vi.fn(), useApiClient: () => ({}), useAvatar: () => ({}), useSaveAvatar: vi.fn() }));
 vi.mock("@financetask/api", () => api);
-const me = (over: Partial<Profile> = {}): Profile => ({ fullName: "Asha", timezone: "Asia/Kolkata", currency: "INR", weekStart: 1, avatarPath: null, isDemo: false, email: "a@b.in", ...over });
+const me = (over: Partial<Profile> = {}): Profile => ({ fullName: "Asha", timezone: "Asia/Kolkata", currency: "INR", weekStart: 1, avatarPath: null, quietHours: null, isDemo: false, email: "a@b.in", ...over });
 const show = (p: Profile) => render(<MemoryRouter><DeleteAccount p={p} /></MemoryRouter>);
 const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 const toLast = () => { press("Continue"); fireEvent.change(screen.getByLabelText("Type DELETE to confirm"), { target: { value: "DELETE" } }); press("Continue"); };

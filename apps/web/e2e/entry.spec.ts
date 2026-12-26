@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./test";
 
 /** Nobody is signed up and nothing is sent or saved: every such request is answered here. */
 const SUPABASE = /\/(rest|auth|storage)\/v1\//;

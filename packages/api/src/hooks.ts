@@ -29,6 +29,7 @@ import type { ApiClient } from "./client";
 import { ApiError } from "./errors";
 import type { Category, Profile, Task, Transaction } from "./mappers";
 import { fetchBudgetInputs, saveBudgetSettings } from "./queries/budget";
+import { listAlerts, markAlertsRead, type LimitAlert } from "./queries/notifications";
 import { downloadAvatar, saveAvatar, saveProfile, type ProfileInput } from "./queries/account";
 import { replaceReceipt } from "./queries/receipts";
 import { changeRepeat, listRepeats, startRepeat, stopRepeat, type Repeat, type RepeatChange } from "./queries/recurring";
@@ -127,6 +128,7 @@ export function useSaveBudget() {
         return { ...d, ...budgetOn(plan, d.spends, d.today), timeline: planTimeline(plan, d.spends, d.today), settings: input, plan };
       });
       void qc.invalidateQueries({ queryKey: ["budget"] });
+      void qc.invalidateQueries({ queryKey: ["alerts"] });
     },
   });
 }
@@ -148,7 +150,29 @@ export function useSaveProfile() {
   return useMutation<void, Error, ProfileInput>({
     mutationFn: async (input) => saveProfile(client, await currentUserId(client), input),
     // The time zone and currency change what every screen shows.
-    onSuccess: () => qc.invalidateQueries(),
+    onSuccess: (_, v) => qc.invalidateQueries(v.timezone !== undefined || v.currency !== undefined ? undefined : { queryKey: ["profile"] }),
+  });
+}
+
+/** Limits reached, newest first. Looks again every few minutes, since another device may have added the expense. */
+export function useAlerts(): UseQueryResult<LimitAlert[]> {
+  const client = useApiClient();
+  return useQuery({ queryKey: ["alerts"], queryFn: () => listAlerts(client), refetchInterval: 5 * 60_000 });
+}
+
+export function useReadAlerts() {
+  const client = useApiClient();
+  const qc = useQueryClient();
+  return useMutation<void, Error, string[], { before: LimitAlert[] | undefined }>({
+    mutationFn: (ids) => markAlertsRead(client, ids),
+    onMutate: async (ids) => {
+      await qc.cancelQueries({ queryKey: ["alerts"] });
+      const before = qc.getQueryData<LimitAlert[]>(["alerts"]);
+      qc.setQueryData<LimitAlert[]>(["alerts"], (list) => list?.map((a) => (ids.includes(a.id) ? { ...a, read: true } : a)));
+      return { before };
+    },
+    onError: (_e, _v, ctx) => qc.setQueryData(["alerts"], ctx?.before),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["alerts"] }),
   });
 }
 
@@ -250,7 +274,7 @@ export function useDecide() {
     },
     onSuccess: (_, { waiting }) => {
       if (waiting) qc.setQueryData<Waiting[]>(["transactions", "waiting"], (list) => list?.filter((t) => t.id !== waiting.id));
-      for (const key of ["transactions", "budget", "payees"]) void qc.invalidateQueries({ queryKey: [key] });
+      for (const key of ["transactions", "budget", "payees", "alerts"]) void qc.invalidateQueries({ queryKey: [key] });
     },
   });
 }
@@ -260,7 +284,7 @@ export function useUndecide() {
   const qc = useQueryClient();
   return useMutation<void, Error, Waiting>({
     mutationFn: (was) => undecide(client, was),
-    onSuccess: () => { for (const key of ["transactions", "budget"]) void qc.invalidateQueries({ queryKey: [key] }); },
+    onSuccess: () => { for (const key of ["transactions", "budget", "alerts"]) void qc.invalidateQueries({ queryKey: [key] }); },
   });
 }
 
@@ -274,6 +298,7 @@ export function useSaveCategory() {
       qc.setQueryData<Category[]>(["categories"], (list) => list && [...list.filter((c) => c.id !== saved.id), saved].sort((a, b) => a.name.localeCompare(b.name)));
       void qc.invalidateQueries({ queryKey: ["categories"] });
       void qc.invalidateQueries({ queryKey: ["budget"] });
+      void qc.invalidateQueries({ queryKey: ["alerts"] });
     },
   });
 }
@@ -292,7 +317,7 @@ export function useDeleteCategory() {
     onSuccess: (_, { id }) => {
       qc.setQueryData<Category[]>(["categories"], (list) => list?.filter((c) => c.id !== id));
       // Not awaited: the deletion is done, however slow the lists are to follow.
-      for (const key of ["categories", "transactions", "budget", "tasks", "repeats"]) void qc.invalidateQueries({ queryKey: [key] });
+      for (const key of ["categories", "transactions", "budget", "tasks", "repeats", "alerts"]) void qc.invalidateQueries({ queryKey: [key] });
     },
   });
 }
@@ -484,6 +509,7 @@ export function useCreateTransaction(opts: { timeZone?: string } = {}) {
     },
     onSettled: (_d, _e, _v, ctx) => {
       void qc.invalidateQueries({ queryKey: ["budget"] });
+      void qc.invalidateQueries({ queryKey: ["alerts"] });
       if (ctx) void qc.invalidateQueries({ queryKey: ["transactions", ctx.month] });
     },
   });
@@ -506,6 +532,7 @@ export function useDeleteTransaction() {
     },
     onSettled: (_d, _e, v) => {
       void qc.invalidateQueries({ queryKey: ["budget"] });
+      void qc.invalidateQueries({ queryKey: ["alerts"] });
       void qc.invalidateQueries({ queryKey: ["transactions", v.month] });
     },
   });

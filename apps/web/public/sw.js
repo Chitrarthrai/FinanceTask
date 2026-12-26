@@ -37,3 +37,8 @@ self.addEventListener("fetch", (e) => {
     })));
   }
 });
+// A reminder's message brings the open page forward.
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: "window" }).then((open) => (open[0] ? open[0].focus() : self.clients.openWindow("/"))));
+});

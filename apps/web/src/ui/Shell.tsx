@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { useBudget, useWaiting } from "@financetask/api";
 import { formatMoney, heroView, leftToday, moodOf } from "@financetask/core";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
@@ -37,9 +37,22 @@ function Badge() {
 /** Phone: the pages of Money. Desktop has them in the rail. */
 function MoneyTabs() {
   const pathname = homeOf(useLocation().pathname);
+  // Five tabs don't fit a phone: the one you are on is brought into view.
+  const bar = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const nav = bar.current;
+    if (!nav) return;
+    const show = () => { const on = nav.querySelector<HTMLElement>("[aria-current]"); if (on) nav.scrollLeft = on.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2; };
+    show();
+    // The badge and the font arrive later and make the tabs wider.
+    if (typeof ResizeObserver === "undefined") return;
+    const sizes = new ResizeObserver(show);
+    for (const tab of nav.children) sizes.observe(tab);
+    return () => sizes.disconnect();
+  }, [pathname]);
   if (!MONEY.some((m) => m.to === pathname)) return null;
   return (
-    <nav aria-label="Money" className="glass strip flex gap-0.5 p-1 lg:hidden" style={{ borderRadius: 999 }}>
+    <nav ref={bar} aria-label="Money" className="glass strip relative flex gap-0.5 p-1 lg:hidden" style={{ borderRadius: 999 }}>
       {MONEY.map((m) => <NavLink key={m.to} to={m.to} aria-current={m.to === pathname ? "page" : undefined} className={() => `flex min-h-10 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] font-semibold ${m.to === pathname ? "bg-(--pill) text-text shadow-[inset_0_0_0_1px_var(--color-primary)]" : "text-text2"}`}>{m.money}{m.to === "/review" && <Badge />}</NavLink>)}
     </nav>
   );

@@ -17,3 +17,4 @@ export * from "./mood";
 export * from "./guess";
 export * from "./tasks";
 export * from "./bills";
+export * from "./analytics";

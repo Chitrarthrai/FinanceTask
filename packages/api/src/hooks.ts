@@ -32,6 +32,7 @@ import { fetchBudgetInputs, saveBudgetSettings } from "./queries/budget";
 import { saveProfile, type ProfileInput } from "./queries/account";
 import { replaceReceipt } from "./queries/receipts";
 import { changeRepeat, listRepeats, startRepeat, stopRepeat, type Repeat, type RepeatChange } from "./queries/recurring";
+import { fetchMonthNote, firstLogged, listYear, saveMonthNote } from "./queries/reports";
 import { createTask, listTasks, listTasksDue, markNotDone, setTaskDeleted, updateTask, type TaskPatch } from "./queries/tasks";
 import { countInCategory, createCategory, deleteCategory, updateCategory, type AfterDelete } from "./queries/categories";
 import { decide, findTwins, listPayees, listWaiting, rememberPayee, undecide, type Payee, type Waiting } from "./queries/review";
@@ -357,6 +358,33 @@ export function useTransactions(month: string): UseQueryResult<Transaction[]> {
   return useQuery({
     queryKey: ["transactions", month],
     queryFn: () => listTransactions(client, month),
+  });
+}
+
+/** Everything logged in a year. */
+export function useYear(year: string | null): UseQueryResult<Transaction[]> {
+  const client = useApiClient();
+  // Under "transactions", so an edit or a delete refreshes it too.
+  return useQuery({ queryKey: ["transactions", "year", year], queryFn: () => listYear(client, year!), enabled: year !== null });
+}
+
+/** The day of the first thing ever logged: there is nothing to look back at before it. */
+export function useFirstLogged(): UseQueryResult<LocalDate | null> {
+  const client = useApiClient();
+  return useQuery({ queryKey: ["first-logged"], queryFn: () => firstLogged(client) });
+}
+
+export function useMonthNote(month: string): UseQueryResult<string> {
+  const client = useApiClient();
+  return useQuery({ queryKey: ["month-note", month], queryFn: () => fetchMonthNote(client, month) });
+}
+
+export function useSaveMonthNote() {
+  const client = useApiClient();
+  const qc = useQueryClient();
+  return useMutation<void, Error, { month: string; body: string }>({
+    mutationFn: async ({ month, body }) => saveMonthNote(client, await currentUserId(client), month, body),
+    onSuccess: (_, { month, body }) => qc.setQueryData(["month-note", month], body.trim()),
   });
 }
 

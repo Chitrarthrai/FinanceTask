@@ -7,6 +7,7 @@ export * from "./hooks";
 export * from "./session";
 export * from "./queries/home";
 export * from "./queries/tasks";
+export * from "./queries/reports";
 export * from "./queries/categories";
 export * from "./queries/review";
 export * from "./queries/account";

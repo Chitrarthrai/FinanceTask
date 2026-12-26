@@ -9,6 +9,8 @@ export const PAGES: Page[] = [
   { to: "/repeats", label: "Repeats", within: "/transactions", icon: "repeat" },
   { to: "/review", label: "Review", money: "Review", icon: "sms" },
   { to: "/categories", label: "Categories", money: "Categories", icon: "orbit" },
+  { to: "/analytics", label: "Analytics", money: "Analytics", icon: "chart" },
+  { to: "/reports", label: "Reports", money: "Reports", icon: "report" },
   { to: "/tasks", label: "Tasks", dock: "Tasks", icon: "tasks" },
   { to: "/settings", label: "Settings", dock: "Settings", icon: "settings" },
 ];

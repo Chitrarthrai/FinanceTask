@@ -13,6 +13,8 @@ import { Home } from "./routes/Home";
 import { Login } from "./routes/Login";
 import { ResetPassword } from "./routes/ResetPassword";
 import { Settings } from "./routes/Settings";
+import { Analytics } from "./routes/Analytics";
+import { Reports } from "./routes/Reports";
 import { Repeats } from "./routes/Repeats";
 import { Review } from "./routes/Review";
 import { Categories } from "./routes/Categories";
@@ -49,6 +51,8 @@ export function App() {
       <Route path="/repeats" element={<Repeats />} />
       <Route path="/review" element={<Review />} />
       <Route path="/categories" element={<Categories />} />
+      <Route path="/analytics" element={<Analytics />} />
+      <Route path="/reports" element={<Reports />} />
       <Route path="/tasks" element={<Tasks />} />
       <Route path="/settings/:section?" element={<Settings />} />
       <Route path="/reset-password" element={<ResetPassword />} />

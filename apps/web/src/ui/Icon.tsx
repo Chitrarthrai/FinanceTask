@@ -29,6 +29,7 @@ const PATHS = {
   calendar: "M3 5h18v16H3zM3 9h18M8 3v4M16 3v4",
   bolt: "M13 2 4 14h7l-1 8 9-12h-7Z",
   lock: "M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5z",
+  chart: "M4 20h16M7 20v-7M12 20V5M17 20v-10",
   report: "M6 3h9l5 5v13H6zM14 3v6h6M9 14h8M9 18h5",
   screen: "M3 5h18v11H3zM8 20h8M12 16v4",
   spinner: "M21 12a9 9 0 1 1-6.2-8.6",

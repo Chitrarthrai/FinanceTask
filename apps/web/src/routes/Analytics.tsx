@@ -1,4 +1,4 @@
-import { pocketSpendByCategory, useTransactions, type Transaction } from "@financetask/api";
+import { pocketSpendByCategory, topShop, useTransactions } from "@financetask/api";
 import { compareSpending, daysUnderBudget, formatMoneyShort, heroView, insights, monthName, nth, percentOf, settingsOn, shiftMonth, type LocalDate } from "@financetask/core";
 import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { categoryColor } from "../lib/format";
@@ -17,19 +17,6 @@ import { TransactionPanel } from "../ui/TransactionPanel";
 
 const card = "glass min-w-0 p-5";
 const TONE = { warn: ["warn", "var(--color-warning)"], good: ["check", "var(--color-success)"], plain: ["money", "var(--color-text2)"] } as const;
-
-/** The shop that took most of a category: at least two payments and a third of the money. */
-function topShop(list: Transaction[], id: string | null) {
-  const own = list.filter((t) => t.categoryId === id && t.type === "expense" && t.reviewStatus === "approved");
-  const shops = new Map<string, { name: string; amount: number; count: number }>();
-  for (const t of own) {
-    // "Swiggy · dinner" and "Swiggy · lunch" are one shop.
-    const name = t.title.split(" · ")[0].trim(), key = name.toLowerCase(), s = shops.get(key) ?? { name, amount: 0, count: 0 };
-    shops.set(key, { ...s, amount: s.amount + t.amount, count: s.count + 1 });
-  }
-  const top = [...shops.values()].sort((a, b) => b.amount - a.amount)[0];
-  return top && top.count > 1 && top.amount * 3 >= own.reduce((s, t) => s + t.amount, 0) ? top : null;
-}
 
 export function Analytics() {
   const wide = useWide();

@@ -1,7 +1,14 @@
 import { computeBudget, monthTimeline, type BudgetSettings, type SpendEntry } from "@financetask/core";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { LoginScreen } from "./LoginScreen";
+import { Text } from "react-native";
+import { LockGate } from "../ui/LockGate";
 import { MainScreen } from "./MainScreen";
+
+const mockLock = { success: true, level: 3 };
+jest.mock("expo-local-authentication", () => ({ SecurityLevel: { NONE: 0 }, getEnrolledLevelAsync: async () => mockLock.level, authenticateAsync: async () => ({ success: mockLock.success }) }));
+const mockStore: Record<string, string> = {};
+jest.mock("expo-secure-store", () => ({ getItemAsync: async (k: string) => mockStore[k] ?? null, setItemAsync: async (k: string, v: string) => { mockStore[k] = v; }, deleteItemAsync: async (k: string) => { delete mockStore[k]; } }));
 
 const mockApi: Record<string, jest.Mock> = {};
 jest.mock("@financetask/api", () => ({
@@ -11,7 +18,9 @@ jest.mock("@financetask/api", () => ({
   ...["signIn", "signUp", "requestPasswordReset", "resendConfirmation"].reduce((all, name) => ({ ...all, [name]: (...args: unknown[]) => mockApi[name](...args) }), {}),
   ApiError: class extends Error {},
   categoryUse: () => [{ category: { id: "food", name: "Food", kind: "pocket", color: "#F97316", icon: "bowl", monthlyLimit: 8000 }, kind: "pocket", spent: 7000, count: 1, planned: 8000, lines: [], payments: [] }],
-  signOut: jest.fn(),
+  reportLines: () => [{ name: "Fixed costs", planned: 2850000, actual: 2850000, diff: "—" }],
+  topShop: () => null,
+  signOut: jest.fn(async () => undefined),
   statusOf: (t: { status: string }) => ({ status: t.status }),
   pocketSpendByCategory: () => [{ id: "food", name: "Food", color: null, amount: 7000, limit: 8000 }],
 }));
@@ -272,5 +281,38 @@ describe("Signing in", () => {
     await fireEvent.press(screen.getByText("Send reset link"));
     expect(await screen.findByText(/If a@x.co has an account/)).toBeTruthy();
     expect(mockApi.requestPasswordReset).toHaveBeenCalledWith({}, "a@x.co", "https://x.test/reset-password");
+  });
+});
+
+describe("Analytics", () => {
+  it("shows the month's totals and the plan next to what was logged", async () => {
+    await render(<MainScreen />);
+    await fireEvent.press(screen.getByText("Money"));
+    await fireEvent.press(screen.getByText("Analytics"));
+    expect(screen.getByText("₹27,520")).toBeTruthy(); // 27,100 + 420
+    expect(screen.getByText("₹1,310.48")).toBeTruthy(); // over 21 days
+    expect(screen.getByText("December report")).toBeTruthy();
+    expect(screen.getByText("Planned ₹28,500")).toBeTruthy();
+  });
+});
+
+describe("App lock", () => {
+  it("is refused without a screen lock, then hides everything until the phone says yes", async () => {
+    mockLock.level = 0;
+    const { unmount } = await render(<MainScreen />);
+    await fireEvent.press(screen.getByText("Settings"));
+    await fireEvent.press(await screen.findByText("Turn on the lock"));
+    expect(await screen.findByText(/Set up a screen lock/)).toBeTruthy();
+    mockLock.level = 3;
+    await fireEvent.press(screen.getByText("Turn on the lock"));
+    expect(await screen.findByText("Turn off the lock")).toBeTruthy();
+    await unmount();
+    mockLock.success = false;
+    await render(<LockGate><Text>Secret</Text></LockGate>);
+    expect(await screen.findByText("Not unlocked. Try again.")).toBeTruthy();
+    expect(screen.queryByText("Secret")).toBeNull();
+    mockLock.success = true;
+    await fireEvent.press(screen.getByText("Unlock"));
+    expect(await screen.findByText("Secret")).toBeTruthy();
   });
 });

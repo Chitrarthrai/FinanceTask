@@ -2,6 +2,7 @@ import { settingsOn, errorText, formatMoneyShort } from "@financetask/core";
 import { signOut, useApiClient, useProfile, useSaveProfile, type BudgetData } from "@financetask/api";
 import { useState } from "react";
 import { ScrollView, View } from "react-native";
+import { forgetLock, setLock, useLockOn } from "../lib/lock";
 import { Button, Card, Field, Loaded, T } from "../ui/kit";
 
 /** Your name, the budget to read, and signing out. The budget itself is changed on the website for now. */
@@ -10,6 +11,14 @@ export function SettingsScreen({ b }: { b?: BudgetData }) {
   const profile = useProfile();
   const save = useSaveProfile();
   const [name, setName] = useState<string | null>(null);
+  const lock = useLockOn();
+  const [locking, setLocking] = useState(false);
+  const [lockError, setLockError] = useState<string | null>(null);
+  const switchLock = async () => {
+    setLocking(true); setLockError(null);
+    try { setLockError(await setLock(!lock)); } catch (e) { setLockError(errorText(e, "Nothing changed. Try again.")); }
+    setLocking(false);
+  };
   const [error, setError] = useState<string | null>(null);
   const s = b && settingsOn(b.plan, b.today);
   const sum = (lines: { amount: number }[]) => lines.reduce((t, l) => t + l.amount, 0);
@@ -44,8 +53,14 @@ export function SettingsScreen({ b }: { b?: BudgetData }) {
           <T className="text-caption text-text2">To change it, open Settings on the website.</T>
         </Card>
       )}
+      <Card className="gap-s3">
+        <T font="semibold" accessibilityRole="header">App lock</T>
+        <T className="text-small text-text2">{lock ? "On. It asks for your fingerprint, face or PIN when the app opens, and after more than a minute away." : "Off. Anyone holding this unlocked phone can open the app."}</T>
+        {lockError && <T accessibilityRole="alert" className="text-small text-danger">{lockError}</T>}
+        <Button kind="outline" label={lock ? "Turn off the lock" : "Turn on the lock"} disabled={lock === null || locking} onPress={() => void switchLock()} />
+      </Card>
       {error && <T accessibilityRole="alert" className="text-danger">{error}</T>}
-      <Button kind="outline" label="Sign out" onPress={() => { setError(null); signOut(client).catch((e: unknown) => setError(errorText(e, "Couldn't sign out"))); }} />
+      <Button kind="outline" label="Sign out" onPress={() => { setError(null); signOut(client).then(forgetLock).catch((e: unknown) => setError(errorText(e, "Couldn't sign out"))); }} />
     </ScrollView>
   );
 }

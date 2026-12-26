@@ -4,10 +4,11 @@ import { MainScreen } from "./MainScreen";
 
 const mockApi: Record<string, jest.Mock> = {};
 jest.mock("@financetask/api", () => ({
-  ...["useBudget", "useProfile", "useTransactions", "useCategories", "useOpenTasks", "useCompleteTask", "useCreateTransaction", "useUpdateTransaction", "useDeleteTransaction", "useRestoreTransaction"].reduce(
+  ...["useBudget", "useProfile", "useTransactions", "useCategories", "useOpenTasks", "useCompleteTask", "useCreateTransaction", "useUpdateTransaction", "useDeleteTransaction", "useRestoreTransaction", "useTasks", "useUpdateTask", "useCreateTask", "useDeleteTask", "useSaveProfile"].reduce(
     (all, name) => ({ ...all, [name]: (...args: unknown[]) => mockApi[name](...args) }), {}),
   useApiClient: () => ({}),
   signOut: jest.fn(),
+  statusOf: (t: { status: string }) => ({ status: t.status }),
   pocketSpendByCategory: () => [{ id: "food", name: "Food", color: null, amount: 7000, limit: 8000 }],
 }));
 
@@ -29,13 +30,16 @@ const mutation = () => ({
 });
 const tx = { id: "t1", type: "expense", amount: 7000, title: "Chai", categoryId: "food", occurredAt: "2026-12-21T05:50:00Z", localDate: "2026-12-21", source: "manual", reviewStatus: "approved", paymentMethod: "cash", notes: null, receiptPath: null, recurringRuleId: null };
 
+const bill = { id: "k", title: "Pay bill", description: null, status: "todo", priority: "high", dueAt: "2026-12-20T12:30:00Z", remindMinutesBefore: 10, repeat: "none", categoryId: null, tags: [], notDoneReason: null, completedAt: null };
+
 beforeEach(() => {
   mockApi.useBudget = jest.fn(() => budget());
   mockApi.useProfile = jest.fn(() => ok({ fullName: "Aarav" }));
   mockApi.useTransactions = jest.fn(() => ok([tx]));
   mockApi.useCategories = jest.fn(() => ok([{ id: "food", name: "Food", kind: "pocket", color: "#F97316", icon: null, monthlyLimit: 8000 }]));
   mockApi.useOpenTasks = jest.fn(() => ok([{ id: "k", title: "Pay bill", status: "todo", priority: "high", dueAt: null }]));
-  for (const h of ["useCompleteTask", "useCreateTransaction", "useUpdateTransaction", "useDeleteTransaction", "useRestoreTransaction"]) {
+  mockApi.useTasks = jest.fn(() => ok([bill, { ...bill, id: "d", title: "Old one", status: "done" }]));
+  for (const h of ["useCompleteTask", "useCreateTransaction", "useUpdateTransaction", "useDeleteTransaction", "useRestoreTransaction", "useUpdateTask", "useCreateTask", "useDeleteTask", "useSaveProfile"]) {
     const m = mutation();
     mockApi[h] = jest.fn(() => m);
   }
@@ -91,5 +95,63 @@ describe("Money", () => {
     await fireEvent.changeText(screen.getByLabelText("Title"), "Shoes");
     await fireEvent.press(screen.getByText("Add expense"));
     await waitFor(() => expect(mockApi.useCreateTransaction().mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ amount: 125050, title: "Shoes", paymentMethod: "upi" })));
+  });
+});
+
+describe("Money search", () => {
+  it("narrows the month, and says when nothing matches", async () => {
+    await render(<MainScreen />);
+    await fireEvent.press(screen.getByText("Money"));
+    await fireEvent.changeText(screen.getByLabelText("Search this month"), "chai");
+    expect(screen.getByLabelText(/^Chai/)).toBeTruthy();
+    await fireEvent.press(screen.getByText("Income"));
+    expect(screen.getByText("Nothing in December 2026 matches.")).toBeTruthy();
+  });
+});
+
+describe("Tasks", () => {
+  const open = async () => { await render(<MainScreen />); await fireEvent.press(screen.getByText("Tasks")); };
+  it("groups open tasks, marks one done, and Undo puts it back", async () => {
+    await open();
+    expect(screen.getByText("Overdue · 1")).toBeTruthy();
+    expect(screen.queryByText("Old one")).toBeNull();
+    await fireEvent.press(screen.getByLabelText("Mark Pay bill done"));
+    const save = mockApi.useUpdateTask().mutateAsync;
+    expect(save).toHaveBeenLastCalledWith({ id: "k", patch: { status: "done" } });
+    await fireEvent.press(await screen.findByText("Undo"));
+    expect(save).toHaveBeenLastCalledWith({ id: "k", patch: { status: "todo" } });
+  });
+  it("needs a title and a readable time before it adds", async () => {
+    await open();
+    await fireEvent.press(screen.getByText("+ New task"));
+    await fireEvent.press(screen.getByText("Tomorrow"));
+    await fireEvent.changeText(screen.getByLabelText("Time, if any"), "25:00");
+    await fireEvent.press(screen.getByText("Add task"));
+    expect(screen.getByText("Give it a title")).toBeTruthy();
+    expect(screen.getByText(/Write it like 18:30/)).toBeTruthy();
+    const add = mockApi.useCreateTask().mutateAsync;
+    expect(add).not.toHaveBeenCalled();
+    await fireEvent.changeText(screen.getByLabelText("Title"), "Call bank");
+    await fireEvent.changeText(screen.getByLabelText("Time, if any"), "9:05");
+    await fireEvent.press(screen.getByText("Add task"));
+    await waitFor(() => expect(add).toHaveBeenCalledWith({ id: expect.any(String), input: expect.objectContaining({ title: "Call bank", dueAt: "2026-12-22T03:35:00.000Z" }) }));
+  });
+  it("taking the date away also takes the reminder away", async () => {
+    await open();
+    await fireEvent.press(screen.getByLabelText("Edit Pay bill"));
+    await fireEvent.press(screen.getByText("No date"));
+    await fireEvent.press(screen.getByText("Save"));
+    await waitFor(() => expect(mockApi.useUpdateTask().mutateAsync).toHaveBeenCalledWith({ id: "k", patch: expect.objectContaining({ dueAt: null, repeat: "none", remindMinutesBefore: null }) }));
+  });
+});
+
+describe("Settings", () => {
+  it("saves a new name", async () => {
+    await render(<MainScreen />);
+    await fireEvent.press(screen.getByText("Settings"));
+    await fireEvent.press(screen.getByText("Edit name"));
+    await fireEvent.changeText(screen.getByLabelText("Name"), "Asha");
+    await fireEvent.press(screen.getByText("Save"));
+    await waitFor(() => expect(mockApi.useSaveProfile().mutateAsync).toHaveBeenCalledWith({ fullName: "Asha" }));
   });
 });

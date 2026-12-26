@@ -73,11 +73,14 @@ export function Loaded<D>({ query, what, children }: { query: { data?: D; error:
 const PATHS = {
   home: "M3 11 12 4l9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1Z",
   money: "M3 7h18v12H3zM3 11h18M16 15h2",
+  tasks: "M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2",
+  settings: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM19 12l2-1-2-4-2 1-2-2V4h-4v2L9 7 7 6 5 10l2 1v2l-2 1 2 4 2-1 2 2v2h4v-2l2-2 2 1 2-4-2-1Z",
   plus: "M12 5v14M5 12h14",
   back: "M15 6l-6 6 6 6",
   next: "M9 6l6 6-6 6",
   close: "M6 6l12 12M18 6 6 18",
 };
+export type IconName = keyof typeof PATHS;
 export const Icon = ({ name, color, size = 22 }: { name: keyof typeof PATHS; color: string; size?: number }) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">
     <Path d={PATHS[name]} />

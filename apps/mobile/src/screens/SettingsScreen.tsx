@@ -1,0 +1,51 @@
+import { settingsOn, errorText, formatMoneyShort } from "@financetask/core";
+import { signOut, useApiClient, useProfile, useSaveProfile, type BudgetData } from "@financetask/api";
+import { useState } from "react";
+import { ScrollView, View } from "react-native";
+import { Button, Card, Field, Loaded, T } from "../ui/kit";
+
+/** Your name, the budget to read, and signing out. The budget itself is changed on the website for now. */
+export function SettingsScreen({ b }: { b?: BudgetData }) {
+  const client = useApiClient();
+  const profile = useProfile();
+  const save = useSaveProfile();
+  const [name, setName] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const s = b && settingsOn(b.plan, b.today);
+  const sum = (lines: { amount: number }[]) => lines.reduce((t, l) => t + l.amount, 0);
+  const keep = async () => {
+    try { await save.mutateAsync({ fullName: name }); setName(null); } catch { /* shown below; the typed name stays */ }
+  };
+  return (
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: 120, gap: 16 }}>
+      <T font="display" accessibilityRole="header" className="text-h2 text-text">Settings</T>
+      <Card className="gap-s3">
+        <T font="semibold" accessibilityRole="header">Profile</T>
+        <Loaded query={profile} what="your profile">
+          {(p) => name === null ? (
+            <View className="flex-row items-center justify-between gap-s3">
+              <View className="min-w-0 flex-1"><T font="medium" numberOfLines={1}>{p.fullName?.trim() || "No name yet"}</T><T numberOfLines={1} className="text-small text-text2">{p.email}</T></View>
+              <Button kind="text" label="Edit name" onPress={() => { save.reset(); setName(p.fullName ?? ""); }} />
+            </View>
+          ) : (
+            <View className="gap-s3">
+              <Field label="Name" autoFocus maxLength={80} value={name} onChangeText={setName} error={save.error ? `Not saved. ${errorText(save.error, "Try again.")}` : null} />
+              <View className="flex-row gap-s2"><Button label={save.isPending ? "Saving…" : "Save"} disabled={save.isPending} onPress={() => void keep()} /><Button kind="text" label="Cancel" disabled={save.isPending} onPress={() => setName(null)} /></View>
+            </View>
+          )}
+        </Loaded>
+      </Card>
+      {b && s && (
+        <Card className="gap-s2">
+          <T font="semibold" accessibilityRole="header">Budget</T>
+          {([["Monthly salary", s.monthlySalary], ["Fixed costs", sum(s.fixed)], ["Changing bills", sum(s.variable)], ["Savings", b.savings], ["Emergency fund", s.emergencyFund]] as const).map(([k, v]) => (
+            <View key={k} accessible className="min-h-[40px] flex-row items-center justify-between border-t border-border"><T className="text-small text-text2">{k}</T><T font="number" className="text-small text-text">{formatMoneyShort(v, b.currency)}</T></View>
+          ))}
+          <T className="text-caption text-text2">To change it, open Settings on the website.</T>
+        </Card>
+      )}
+      {error && <T accessibilityRole="alert" className="text-danger">{error}</T>}
+      <Button kind="outline" label="Sign out" onPress={() => { setError(null); signOut(client).catch((e: unknown) => setError(errorText(e, "Couldn't sign out"))); }} />
+    </ScrollView>
+  );
+}

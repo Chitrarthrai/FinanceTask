@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { pocketSpendByCategory, signOut, useApiClient, useBudget, useCategories, useCompleteTask, useOpenTasks, useProfile, useTransactions, type BudgetData } from "@financetask/api";
+import { pocketSpendByCategory, useBudget, useCategories, useCompleteTask, useOpenTasks, useProfile, useTransactions, type BudgetData } from "@financetask/api";
 import { budgetOn, dayTitle, dueLabel, errorText, formatMoneyShort, greeting, heroView, longDate, monthName, settingsOn, shortDate, waitingBudget, type HeroState, type LocalDate } from "@financetask/core";
 import { Pressable, ScrollView, View } from "react-native";
-import { Button, Card, Loaded, T } from "../ui/kit";
+import { Card, Loaded, T } from "../ui/kit";
 import { Orb } from "../ui/Orb";
 import { useCategoryColor } from "../ui/theme";
 import { Timeline } from "../ui/Timeline";
@@ -10,11 +10,9 @@ import { TransactionRow } from "../ui/TransactionRow";
 
 const TIP: Record<HeroState, string> = { normal: "text-success", warm: "text-success", over: "text-danger", exhausted: "text-warning", setup: "text-text2" };
 
-export function HomeScreen({ onSeeAll }: { onSeeAll: () => void }) {
-  const client = useApiClient();
+export function HomeScreen({ onSeeAll, onTasks }: { onSeeAll: () => void; onTasks: () => void }) {
   const budget = useBudget();
   const profile = useProfile();
-  const [error, setError] = useState<string | null>(null);
   const b = budget.data;
   const first = profile.data?.fullName?.trim().split(/\s+/)[0];
   const hello = b ? greeting(new Date(), b.timezone) : "Welcome";
@@ -25,14 +23,12 @@ export function HomeScreen({ onSeeAll }: { onSeeAll: () => void }) {
         {b && <T className="text-small text-text2">{longDate(b.today)}</T>}
         <T font="display" accessibilityRole="header" className="text-h2 text-text">{first ? `${hello}, ${first}` : hello}</T>
       </View>
-      <Loaded query={budget} what="your budget">{(data) => <Modules key={data.today} b={data} onSeeAll={onSeeAll} />}</Loaded>
-      {error && <T accessibilityRole="alert" className="text-danger">{error}</T>}
-      <Button kind="outline" label="Sign out" onPress={() => { setError(null); signOut(client).catch((e: unknown) => setError(errorText(e, "Couldn't sign out"))); }} />
+      <Loaded query={budget} what="your budget">{(data) => <Modules key={data.today} b={data} onSeeAll={onSeeAll} onTasks={onTasks} />}</Loaded>
     </ScrollView>
   );
 }
 
-function Modules({ b, onSeeAll }: { b: BudgetData; onSeeAll: () => void }) {
+function Modules({ b, onSeeAll, onTasks }: { b: BudgetData; onSeeAll: () => void; onTasks: () => void }) {
   const [day, setDay] = useState<LocalDate>(b.today);
   const asOf = day === b.today ? b : budgetOn(b.plan, b.spends, day);
   const hero = heroView(asOf, b.currency);
@@ -58,7 +54,7 @@ function Modules({ b, onSeeAll }: { b: BudgetData; onSeeAll: () => void }) {
         <Tile label="Emergency fund" value={short(b.emergencyRemaining)} />
       </View>
       <Spending b={b} onSeeAll={onSeeAll} />
-      <NextUp b={b} />
+      <NextUp b={b} onTasks={onTasks} />
     </>
   );
 }
@@ -109,12 +105,15 @@ function Spending({ b, onSeeAll }: { b: BudgetData; onSeeAll: () => void }) {
   );
 }
 
-function NextUp({ b }: { b: BudgetData }) {
+function NextUp({ b, onTasks }: { b: BudgetData; onTasks: () => void }) {
   const tasks = useOpenTasks(3);
   const complete = useCompleteTask();
   return (
     <Card>
-      <T font="semibold" accessibilityRole="header" className="pb-s2 text-text">Next up</T>
+      <View className="min-h-[44px] flex-row items-center justify-between">
+        <T font="semibold" accessibilityRole="header" className="text-text">Next up</T>
+        <Pressable accessibilityRole="button" hitSlop={12} onPress={onTasks}><T font="semibold" className="text-small text-primary">All tasks</T></Pressable>
+      </View>
       <Loaded query={tasks} what="your tasks">
         {(list) => list.length === 0 ? <T className="text-small text-text2">Nothing waiting. Enjoy it.</T> : list.map((t) => (
           <View key={t.id} className="min-h-[56px] flex-row items-center gap-s2 border-t border-border">

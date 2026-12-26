@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useCategories, useDeleteTransaction, useRestoreTransaction, useTransactions, type BudgetData, type Transaction } from "@financetask/api";
 import { dayTitle, errorText, formatMoney, groupByDay, monthTitle, shiftMonth } from "@financetask/core";
 import { FlatList, View } from "react-native";
-import { Button, Card, IconButton, Loaded, T } from "../ui/kit";
+import { Button, Card, Choice, Field, IconButton, Loaded, T } from "../ui/kit";
 import { TransactionRow } from "../ui/TransactionRow";
 import { TransactionSheet } from "../ui/TransactionSheet";
 
@@ -14,6 +14,8 @@ export function MoneyScreen({ b }: { b: BudgetData }) {
   const remove = useDeleteTransaction();
   const restore = useRestoreTransaction();
   const [editing, setEditing] = useState<Transaction | null>(null);
+  const [search, setSearch] = useState("");
+  const [type, setType] = useState<"all" | Transaction["type"]>("all");
   const [undo, setUndo] = useState<Transaction | null>(null);
 
   useEffect(() => {
@@ -21,6 +23,9 @@ export function MoneyScreen({ b }: { b: BudgetData }) {
     const timer = setTimeout(() => setUndo(null), 10_000);
     return () => clearTimeout(timer);
   }, [undo]);
+
+  const text = search.trim().toLowerCase();
+  const matches = (t: Transaction) => t.reviewStatus !== "rejected" && (type === "all" || t.type === type) && (!text || `${t.title} ${t.notes ?? ""}`.toLowerCase().includes(text));
 
   const onDelete = (t: Transaction) => {
     setEditing(null);
@@ -40,15 +45,18 @@ export function MoneyScreen({ b }: { b: BudgetData }) {
           <T font="semibold" accessibilityLiveRegion="polite">{monthTitle(month)}</T>
           <IconButton icon="next" label="Next month" disabled={month >= thisMonth} onPress={() => setMonth(shiftMonth(month, 1))} />
         </View>
+        <Field label="Search this month" placeholder="Title or note" autoCorrect={false} value={search} onChangeText={setSearch} />
+        <Choice options={[{ value: "all", label: "All" }, { value: "expense", label: "Expenses" }, { value: "income", label: "Income" }]} value={type} onChange={setType} />
         {remove.isError && <T accessibilityRole="alert" className="text-small text-danger">{`Couldn't delete it. ${errorText(remove.error, "Try again.")}`}</T>}
       </View>
       <Loaded query={list} what="your transactions">
         {(data) => (
           <FlatList
-            data={groupByDay(data.filter((t) => t.reviewStatus !== "rejected"))}
+            data={groupByDay(data.filter(matches))}
             keyExtractor={(d) => d.date}
+            keyboardShouldPersistTaps="handled"
             contentContainerStyle={{ padding: 16, paddingBottom: 130, gap: 12 }}
-            ListEmptyComponent={<T className="py-s6 text-center text-text2">{`Nothing in ${monthTitle(month)} yet. Tap + to add one.`}</T>}
+            ListEmptyComponent={<T className="py-s6 text-center text-text2">{text || type !== "all" ? `Nothing in ${monthTitle(month)} matches.` : `Nothing in ${monthTitle(month)} yet. Tap + to add one.`}</T>}
             renderItem={({ item: d }) => (
               <Card className="py-s3">
                 <View className="min-h-[36px] flex-row items-center justify-between">

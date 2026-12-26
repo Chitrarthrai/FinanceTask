@@ -45,7 +45,7 @@ export function TaskRow({ t, zone, on, busy }: { t: Task; zone: Zone; on: Action
       </button>
       <button type="button" className="flex min-h-[52px] min-w-0 flex-1 cursor-pointer items-center gap-3 text-left" onClick={() => on.open(t)}>
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className={`wrap-anywhere text-small font-semibold ${open ? "" : "text-text2 line-through"}`}>{t.title}</span>
+          <span className={`wrap-anywhere text-small font-semibold ${open ? "" : "text-text2 line-through ink"}`}>{t.title}</span>
           <span className={`text-caption ${/late$/.test(text) ? "text-danger" : "text-text2"}`}>{text} <Repeats t={t} /></span>
         </span>
         <PriorityTag p={t.priority} />

@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { categoryColor, quoted } from "../lib/format";
 import { isCopy, loadedAt } from "../lib/lastCopy";
+import { transition } from "../lib/transition";
 import { usePrefs } from "../lib/prefs";
 import { useKeys } from "../lib/useKeys";
 import { useTaskEdits } from "../lib/taskEdits";
@@ -182,7 +183,7 @@ function Visual({ b, state, fill }: { b: BudgetData; state: HeroState; fill: num
       <fieldset className="seg glass w-[200px]" style={{ borderRadius: 999 }}>
         <legend className="sr-only">Hero view</legend>
         {([["orb", "Orb"], ["galaxy", "Milky Way"]] as const).map(([v, l]) => (
-          <label key={v} className="min-h-8! px-1! text-caption!"><input type="radio" name="hero" className="sr-only" checked={shown === v} onChange={() => setPrefs({ hero: v })} />{l}</label>
+          <label key={v} className="min-h-8! px-1! text-caption!"><input type="radio" name="hero" className="sr-only" checked={shown === v} onChange={() => transition("fade", () => setPrefs({ hero: v }))} />{l}</label>
         ))}
       </fieldset>
       {shown === "orb" ? <Orb state={state} fill={fill} size={wide ? 240 : 220} /> : (transactions.isError && !transactions.data) || (categories.isError && !categories.data) ? (

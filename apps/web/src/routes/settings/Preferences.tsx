@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useSaveProfile, type BudgetData, type Profile } from "@financetask/api";
 import { leftToday, errorText, formatMoney, type CurrencyCode } from "@financetask/core";
+import { transition } from "../../lib/transition";
 import { ACCENTS, HEROES, THEMES, usePrefs, VISUALS } from "../../lib/prefs";
 import { symbolOf } from "../../ui/entry";
 import { Icon } from "../../ui/Icon";
@@ -22,13 +23,13 @@ export function PreferencesSection({ p, b }: { p: Profile; b?: BudgetData }) {
   return (
     <>
       <Head title="Preferences" />
-      <Choice name="theme" legend="Theme" options={THEMES} labels={{ system: "System", light: "Light", dark: "Dark", money: "Money" }} value={prefs.theme} onChange={(theme) => setPrefs({ theme })} hint="Money: a dark ground whose aurora mixes colours by how today is going. Text and buttons don't change." />
+      <Choice name="theme" legend="Theme" options={THEMES} labels={{ system: "System", light: "Light", dark: "Dark", money: "Money" }} value={prefs.theme} onChange={(theme) => transition("reveal", () => setPrefs({ theme }))} hint="Money: a dark ground whose aurora mixes colours by how today is going. Text and buttons don't change." />
       <fieldset>
         <legend className="mb-1.5 text-[13px] font-medium text-text2">Accent</legend>
         <div className="flex flex-wrap gap-2">
           {ACCENTS.map((a) => (
             <label key={a} className="cp" data-on={prefs.accent === a}>
-              <input type="radio" name="accent" checked={prefs.accent === a} onChange={() => setPrefs({ accent: a })} />
+              <input type="radio" name="accent" checked={prefs.accent === a} onChange={() => transition("fade", () => setPrefs({ accent: a }))} />
               <span className="bead size-[18px]" style={{ "--c": `light-dark(${BLEND[a][0]}, ${BLEND[a][1]})` } as React.CSSProperties} aria-hidden="true" />
               {prefs.accent === a && <Icon name="check" size={14} />}
               {a[0].toUpperCase() + a.slice(1)}

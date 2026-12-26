@@ -62,8 +62,8 @@ export function Timeline({ days, today, selected, onSelect, currency, size, chil
           const color = i === at ? "var(--color-primary)" : d.spent === null ? "var(--track)" : over ? "var(--color-warning)" : "color-mix(in srgb, var(--color-primary) 55%, transparent)";
           return (
             <g key={d.date}>
-              {d.date < today && !over && !d.noBudget && d.allowance > 0 && <circle cx={mid(i)} cy={BASE - h} r="7" fill="var(--color-success)" opacity=".35" />}
-              <rect x={i * step + step * 0.18} y={BASE - h} width={step * 0.64} height={h} rx="3" fill={color} />
+              {d.date < today && !over && !d.noBudget && d.allowance > 0 && <circle className="bar-halo" cx={mid(i)} cy={BASE - h} r="7" fill="var(--color-success)" opacity=".35" />}
+              <rect className="bar" style={{ animationDelay: `${i * 12}ms` }} x={i * step + step * 0.18} y={BASE - h} width={step * 0.64} height={h} rx="3" fill={color} />
             </g>
           );
         })}

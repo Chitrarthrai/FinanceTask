@@ -48,7 +48,7 @@ export function Board({ tasks, all, zone, on, selected, onAdd, filtered }: { tas
                   className={`relative rounded-[18px] border bg-(--fill-raised) lg:cursor-grab ${selected === t.id ? "border-primary" : "border-borderStrong/50"} ${drag?.id === t.id ? "border-dashed opacity-40" : ""}`}
                 >
                   <button type="button" className="flex w-full cursor-pointer flex-col gap-2 rounded-[18px] p-3.5 pr-11 text-left" onClick={() => on.open(t)}>
-                    <span className={`wrap-anywhere text-small font-semibold ${s === "done" ? "text-text2 line-through" : ""}`}>{t.title}</span>
+                    <span className={`wrap-anywhere text-small font-semibold ${s === "done" ? "text-text2 line-through ink" : ""}`}>{t.title}</span>
                     {s === "not_done" && <span className="wrap-anywhere rounded-[10px] bg-(--track) px-2 py-1.5 text-caption">{reasonOf(t, all.find((x) => x.followsId === t.id), zone)}</span>}
                     <span className="-mr-7 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5"><span className={`text-caption ${isOpen(t) && when(t, zone).startsWith("Overdue") ? "text-danger" : "text-text2"}`}>{when(t, zone)} <Repeats t={t} /></span><PriorityTag p={t.priority} /></span>
                   </button>

@@ -192,7 +192,7 @@ function Results({ id, text, at, live, onAt, onRun, onType, onClose }: { id: str
   useEffect(() => { document.getElementById(`${id}-${active}`)?.scrollIntoView?.({ block: "nearest" }); }, [id, active]);
   let n = 0;
   return (
-    <div className="glass-overlay absolute left-1/2 top-14 z-20 flex max-h-[min(620px,calc(100dvh-100px))] w-[max(100%,min(680px,60vw))] -translate-x-1/2 flex-col overflow-hidden p-0!" onMouseDown={(e) => e.preventDefault()}>
+    <div className="drop glass-overlay absolute left-1/2 top-14 z-20 flex max-h-[min(620px,calc(100dvh-100px))] w-[max(100%,min(680px,60vw))] -translate-x-1/2 flex-col overflow-hidden p-0!" onMouseDown={(e) => e.preventDefault()}>
       <div className="min-h-0 flex-1 overflow-y-auto p-3">
         {card ?? (items.length > 0 ? (
           <div id={`${id}-list`} role="listbox" aria-label="Results">

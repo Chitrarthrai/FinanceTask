@@ -121,3 +121,16 @@ it("deleting the transactions too has to be chosen", () => {
   fireEvent.click(screen.getByRole("button", { name: "Delete everything" }));
   expect(remove.mutateAsync).toHaveBeenCalledWith({ id: "fun", then: { deleteTransactions: true } });
 });
+it("says before saving that a category in use can't turn into income", () => {
+  show();
+  edit("Food");
+  fireEvent.click(screen.getByRole("radio", { name: "Income" }));
+  expect(screen.getAllByRole("alert").map((a) => a.textContent).join()).toContain("Food has 3 transactions, so it can't change between spending and income");
+  expect(screen.queryByText(/moves from/)).toBeNull();
+  expect((screen.getByRole("button", { name: "Save changes" }) as HTMLButtonElement).disabled).toBe(true);
+});
+it("a group that changes tomorrow says so today", () => {
+  api.useCategories.mockReturnValue(ok(cats.map((c) => (c.id === "fun" ? { ...c, kind: "variable", kindHistory: [{ kind: "pocket", until: today }] } : c))));
+  show();
+  expect(region("Pocket").textContent).toContain("Variable from tomorrow");
+});

@@ -32,6 +32,8 @@ const budget = (today = "2026-12-10") => {
 const show = (at: string) => render(<QueryClientProvider client={new QueryClient()}><PrefsProvider><MemoryRouter initialEntries={[at]}>{at.startsWith("/analytics") ? <Analytics /> : <Reports />}</MemoryRouter></PrefsProvider></QueryClientProvider>);
 
 beforeEach(() => {
+  localStorage.clear();
+  localStorage.setItem("sb-x-auth-token", JSON.stringify({ user: { id: "u1" } }));
   window.matchMedia = ((q: string) => ({ matches: q.includes("min-width"), addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
   api.useBudget.mockImplementation((day?: string) => budget(day));
   api.useProfile.mockReturnValue(ok({ isDemo: false, fullName: "Asha" }));
@@ -105,9 +107,31 @@ it("a note saves by itself, and one that fails is kept when the page is left", a
   save.mockRejectedValueOnce(new Error("Failed to fetch"));
   await act(async () => { page(); });
   expect((screen.getByLabelText("Notes for December 2026") as HTMLTextAreaElement).value).toBe("New phone");
-  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-  await act(async () => {});
-  if (screen.queryByRole("button", { name: "Try again" })) fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  // It is tried at once, and that fails too.
+  await waitFor(() => fireEvent.click(screen.getByRole("button", { name: "Try again" })));
   await waitFor(() => expect(screen.getByText("✓ Saved")).toBeTruthy());
   await waitFor(() => expect(anyUnsaved()).toBe(false));
+});
+it("the PDF has the note as typed, and hidden amounts don't show in the preview or a tooltip", async () => {
+  api.useSaveMonthNote.mockReturnValue({ mutateAsync: () => new Promise(() => {}) });
+  const { container } = show("/reports");
+  fireEvent.change(screen.getByLabelText("Notes for December 2026"), { target: { value: "Not saved yet" } });
+  expect(document.querySelector(".print-only")!.textContent).toContain("Not saved yet");
+  expect((container.querySelector(".paper") as HTMLElement).style.filter).toBe("");
+  cleanup();
+  localStorage.setItem("financetask.prefs", JSON.stringify({ privacy: true }));
+  const hidden = show("/reports?view=yearly").container;
+  expect((hidden.querySelector(".paper") as HTMLElement).style.filter).toContain("blur");
+  expect(hidden.querySelector("svg title")).toBeNull();
+  cleanup();
+  expect(show("/analytics").container.querySelector("li[title*='₹']")).toBeNull();
+});
+it("a category that changed group is left out of both months, and a month that can't load is named", () => {
+  api.useCategories.mockReturnValue(ok(categories.map((c) => (c.id === "fun" ? { ...c, kind: "variable", kindHistory: [{ kind: "pocket", until: "2026-12-09" }] } : c))));
+  show("/analytics");
+  expect(within(screen.getByRole("region", { name: "Against November" })).queryByText("Fun")).toBeNull();
+  cleanup();
+  api.useTransactions.mockImplementation((m: string) => (m === "2026-12" ? ok(list.filter((t) => t.localDate.startsWith(m))) : { data: undefined, isError: true, error: new Error("x"), refetch: vi.fn() }));
+  show("/analytics");
+  expect(screen.getByText("Couldn't load November to compare with")).toBeTruthy();
 });

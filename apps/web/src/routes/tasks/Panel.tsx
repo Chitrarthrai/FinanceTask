@@ -13,8 +13,8 @@ const fresh = (d: TaskDraft = {}): Values => ({ title: d.title ?? "", descriptio
 const LONGEST = { title: 200, description: 2000, tag: 30, tags: 10 };
 
 /** Adds a task, or edits one. Edits save as you type; an empty title waits until there is one. */
-export function TaskPanel({ task, draft, inline, zone, onClose, onDelete, onMove }: {
-  task?: Task; draft?: TaskDraft; inline: boolean; zone: Zone; onClose: () => void; onDelete: (t: Task) => void; onMove: (t: Task, to: Status) => void;
+export function TaskPanel({ task, draft, inline, zone, onAdded, onClose, onDelete, onMove }: {
+  task?: Task; draft?: TaskDraft; inline: boolean; zone: Zone; onAdded?: (t: { id: string; title: string }) => void; onClose: () => void; onDelete: (t: Task) => void; onMove: (t: Task, to: Status) => void;
 }) {
   const id = useId();
   const titleRef = useRef<HTMLInputElement>(null);
@@ -61,6 +61,7 @@ export function TaskPanel({ task, draft, inline, zone, onClose, onDelete, onMove
     const input: TaskInput = { title: v.title, description: v.description.trim() || undefined, status: v.status, priority: v.priority, dueAt: toDue(v.date, v.time, zone.timeZone), remindMinutesBefore: null, repeat: v.repeat, categoryId: v.categoryId, tags: v.tags };
     // It is kept and sent from above the pages, so the form is ready at once for the next one, on the same day.
     const sent = add(input);
+    onAdded?.({ id: sent, title: v.title.trim() });
     if (!inline) return onClose();
     setV({ ...fresh(), date: v.date, status: v.status });
     setTried(false);

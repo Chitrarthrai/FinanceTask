@@ -5,6 +5,9 @@ import { formatMoneyShort, type CurrencyCode, type Minor } from "./money";
 import { budgetOn, planTimeline, type BudgetVersion } from "./plan";
 import { daysUnderBudget, type TimelineDay } from "./timeline";
 
+/** Whole percent, rounded down: 99.6% of a limit is not yet all of it. The same everywhere, so two pages never disagree. */
+export const percentOf = (part: Minor, whole: Minor): number => (whole ? Math.floor((part * 100) / whole) : 0);
+
 export interface Spending { id: string | null; name: string; color: string | null; amount: Minor; limit: Minor | null }
 export interface Change extends Spending { before: Minor; /** Null when nothing was spent on it before. */ percent: number | null }
 
@@ -48,7 +51,7 @@ export function insights({ month, open, days, changes, compared, topShop, curren
     }
   }
   const near = changes.filter((c) => c.limit && c.amount / c.limit >= 0.85).sort((a, b) => b.amount / b.limit! - a.amount / a.limit!)[0];
-  if (out.length === 0 && near) out.push({ tone: "warn", title: `${near.name} is at ${Math.floor((near.amount / near.limit!) * 100)}% of its limit`, detail: `${money(near.amount)} of ${money(near.limit!)}${open ? `, with ${days.length - seen.length} ${days.length - seen.length === 1 ? "day" : "days"} to come` : ""}.` });
+  if (out.length === 0 && near) out.push({ tone: "warn", title: `${near.name} is at ${percentOf(near.amount, near.limit!)}% of its limit`, detail: `${money(near.amount)} of ${money(near.limit!)}${open ? `, with ${days.length - seen.length} ${days.length - seen.length === 1 ? "day" : "days"} to come` : ""}.` });
   if (closed.length >= 3 && closed.some((d) => !d.noBudget)) {
     const under = daysUnderBudget(closed), run = bestRun(closed);
     out.push({ tone: under * 2 >= closed.length ? "good" : "plain", title: `${under} of ${closed.length} days closed under budget`, detail: run && run.days > 1 ? `Best run: ${run.days} days, ${shortDate(run.from)} to ${shortDate(run.to)}.` : "No two days in a row yet." });

@@ -4,6 +4,8 @@ import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { download, toCsv } from "../lib/csv";
 import { categoryColor } from "../lib/format";
+import { storedUser } from "../lib/lastCopy";
+import { useNoteDrafts } from "../lib/noteDrafts";
 import { pocketText, reportLines, signed, yearOf } from "../lib/report";
 import { useMonth } from "../lib/useMonth";
 import { useOnline } from "../lib/useOnline";
@@ -57,7 +59,8 @@ function Monthly({ tabs }: { tabs: React.ReactNode }) {
   const online = useOnline();
   const m = useMonth();
   const { b, month, past, now } = m;
-  const note = useMonthNote(month).data ?? "";
+  const saved = useMonthNote(month).data, typed = useNoteDrafts(storedUser()).months[month];
+  const note = typed ?? saved ?? ""; // the PDF has what is on the screen, saved or not
   const name = useProfile().data?.fullName?.trim() || null;
   const list = m.transactions.data, categories = m.categories.data;
   const made = useMemo(() => (b && list && categories ? { lines: reportLines(b, categories, list, past), rows: pocketSpendByCategory(list.filter((t) => t.localDate <= b.today), categories, b.today) } : null), [b, list, categories, past]);
@@ -135,7 +138,7 @@ function Yearly({ tabs }: { tabs: React.ReactNode }) {
     if (!b || !y) return failed || !online ? <LoadFailed what="this report" error={failed?.error} onRetry={() => { for (const q of all) if (!q.data) void q.refetch(); }} /> : <LoadingRows what="this report" />;
     const money = (v: number) => formatMoneyShort(v, b.currency), open = year === thisYear;
     const rows = y.months.filter((m) => !m.empty), picks = bestAndHardest(y.months);
-    if (rows.length === 0) return <Empty title={`Nothing was logged in ${year}`}>Pick another year above.</Empty>;
+    if (rows.length === 0) return <Empty title={`Nothing was logged in ${year}`}>{year > from || year < thisYear ? "Pick another year above." : "The year fills up as you log what comes in and what you spend."}</Empty>;
     const begins = first.data && first.data.slice(0, 4) === year ? monthOf(first.data) : null;
     return (
       <>

@@ -8,6 +8,8 @@ const many = (n: number) => `${n} ${n === 1 ? "transaction" : "transactions"}`;
 export function DeleteCategory({ category, others, here, onDone, onClose }: { category: Category; /** Where they could go: the same side, spending or income. */ others: Category[]; /** "6 in December, ₹3,440" */ here: string | null; onDone: (said: string) => void; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => { dialog.current?.showModal(); }, []);
+  // Closing it first gives the focus back to the button that opened it.
+  const shut = () => { dialog.current?.close?.(); onClose(); };
   const count = useCategoryCount(category.id);
   const remove = useDeleteCategory();
   const [to, setTo] = useState(() => (others.find((c) => c.name.toLowerCase() === "other") ?? others[0])?.id ?? "");
@@ -25,7 +27,7 @@ export function DeleteCategory({ category, others, here, onDone, onClose }: { ca
     } catch { void count.refetch(); /* shown below */ }
   };
   return (
-    <dialog ref={dialog} role="alertdialog" aria-labelledby="delete-category" className="viewer glass-overlay max-w-[460px]" onCancel={(e) => { e.preventDefault(); if (!remove.isPending) onClose(); }}>
+    <dialog ref={dialog} role="alertdialog" aria-labelledby="delete-category" className="viewer glass-overlay max-w-[460px]" onCancel={(e) => { e.preventDefault(); if (!remove.isPending) shut(); }}>
       <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-3.5">
         <h2 id="delete-category" className="wrap-anywhere font-display text-h2 font-semibold">Delete “{category.name}”?</h2>
         {n === undefined ? (count.isError ? <p role="alert" className="text-small text-danger">Couldn't check its transactions. {errorText(count.error, "")} <button type="button" className="btn btn-text" onClick={() => void count.refetch()}>Try again</button></p> : <p role="status" className="text-small text-text2">Checking its transactions…</p>)
@@ -43,7 +45,7 @@ export function DeleteCategory({ category, others, here, onDone, onClose }: { ca
         <p className="text-caption text-text2">This can't be undone.</p>
         {remove.error && <p role="alert" className="text-caption text-danger">Not deleted. {errorText(remove.error, "Try again.")}</p>}
         <div className="flex justify-end gap-2">
-          <button type="button" className="btn btn-outline" autoFocus disabled={remove.isPending} onClick={onClose}>Cancel</button>
+          <button type="button" className="btn btn-outline" autoFocus disabled={remove.isPending} onClick={shut}>Cancel</button>
           <button type="submit" className="btn" disabled={n === undefined || remove.isPending}>{remove.isPending ? "Deleting…" : n && !all ? "Move & delete" : n ? "Delete everything" : "Delete"}</button>
         </div>
       </form>

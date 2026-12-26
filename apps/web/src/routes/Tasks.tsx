@@ -64,6 +64,8 @@ export function Tasks() {
   const tasks = all.filter(fits);
   const filtered = Boolean(q || priority || due);
   const hidden = filtered && tasks.length === 0 ? all.filter(bySearch) : [];
+  const [added, setAdded] = useState<{ id: string; title: string } | null>(null);
+  const unseen = added && filtered && all.some((t) => t.id === added.id) && !tasks.some((t) => t.id === added.id) ? added : null;
   const clear = () => { setSearch(""); setPriority(""); setDue(""); };
 
   // Home and the command bar arrive with a task to open, or one to add.
@@ -198,11 +200,12 @@ export function Tasks() {
         </section>
         {panel && ("task" in panel
           ? <TaskPanel key={panel.task.id} task={task} inline={wide} zone={zone} onClose={close} onDelete={(t) => void onDelete(t)} onMove={(t, to) => void move(t, to)} />
-          : <TaskPanel key={panel.n} draft={panel.draft} inline={wide} zone={zone} onClose={close} onDelete={() => {}} onMove={() => {}} />)}
+          : <TaskPanel key={panel.n} draft={panel.draft} inline={wide} zone={zone} onAdded={setAdded} onClose={close} onDelete={() => {}} onMove={() => {}} />)}
       </div>
 
       {asking && <NotDone key={asking.id} task={asking} zone={zone} pending={notDone.isPending} error={notDone.error} onSave={(r, d) => void saveNotDone(r, d)} onClose={() => { notDone.reset(); back(); setAsking(null); }} />}
       {spending && b && <TransactionPanel currency={b.currency} timeZone={b.timezone} onClose={() => setSpending(false)} />}
+      {unseen && !error && <Notice raised={undo.open} action="Show it" onAction={() => { clear(); setAdded(null); }} onClose={() => setAdded(null)}>Added “{unseen.title}”. Your {q ? "search" : "filters"} {q ? "hides" : "hide"} it.</Notice>}
       {error && <Notice wrong raised={undo.open} onClose={() => setError(null)}>{error}</Notice>}
     </Shell>
   );

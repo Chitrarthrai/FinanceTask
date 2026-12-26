@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { lineCategory, pocketSpendByCategory, statusOf, useBudget, useCategories, useOpenTasks, useProfile, useRepeats, useTransactions, useUpdateTask, type BudgetData, type Task, type Transaction } from "@financetask/api";
-import { addDays, addMonthsClamped, billsAhead, budgetOn, dayTitle, daysInMonth, dueLabel, errorText, formatMoney, formatMoneyShort, greeting, heroView, longDate, monthName, monthTitle, nth, ranOutOn, settingsOn, shortDate, waitingBudget, weekdayDate, type HeroState, type LocalDate } from "@financetask/core";
+import { addDays, addMonthsClamped, billsAhead, budgetOn, dayTitle, daysInMonth, dueLabel, errorText, formatMoney, formatMoneyShort, greeting, heroView, longDate, monthName, monthTitle, nth, percentOf, ranOutOn, settingsOn, shortDate, waitingBudget, weekdayDate, type HeroState, type LocalDate } from "@financetask/core";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { categoryColor, quoted } from "../lib/format";
@@ -252,7 +252,7 @@ function WhereItWent({ b }: { b: BudgetData }) {
         <p key={r.id} className="mt-3 flex items-center gap-2 text-[13px]">
           <span className="text-warning"><Icon name="warn" size={16} /></span>
           <b className="font-semibold">{r.name}</b>
-          <span className="amt text-text2">{Math.round((r.amount / r.limit!) * 100)}% of {formatMoneyShort(r.limit!, b.currency)} · {r.amount > r.limit! ? "over limit" : "near limit"}</span>
+          <span className="amt text-text2">{percentOf(r.amount, r.limit!)}% of {formatMoneyShort(r.limit!, b.currency)} · {r.amount > r.limit! ? "over limit" : "near limit"}</span>
         </p>
       ))}
     </section>
@@ -286,7 +286,7 @@ function BillsAhead({ b }: { b: BudgetData }) {
             {bills.slice(0, 4).map((x) => (
               <li key={x.key} className="flex min-h-[52px] items-center gap-3 border-t border-border">
                 <span className="bead size-7" style={{ "--c": color(x.categoryId) } as React.CSSProperties} aria-hidden="true" />
-                <span className="flex min-w-0 flex-1 flex-col"><span className="truncate text-small font-medium">{x.name}</span><span className={`text-caption ${x.late ? "text-warning" : "text-muted"}`}>{x.note}</span></span>
+                <span className="flex min-w-0 flex-1 flex-col"><span className="wrap-anywhere line-clamp-2 text-small font-medium">{x.name}</span><span className={`text-caption ${x.late ? "text-warning" : "text-muted"}`}>{x.note}</span></span>
                 <span className="num amt text-small font-semibold">{formatMoneyShort(x.amount, b.currency)}</span>
               </li>
             ))}
@@ -323,7 +323,7 @@ function NextUp({ b }: { b: BudgetData }) {
           </button>
           <button type="button" className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2 text-left" onClick={() => navigate("/tasks", { state: { openTask: t.id } })}>
             <span className="flex min-w-0 flex-1 flex-col">
-              <span className="truncate text-small font-medium">{t.title}</span>
+              <span className="wrap-anywhere line-clamp-2 text-small font-medium">{t.title}</span>
               <span className="text-caption text-muted">{dueLabel(t.dueAt, b.timezone, b.today)}</span>
             </span>
             <span className="tag uppercase" style={{ "--tone": PRIORITY[t.priority] } as React.CSSProperties}>{t.priority}</span>

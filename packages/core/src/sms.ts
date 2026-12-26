@@ -13,10 +13,15 @@ const EXPENSE_VERBS = /(?<![a-z])(debited|spent|sent|paid|withdrawn)(?![a-z])/gi
 const INCOME_VERBS = /(?<![a-z])(credited|received|refund)(?![a-z])/gi;
 
 const NEVER_PARSE =
-  /\botp\b|one[- ]time password|(?:do not|don't|never) share|\bpromo(?:tion)?\b|\bcashback offer\b|\boffer\b|\bapply now\b|\bcongratulations\b|\bwill be (?:credited|debited|deducted|charged)\b|\bto be (?:credited|debited|deducted|charged)\b|\bis scheduled\b|\bscheduled (?:for|on)\b|\bauto[- ]?(?:debit|pay)\b|\bdue for debit\b|\bmandate\b/i;
+  /\botp\b|one[- ]time password|(?:do not|don't|never) share|\bpromo(?:tion)?\b|\bcashback offer\b|\boffer\b|\bapply now\b|\bcongratulations\b|\bwill be (?:credited|debited|deducted|charged)\b|\bto be (?:credited|debited|deducted|charged)\b|\bis scheduled\b|\bscheduled (?:for|on)\b|\bdue for debit\b/i;
+/** Automatic payments are announced before they happen: only one that says it was debited counts. */
+const AUTOMATIC = /\bauto[- ]?(?:debit|pay)\b|\bmandate\b/i;
+const HAPPENED = /(?:rs\.?|inr|₹)\s*\d[\d,.]*\s+(?:(?:has been|was|is)\s+)?(?:successfully\s+)?debited\b|\bdebited\s+(?:by|with|for)\s+(?:rs|inr|₹|\d)/i;
 const DUE_REMINDER = /\b(?:is|are|was) due\b|\bdue (?:date|on|by)\b|\bamount due\b|\boverdue\b/i;
 
 const AMOUNT = /(?<![a-z])(?:rs\.?|inr|₹)\s*(\d[\d,]*(?:\.\d+)?)/gi;
+/** SBI writes "debited by 85.0". */
+const BARE_AMOUNT = /\b(?:debited|credited)\s+(?:by|with|for)\s+(\d[\d,]*(?:\.\d+)?)(?![\d/-])/i;
 const BALANCE_BEFORE = /\b(?:bal(?:ance)?|avl|avail(?:able)?)\b[\s:.-]*(?:(?:is|of)\b[\s:.-]*)?$/i;
 
 const MONTHS: Record<string, number> = {
@@ -26,6 +31,7 @@ const MONTHS: Record<string, number> = {
 const MONTH_NAMES =
   "jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?";
 const DATE_NUMERIC = /(?<![\d.])(\d{1,2})[-/.](\d{1,2})[-/.](\d{4}|\d{2})(?![\d])/g;
+const DATE_ISO = /(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)/g;
 const DATE_NAMED = new RegExp(
   `(?<![\\d.])(\\d{1,2})[-/ ]?(${MONTH_NAMES})[-/ ,]*(\\d{4}|\\d{2})(?![\\d])`,
   "gi",
@@ -62,6 +68,7 @@ function parseDate(text: string, today?: LocalDate): LocalDate | null {
   for (const m of text.matchAll(DATE_NUMERIC)) {
     hits.push({ index: m.index ?? 0, date: buildDate(Number(m[1]), Number(m[2]), m[3]!) });
   }
+  for (const m of text.matchAll(DATE_ISO)) hits.push({ index: m.index ?? 0, date: buildDate(Number(m[3]), Number(m[2]), m[1]!) });
   for (const m of text.matchAll(DATE_NAMED)) {
     const month = MONTHS[m[2]!.slice(0, 3).toLowerCase()]!;
     hits.push({ index: m.index ?? 0, date: buildDate(Number(m[1]), month, m[3]!) });
@@ -82,12 +89,13 @@ function findAmount(text: string): Minor | null {
       return null;
     }
   }
-  return null;
+  const bare = BARE_AMOUNT.exec(text);
+  return bare ? toMinor(bare[1]!.replace(/,/g, "")) || null : null;
 }
 
-const STOP = "(?=\\s+(?:on|vpa|via|ref|upi|avl|avail|available|bal|balance|txn|using|dated|info)\\b|[.,;](?:\\s|$)|$)";
+const STOP = "(?=\\s+(?:on|vpa|via|ref|refno|upi|avl|avail|available|bal|balance|txn|using|dated|info|credited)\\b|\\s+from\\s+(?:your\\s+)?(?:a/c|acct?|account|card)\\b|\\s*\\(|[.,;](?:\\s|$)|$)";
 /** The same for a pattern that tells capitals apart: "On", "ON" and "on" all end a name. */
-const STOP_CASED = STOP.replace(/\b(?:on|vpa|via|ref|upi|avl|avail|available|bal|balance|txn|using|dated|info)\b/g, (w) => `${w}|${w[0]!.toUpperCase()}${w.slice(1)}|${w.toUpperCase()}`);
+const STOP_CASED = STOP.replace(/\b(?:on|vpa|via|ref|refno|upi|avl|avail|available|bal|balance|txn|using|dated|info)\b/g, (w) => `${w}|${w[0]!.toUpperCase()}${w.slice(1)}|${w.toUpperCase()}`);
 const NAME = "([^\\s;,][^;,]*?)";
 const BAD_MERCHANT =
   /^(?:a\/c|acct|account|your|xx|x{2,}|\*|no\b|the\b|block\b|call\b|sms\b|you\b|me\b|us\b|bank\b)/i;
@@ -95,7 +103,7 @@ const BOILERPLATE = /\b(?:not you|if not done by you|if this (?:was )?not|call\b
 const TIME_OR_NUMBER = /^[\d\s:.,/-]+(?:am|pm)?$/i;
 
 function cleanMerchant(raw: string): string | null {
-  const s = raw.replace(/\s+/g, " ").replace(/[\s.,;:]+$/, "").trim();
+  const s = raw.replace(/\s+/g, " ").replace(/^vpa\s+/i, "").replace(/[\s.,;:]+$/, "").trim();
   if (!s || s.length > 60 || BAD_MERCHANT.test(s) || /^[\d\s*xX-]+$/.test(s) || TIME_OR_NUMBER.test(s)) return null;
   return s;
 }
@@ -108,8 +116,11 @@ function findMerchant(fullText: string, type: "expense" | "income"): string | nu
       ? [
           new RegExp(`\\bcredited to\\s+${NAME}${STOP}`, "gi"),
           new RegExp(`;\\s*([^;,]+?)\\s+credited\\b`, "gi"),
+          /\bUPI\/P2[MA]\/\d+\/([^\n/]+)/gi,
           new RegExp(`\\bat\\s+${NAME}${STOP}`, "gi"),
           new RegExp(`\\b(?:[Tt]o|towards)\\s+(?:VPA\\s+)?(\\S+@\\S+?|[A-Z][^;,]*?)${STOP_CASED}`, "g"),
+          // "spent using a card on 21-Dec-26 on AMAZON PAY IN"
+          /\bspent\b.*?\bon\s+(?!\d)([A-Z][^;,.]*?)(?=\.|$)/g,
         ]
       : [new RegExp(`\\b(?:from|by)\\s+${NAME}${STOP}`, "gi")];
   for (const re of patterns) {
@@ -129,7 +140,7 @@ function findMerchant(fullText: string, type: "expense" | "income"): string | nu
  */
 export function parseBankSms(text: string, today?: LocalDate): ParsedSms | null {
   const t = text.trim();
-  if (!t || NEVER_PARSE.test(t) || DUE_REMINDER.test(t)) return null;
+  if (!t || NEVER_PARSE.test(t) || DUE_REMINDER.test(t) || (AUTOMATIC.test(t) && !HAPPENED.test(t))) return null;
 
   const expenseAt = firstIndex(t, EXPENSE_VERBS);
   const incomeAt = firstIndex(t, INCOME_VERBS);

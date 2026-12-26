@@ -33,3 +33,4 @@ describe("guessCategory", () => {
     expect(guess("Zomato refund", "income")).toBeNull();
   });
 });
+it("doesn't take a category from where a cash machine stands", () => expect(guessCategory("ATM SBI Koramangala", "expense", [{ title: "Auto to Koramangala", type: "expense", categoryId: "t" }], [{ id: "t", name: "Transport", kind: "pocket" }])).toBeNull());

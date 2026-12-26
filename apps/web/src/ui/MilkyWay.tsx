@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import type { CategorySpend, Transaction } from "@financetask/api";
-import { formatMoneyShort, type CurrencyCode, type HeroState } from "@financetask/core";
+import { formatMoneyShort, percentOf, type CurrencyCode, type HeroState } from "@financetask/core";
 import { Link } from "react-router-dom";
 import { categoryColor } from "../lib/format";
 import { reducedMotion, usePrefs } from "../lib/prefs";
@@ -19,7 +19,9 @@ const disc = (r: number): CSSProperties => ({ left: -r, top: -r, width: 2 * r, h
  * The month as a Milky Way: today's orb in the centre, categories as planets, transactions as stars.
  * CSS does the turning, so nothing runs in JavaScript while it idles. Drag, flick or use the arrow keys to turn it.
  */
-export function MilkyWay({ rows, transactions, colors, state, fill, dayOfMonth, currency, width = 320, height = 260 }: {
+export function MilkyWay({ below, rows, transactions, colors, state, fill, dayOfMonth, currency, width = 320, height = 260 }: {
+  /** The opened planet's card goes under the picture, not beside it. */
+  below?: boolean;
   rows: CategorySpend[];
   transactions: Transaction[];
   /** Colour of each category, by id. */
@@ -104,9 +106,9 @@ export function MilkyWay({ rows, transactions, colors, state, fill, dayOfMonth, 
   };
 
   const money = (n: number) => formatMoneyShort(n, currency);
-  const use = (p: Planet) => (p.share === null ? "no limit set" : `${Math.round(p.share * 100)}% of ${money(p.limit!)}${p.share > 1 ? " · over limit" : p.share >= 0.85 ? " · near limit" : ""}`);
+  const use = (p: Planet) => (p.share === null ? "no limit set" : `${percentOf(p.amount, p.limit!)}% of ${money(p.limit!)}${p.share > 1 ? " · over limit" : p.share >= 0.85 ? " · near limit" : ""}`);
   const card = open && (
-    <div className="glass-overlay z-[1] flex w-full max-w-[220px] flex-col gap-1 p-3.5 xl:absolute xl:right-0 xl:top-full xl:mt-4" role="status">
+    <div className={`glass-overlay z-[1] flex w-full max-w-[220px] flex-col gap-1 p-3.5 ${below ? "" : "xl:absolute xl:right-0 xl:top-full xl:mt-4"}`} role="status">
       <span className="text-caption font-semibold text-text2">{open.name}</span>
       <b className="num amt text-[22px]">{money(open.amount)}</b>
       <span className="amt text-caption text-text2">{use(open)}</span>

@@ -2,8 +2,8 @@ import { useBudget, useCategories, useDecide, useDeleteTransaction, usePayees, u
 import { errorText, formatMoney, parseAmount, shortDate } from "@financetask/core";
 import { useMemo, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
+import { any, NONE as EMPTY, useKept } from "../lib/kept";
 import { useUndo } from "../lib/undo";
-import { useLeaveWarning } from "../lib/useLeaveWarning";
 import { useOnline } from "../lib/useOnline";
 import { useWide } from "../lib/useWide";
 import { DemoBanner } from "../ui/Demo";
@@ -16,6 +16,7 @@ import { ReviewCard, type Changes } from "./review/Card";
 import { fromMessage, fromWaiting, type Item } from "./review/item";
 
 const NONE: Transaction[] = [];
+const NO_ITEMS: Item[] = [];
 
 export function Review() {
   const wide = useWide();
@@ -31,15 +32,14 @@ export function Review() {
   const remove = useDeleteTransaction();
   const undo = useUndo();
   const [params] = useSearchParams();
-  const [pasted, setPasted] = useState<Item[]>([]);
-  const [changes, setChanges] = useState<Record<string, Changes>>({});
+  const [pasted, setPasted] = useKept("review.pasted", NO_ITEMS, any);
+  const [changes, setChanges] = useKept<Record<string, Changes>>("review.changes", EMPTY, any);
   const [chosen, setChosen] = useState<string | null>(params.get("id"));
-  const [text, setText] = useState("");
+  const [text, setText] = useKept<string>("review.text", "", any);
   const [failed, setFailed] = useState<{ id: string; why: string } | null>(null);
   const [spending, setSpending] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
-  useLeaveWarning(pasted.length > 0 || text.trim() !== "");
 
   const past = month.data ?? NONE;
   const timeZone = b?.timezone;
@@ -155,7 +155,12 @@ export function Review() {
               <ReviewCard
                 key={item.id} item={item} fields={fieldsOf(item)} position={`${at + 1} of ${items.length}`} headingRef={heading} categories={categories.data} past={past} today={b.today} currency={b.currency} timeZone={b.timezone}
                 busy={decide.isPending} error={failed?.id === item.id ? failed.why : null}
-                onChange={(c) => { setFailed(null); setChanges((all) => ({ ...all, [item.id]: { ...all[item.id], ...c } })); }} onApprove={(f) => void approve(item, f)} onReject={() => void reject(item)}
+                onChange={(c) => { setFailed(null); setChanges((all) => {
+                  const now = { ...all[item.id], ...c }, next = { ...all, [item.id]: now };
+                  // Typed back to what it was: nothing left to lose.
+                  if (!now.chosen && (Object.keys(now) as (keyof Fields)[]).every((k) => now[k] === item.start[k] || now[k] === undefined || (k as string) === "chosen")) delete next[item.id];
+                  return next;
+                }); }} onApprove={(f) => void approve(item, f)} onReject={() => void reject(item)}
               />
             ) : (
               <section className="glass flex flex-col items-start gap-2 p-[22px] lg:p-9">

@@ -17,7 +17,7 @@ export function useAutosave<T>({ start, kept, save, remember }: {
   remember: (value: T | undefined) => void;
 }) {
   const [value, setValue] = useState(kept ?? start);
-  const [state, setState] = useState<SaveState>({ at: kept === undefined ? "idle" : "failed" });
+  const [state, setState] = useState<SaveState>({ at: kept === undefined ? "idle" : "waiting" });
   const draft = useRef<{ value: T } | null>(kept === undefined ? null : { value: kept });
   const running = useRef<Promise<boolean> | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -53,6 +53,8 @@ export function useAutosave<T>({ start, kept, save, remember }: {
   /** Forgets what isn't saved. */
   const drop = () => { clearTimeout(timer.current); draft.current = null; remember(undefined); };
 
+  // Left over from last time, or still on its way from there: either way, saving it once more settles it.
+  useEffect(() => { if (draft.current) void flush(); }, [flush]);
   useEffect(() => () => { clearTimeout(timer.current); if (draft.current) void flush(); }, [flush]);
   const failed = state.at === "failed";
   useEffect(() => {

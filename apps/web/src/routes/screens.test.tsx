@@ -77,7 +77,7 @@ describe("Home", () => {
     show(<Home />);
     expect(screen.getByTestId("hero-remaining").textContent).toBe("₹416.36");
     expect(screen.getByText("↗ Stop here and tomorrow rises to ₹878")).toBeTruthy();
-    expect(screen.getByText(/88% of ₹80 · near limit/)).toBeTruthy();
+    expect(screen.getByText(/87% of ₹80 · near limit/)).toBeTruthy();
     expect(screen.getByText("Today · 6:00 PM")).toBeTruthy();
   });
   it("arrow keys on the timeline look back, keep the focus, and stop at today", () => {
@@ -988,7 +988,7 @@ describe("Milky Way", () => {
     fireEvent.click(screen.getByRole("radio", { name: "Milky Way" }));
     expect(JSON.parse(localStorage.getItem("financetask.prefs")!).hero).toBe("galaxy");
     const sky = within(screen.getByRole("group", { name: /Milky Way/ }));
-    fireEvent.click(sky.getByRole("button", { name: "Food, ₹70, 88% of ₹80 · near limit, on 1 day" }));
+    fireEvent.click(sky.getByRole("button", { name: "Food, ₹70, 87% of ₹80 · near limit, on 1 day" }));
     expect(screen.getByRole("link", { name: "See Food transactions" }).getAttribute("href")).toBe("/transactions?category=food");
   });
   it("puts the category closest to its limit nearest the centre, whatever its size", () => {

@@ -4,7 +4,9 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { PrefsProvider } from "../lib/prefs";
+import { KeptProvider } from "../lib/kept";
 import { UndoProvider } from "../lib/undo";
+import { anyUnsaved } from "../lib/useLeaveWarning";
 import { Review } from "./Review";
 
 const api = vi.hoisted(() => ({ useBudget: vi.fn(), useProfile: vi.fn(), useTransactions: vi.fn(), useCategories: vi.fn(), useWaiting: vi.fn(), usePayees: vi.fn(), useTwins: vi.fn(), useDecide: vi.fn(), useUndecide: vi.fn(), useDeleteTransaction: vi.fn(), useApiClient: vi.fn(() => ({ auth: {} })) }));
@@ -91,4 +93,21 @@ it("a failure keeps the card and what was typed; an empty queue says so", async 
   api.useWaiting.mockReturnValue(ok([]));
   show();
   expect(screen.getByRole("heading", { name: "Nothing to review" })).toBeTruthy();
+});
+it("what was pasted or changed is still there after leaving the page, and counts as unsaved", async () => {
+  const page = (on: boolean) => <QueryClientProvider client={new QueryClient()}><PrefsProvider><KeptProvider><UndoProvider><MemoryRouter>{on && <Review />}</MemoryRouter></UndoProvider></KeptProvider></PrefsProvider></QueryClientProvider>;
+  const { rerender } = render(page(true));
+  fireEvent.change(within(screen.getByRole("region", { name: "Shared bank SMS" })).getByLabelText("Amount"), { target: { value: "470.50" } });
+  paste("Rs 100 debited from a/c **1 to ZEPTO on 20-12-26");
+  rerender(page(false));
+  await waitFor(() => expect(anyUnsaved()).toBe(true));
+  rerender(page(true));
+  expect(value(screen.getByRole("region", { name: "Pasted bank SMS" }), "Amount")).toBe("100.00");
+  fireEvent.click(within(screen.getByRole("navigation", { name: "Waiting" })).getByRole("button", { name: /Swiggy/ }));
+  const card = screen.getByRole("region", { name: "Shared bank SMS" });
+  expect(value(card, "Amount")).toBe("470.50");
+  fireEvent.change(within(card).getByLabelText("Amount"), { target: { value: "450.00" } });
+  fireEvent.click(within(screen.getByRole("navigation", { name: "Waiting" })).getByRole("button", { name: /Zepto/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Discard" }));
+  await waitFor(() => expect(anyUnsaved()).toBe(false));
 });

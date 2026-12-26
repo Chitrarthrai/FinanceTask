@@ -8,6 +8,7 @@ import { useWide } from "../lib/useWide";
 import { Brand } from "./Brand";
 import { CommandBar } from "./CommandBar";
 import { Icon } from "./Icon";
+import { NotesWaiting } from "./NotesWaiting";
 import { TasksWaiting } from "./TasksWaiting";
 import { DOCK, PAGES, RAIL, tabsOf, type Page } from "./pages";
 
@@ -134,6 +135,7 @@ export function Shell({ kicker, title, actions, home, back, onAdd, onNew, childr
         </header>
         <Tabs />
         <TasksWaiting />
+        <NotesWaiting />
         {children}
       </main>
 

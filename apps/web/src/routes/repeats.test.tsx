@@ -72,3 +72,21 @@ it("says when nothing repeats", () => {
   show();
   expect(screen.getByRole("heading", { name: "Nothing repeats yet" })).toBeTruthy();
 });
+it("closing keeps a change that isn't saved, and Cancel drops it", () => {
+  show();
+  const open = () => fireEvent.click(screen.getByRole("button", { name: "Change Rent" })), amount = () => screen.getByLabelText("Amount") as HTMLInputElement;
+  open();
+  fireEvent.change(amount(), { target: { value: "999" } });
+  fireEvent.keyDown(amount(), { key: "Escape" });
+  expect(screen.getByText("· not saved")).toBeTruthy();
+  open();
+  expect(amount().value).toBe("999");
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  open();
+  expect(amount().value).toBe("22000.00");
+});
+it("pausing gives the focus back to the button", async () => {
+  show();
+  fireEvent.click(screen.getByRole("button", { name: "Pause Rent" }));
+  await waitFor(() => expect(document.activeElement?.getAttribute("data-pause")).toBe("rent"));
+});

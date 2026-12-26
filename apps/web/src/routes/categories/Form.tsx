@@ -1,4 +1,4 @@
-import { toSpendEntry, useSaveCategory, type BudgetData, type Category, type CategoryKind, type CategoryUse, type Transaction } from "@financetask/api";
+import { toSpendEntry, useCategoryCount, useSaveCategory, type BudgetData, type Category, type CategoryKind, type CategoryUse, type Transaction } from "@financetask/api";
 import { addDays, amountAdvice, budgetOn, errorText, formatMoney, monthName, PALETTE, paletteSlot, parseAmount, type CategoryInput } from "@financetask/core";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
@@ -80,6 +80,10 @@ export function CategoryForm({ use, draft, onDraft, inline, b, month, categories
     const input: CategoryInput = { name, kind: draft.kind, color: draft.color, icon: draft.icon, monthlyLimit: limited ? limit : (category?.monthlyLimit ?? null) };
     try { onSaved(await save.mutateAsync({ id: category?.id, input }), category); } catch { /* shown below; the form keeps what was typed */ }
   };
+  // The server refuses this move for a category in use: what was spent can't turn into income.
+  const crossing = category !== undefined && (draft.kind === "income") !== (category.kind === "income");
+  const count = useCategoryCount(crossing ? category.id : null).data;
+  const stuck = crossing && (count ?? 0) > 0;
   const share = use?.planned ? use.spent / use.planned : null;
   return (
     <PanelFrame inline={inline} label={category ? `Edit ${category.name}` : "New category"} onClose={onClose}>
@@ -103,7 +107,8 @@ export function CategoryForm({ use, draft, onDraft, inline, b, month, categories
           <div className="seg glass" style={{ borderRadius: 999 }}>{GROUPS.map(([k, l]) => <label key={k} className="px-1! text-[13px]!"><input type="radio" name={`${id}-g`} className="sr-only" checked={draft.kind === k} onChange={() => set({ kind: k })} />{l}</label>)}</div>
           <p className="text-caption text-text2">{GROUPS.find(([k]) => k === draft.kind)![2]}</p>
         </fieldset>
-        {category && draft.kind !== category.kind && <GroupChange b={b} category={category} to={draft.kind} transactions={transactions} categories={categories} />}
+        {stuck && <p role="alert" className="rounded-2xl border border-danger/40 bg-danger/10 p-3.5 text-small">{category.name} has {count} {count === 1 ? "transaction" : "transactions"}, so it can't change between spending and income. Make a new category for that instead.</p>}
+        {category && draft.kind !== category.kind && !(crossing && count !== 0) && <GroupChange b={b} category={category} to={draft.kind} transactions={transactions} categories={categories} />}
         <fieldset>
           <legend className="mb-1.5 text-[13px] font-medium text-text2">Colour</legend>
           <div className="flex flex-wrap gap-2">
@@ -140,7 +145,7 @@ export function CategoryForm({ use, draft, onDraft, inline, b, month, categories
         <div className="flex flex-wrap gap-2">
           {category && <button type="button" className="btn btn-danger" onClick={onDelete}>Delete</button>}
           <button type="button" className="btn btn-outline" onClick={onCancel}>Cancel</button>
-          <button type="submit" className="btn flex-1" disabled={save.isPending || !changed}>{save.isPending ? "Saving…" : save.error ? "Try again" : category ? "Save changes" : "Add category"}</button>
+          <button type="submit" className="btn flex-1" disabled={save.isPending || !changed || stuck}>{save.isPending ? "Saving…" : save.error ? "Try again" : category ? "Save changes" : "Add category"}</button>
         </div>
       </form>
     </PanelFrame>

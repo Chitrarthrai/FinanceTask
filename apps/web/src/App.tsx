@@ -8,6 +8,7 @@ import { storedUser } from "./lib/lastCopy";
 import { TaskEditsProvider } from "./lib/taskEdits";
 import { UndoProvider } from "./lib/undo";
 import { useOnline } from "./lib/useOnline";
+import { KeptProvider } from "./lib/kept";
 import { RowDraftsProvider } from "./lib/rowDrafts";
 import { Home } from "./routes/Home";
 import { Login } from "./routes/Login";
@@ -63,6 +64,7 @@ export function App() {
   return (
     <BudgetDraftProvider>
     <RowDraftsProvider>
+    <KeptProvider>
     <TaskEditsProvider>
     <UndoProvider>
     <Routes>
@@ -85,6 +87,7 @@ export function App() {
     </Routes>
     </UndoProvider>
     </TaskEditsProvider>
+    </KeptProvider>
     </RowDraftsProvider>
     </BudgetDraftProvider>
   );

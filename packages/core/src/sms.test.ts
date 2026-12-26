@@ -163,3 +163,23 @@ describe("shapes banks really send", () => {
     expect(parseBankSms("Rs 500 debited from A/c XX11 to A/c XX22 on 21-12-26", today)?.merchant).toBeNull();
   });
 });
+
+describe("messages the user check found", () => {
+  const read = (t: string) => { const p = parseBankSms(t, "2026-12-26"); return p && [p.type, p.amount, p.merchant, p.occurredOn]; };
+  it("reads the name and nothing around it", () => {
+    expect(read("Dear Customer, Rs.1500.00 credited to A/c XX1234 on 24-12-26 from VPA riya@okaxis (UPI Ref No 635912345678)-HDFC Bank")).toEqual(["income", 150000, "riya@okaxis", "2026-12-24"]);
+    expect(read("Refund of Rs 499.00 from MYNTRA credited to your HDFC Bank A/c XX1234 on 18-12-26.")).toEqual(["income", 49900, "MYNTRA", "2026-12-18"]);
+    expect(read("Rs.2000 withdrawn at ATM SBI KORAMANGALA from A/c XX1234 on 22-12-26. Avl Bal Rs.9,000.00")).toEqual(["expense", 200000, "ATM SBI KORAMANGALA", "2026-12-22"]);
+    expect(read("INR 1,299.00 spent using ICICI Bank Card XX9001 on 21-Dec-26 on AMAZON PAY IN. Avl Limit: INR 1,45,201.00. If not you, call 1800 2662")).toEqual(["expense", 129900, "AMAZON PAY IN", "2026-12-21"]);
+    expect(read("INR 2,450.50 debited\nA/c no. XX4321\n20-12-26, 19:22:11\nUPI/P2M/635412345678/MYNTRA DESIGNS\nNot you? SMS BLOCKUPI Cust ID to 919951860002\nAxis Bank")).toEqual(["expense", 245050, "MYNTRA DESIGNS", "2026-12-20"]);
+  });
+  it("reads an amount without Rs, and a date that starts with the year", () => {
+    expect(read("Dear UPI user A/C X1234 debited by 85.0 on date 24Dec26 trf to RAJU KIRANA Refno 612345678901. If not u? call 1800111109. -SBI")).toEqual(["expense", 8500, "RAJU KIRANA", "2026-12-24"]);
+    expect(read("Spent Rs.300 On HDFC Bank Card 1234 At CROMA On 2026-12-19:10:22:11")).toEqual(["expense", 30000, "CROMA", "2026-12-19"]);
+  });
+  it("reads an automatic payment that has happened, and refuses one still to come", () => {
+    expect(read("Rs 199.00 debited from A/c XX1234 for UPI AutoPay mandate towards SPOTIFY on 25-Dec-26")).toEqual(["expense", 19900, "SPOTIFY", "2026-12-25"]);
+    expect(read("Rs 199.00 will be debited from A/c XX1234 for UPI AutoPay towards SPOTIFY on 28-Dec-26")).toBeNull();
+    expect(read("UPI mandate of Rs 199 created for SPOTIFY. It is debited monthly.")).toBeNull();
+  });
+});

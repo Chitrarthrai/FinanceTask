@@ -25,6 +25,7 @@ export function guessCategory(title: string, type: "expense" | "income", past: P
 
   const same = usable.find((p) => p.text === text);
   if (same) return same.id;
+  if (/^(?:atm|cash withdrawal)\b/.test(text)) return null; // the rest is only where the machine stands
   const words = text.split(" ").filter((w) => w.length > 3 && !/^(with|from|this|that|paid|last|month|monthly)$/.test(w));
   const similar = usable.find((p) => p.text.split(" ").some((w) => words.includes(w)));
   if (similar) return similar.id;

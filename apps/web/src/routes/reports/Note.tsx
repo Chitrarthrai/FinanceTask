@@ -1,14 +1,15 @@
 import { useMonthNote, useSaveMonthNote } from "@financetask/api";
 import { monthTitle } from "@financetask/core";
-import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, type ReactNode } from "react";
+import { storedUser } from "../../lib/lastCopy";
+import { keepMonthDraft, monthDrafts } from "../../lib/noteDrafts";
 import { useAutosave } from "../../lib/useAutosave";
 import { useLeaveWarning } from "../../lib/useLeaveWarning";
 
 /** A note kept with a month's report. It saves by itself; what couldn't be saved is still there when you come back. */
 export function MonthNote({ month }: { month: string }) {
   const note = useMonthNote(month);
-  const kept = useQueryClient().getQueryData<string>(["note-draft", month]);
+  const kept = monthDrafts(storedUser())[month] as string | undefined;
   if (kept === undefined && note.data === undefined) return (
     <Frame>{note.isError ? <p className="text-small text-text2">Couldn't load your note. <button type="button" className="link" onClick={() => void note.refetch()}>Try again</button></p> : <span role="status" className="skeleton h-24"><span className="sr-only">Loading your note</span></span>}</Frame>
   );
@@ -18,14 +19,9 @@ export function MonthNote({ month }: { month: string }) {
 const Frame = ({ children }: { children: ReactNode }) => <section aria-label="Notes" className="glass flex flex-col gap-2.5 p-5">{children}</section>;
 
 function Editor({ month, start, kept }: { month: string; start: string; kept: string | undefined }) {
-  const qc = useQueryClient();
   const { mutateAsync } = useSaveMonthNote();
   const save = useCallback((body: string) => mutateAsync({ month, body }), [mutateAsync, month]);
-  const remember = useCallback((body: string | undefined) => {
-    if (body === undefined) return qc.removeQueries({ queryKey: ["note-draft", month] });
-    qc.setQueryDefaults(["note-draft"], { gcTime: Infinity });
-    qc.setQueryData(["note-draft", month], body);
-  }, [qc, month]);
+  const remember = useCallback((body: string | undefined) => keepMonthDraft(storedUser(), month, body), [month]);
   const { value, state, change, retry } = useAutosave({ start, kept, save, remember });
   useLeaveWarning(state.at === "waiting" || state.at === "failed");
   return (

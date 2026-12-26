@@ -30,6 +30,13 @@ test("a report prints on one page, alone, and the day under the chart follows th
   await expect(page.getByRole("navigation", { name: "Main" }).first()).toBeHidden();
   const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true, path: process.env.SHOTS && `${process.env.SHOTS}/report.pdf` });
   expect(pdf.toString("latin1").match(/\/Type\s*\/Page\b/g)).toHaveLength(1);
+  await page.emulateMedia({ media: "screen", colorScheme: "dark" });
+  await page.goto("/reports?view=yearly");
+  await expect(page.getByRole("region", { name: "PDF preview" })).toBeVisible({ timeout: 15_000 });
+  await page.emulateMedia({ media: "print", colorScheme: "dark" });
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe("light"); // or the margins are black
+  const year = await page.pdf({ preferCSSPageSize: true, printBackground: true, path: process.env.SHOTS && `${process.env.SHOTS}/year.pdf` });
+  expect(year.toString("latin1").match(/\/Type\s*\/Page\b/g)).toHaveLength(1);
   if (process.env.SHOTS) { await page.setViewportSize({ width: 680, height: 1000 }); await page.screenshot({ path: `${process.env.SHOTS}/paper.png`, fullPage: true }); }
   await page.emulateMedia({ media: "screen" });
   await page.goto("/analytics");

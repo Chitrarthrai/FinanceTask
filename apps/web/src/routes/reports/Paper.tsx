@@ -1,8 +1,9 @@
 import type { BudgetData, CategorySpend } from "@financetask/api";
-import { clock, daysUnderBudget, formatMoneyShort, monthName, monthTitle, settingsOn, shortDate, weekdayDate, type BudgetLine, type TimelineDay, type YearMonth } from "@financetask/core";
-import { useId, type ReactNode } from "react";
+import { clock, daysUnderBudget, formatMoneyShort, monthName, monthTitle, percentOf, settingsOn, shortDate, weekdayDate, type BudgetLine, type TimelineDay, type YearMonth } from "@financetask/core";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { categoryColor } from "../../lib/format";
+import { usePrefs } from "../../lib/prefs";
 import { pocketText, signed, type Line, type Year } from "../../lib/report";
 
 /** Opens the browser's print window, where a report is saved as PDF. The file is named after the report. */
@@ -13,15 +14,22 @@ export function printReport(name: string) {
   window.print();
 }
 
+/** What fits on an A4 page between its margins, in CSS pixels. */
+const PAGE = 1017;
+
 /** The report twice: small as a preview, and on its own for the printer. */
 export function PaperPreview({ children }: { children: ReactNode }) {
+  const hidden = usePrefs()[0].privacy;
+  const sheet = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState(false);
+  useEffect(() => { setMore((sheet.current?.offsetHeight ?? 0) > PAGE); }, [children]);
   return (
     <section aria-label="PDF preview" className="glass flex flex-col gap-2.5 p-5">
       <h2 className="font-semibold">PDF preview</h2>
       <div aria-hidden="true" inert className="@container aspect-[210/297] w-full overflow-hidden rounded-xl border border-border bg-white">
-        <div className="paper h-[1123px] w-[794px] origin-top-left p-[53px]" style={{ transform: "scale(calc(100cqw / 794px))" }}>{children}</div>
+        <div className="paper h-[1123px] w-[794px] origin-top-left p-[53px]" style={{ transform: "scale(calc(100cqw / 794px))", filter: hidden ? "blur(16px)" : undefined }}><div ref={sheet}>{children}</div></div>
       </div>
-      <p className="text-caption text-text2">A4, always on white. In the window that opens, choose “Save as PDF”.</p>
+      <p className="text-caption text-text2">{hidden ? "Blurred while amounts are hidden. The PDF shows them. " : more ? "This is the first page; the rest goes on the next ones. " : ""}A4, always on white. In the window that opens, choose “Save as PDF”.</p>
       {createPortal(<div className="print-only paper">{children}</div>, document.body)}
     </section>
   );
@@ -64,10 +72,10 @@ export function MonthPaper({ b, month, past, name, lines, rows, note }: { b: Bud
     <>
       <Heading kind="MONTHLY REPORT" title={monthTitle(month)} sub={`${name ? `${name} · ` : ""}${past ? `1 to ${n} ${monthName(month)}` : `1 to ${n} ${monthName(month)}, not finished`} · made ${weekdayDate(toDay(now, b.timezone))}, ${clock(now, b.timezone)}`} right={budgeted ? [b.poolRemaining < 0 ? "Over the pocket money by" : "Pocket money left", money(Math.abs(b.poolRemaining))] : undefined} />
       <Boxes items={[["Income", money(income)], ["Spent (pocket)", money(spent), `${n} ${n === 1 ? "day" : "days"} · ${money(Math.round(spent / n))} a day`], ["Savings planned", budgeted ? money(b.savings) : "—", budgeted ? `${Math.round((b.savings / s.monthlySalary) * 100)}% of salary` : undefined], past ? ["Days under budget", budgeted ? `${daysUnderBudget(closed)} of ${closed.length}` : "—"] : ["Left today", budgeted ? money(Math.max(0, b.remainingToday)) : "—", budgeted ? `of ${money(b.dailyAllowance)}` : undefined]]} />
-      <section className="mb-5"><h2>Spending per day</h2><Days days={b.timeline} />{budgeted && <p className="soft mt-1 text-[10.5px]">Striped: over that day's allowance. Dashed line: the allowance. {daysUnderBudget(closed)} of {closed.length} closed days were under budget.</p>}</section>
+      <section className="keep mb-5"><h2>Spending per day</h2><Days days={b.timeline} />{budgeted && <p className="soft mt-1 text-[10.5px]">Striped: over that day's allowance. Dashed line: the allowance. {daysUnderBudget(closed)} of {closed.length} closed days were under budget.</p>}</section>
       <div className="grid grid-cols-2 items-start gap-7">
         <section><h2>Summary</h2><table><thead><tr><th>Line</th><th>Planned</th><th>Actual</th></tr></thead><tbody>{lines.map((l) => <tr key={l.name}><td>{l.name}{l.name === "Fixed costs" && s.fixed.length > 0 ? <span className="soft block text-[10px]">{named(s.fixed)}</span> : l.name === "Changing bills" && s.variable.length > 0 ? <span className="soft block text-[10px]">{named(s.variable)}</span> : null}</td><td>{l.planned === null ? "—" : money(l.planned)}</td><td>{l.actual === null ? "—" : money(l.actual)}</td></tr>)}</tbody></table></section>
-        <section><h2>Pocket money by category</h2><table><thead><tr><th>Category</th><th>Spent</th><th>Limit</th><th>Used</th></tr></thead><tbody>{rows.map((r) => <tr key={r.id ?? "none"}><td><Dot color={r.color} />{r.name}</td><td>{money(r.amount)}</td><td>{r.limit ? money(r.limit) : "—"}</td><td>{r.limit ? `${Math.floor((r.amount / r.limit) * 100)}%` : "—"}</td></tr>)}<tr className="font-semibold"><td>Total</td><td>{money(sum)}</td><td>{limits ? money(limits) : "—"}</td><td /></tr></tbody></table></section>
+        <section><h2>Pocket money by category</h2><table><thead><tr><th>Category</th><th>Spent</th><th>Limit</th><th>Used</th></tr></thead><tbody>{rows.map((r) => <tr key={r.id ?? "none"}><td><Dot color={r.color} />{r.name}</td><td>{money(r.amount)}</td><td>{r.limit ? money(r.limit) : "—"}</td><td>{r.limit ? `${percentOf(r.amount, r.limit)}%` : "—"}</td></tr>)}<tr className="font-semibold"><td>Total</td><td>{money(sum)}</td><td>{limits ? money(limits) : "—"}</td><td /></tr></tbody></table></section>
       </div>
       {note.trim() && <section className="mt-5"><h2>Notes</h2><p className="wrap-anywhere whitespace-pre-wrap">{note.trim()}</p></section>}
       <Foot>Amounts in {b.currency}. Pocket money is salary minus fixed costs, estimates for changing bills, and savings.</Foot>
@@ -78,14 +86,15 @@ const toDay = (iso: string, timeZone: string) => new Intl.DateTimeFormat("en-CA"
 
 /** Spending per month. The unfinished month has a dashed outline. */
 export function MonthBars({ months, className, color = "var(--color-primary)", ink = "var(--color-text2)", money }: { months: YearMonth[]; className?: string; color?: string; ink?: string; money: (v: number) => string }) {
+  const hidden = usePrefs()[0].privacy;
   const W = 640, H = 140, step = W / 12, top = Math.max(1, ...months.map((m) => m.spent));
   return (
-    <svg viewBox={`0 0 ${W} ${H + 20}`} className={className} role="img" aria-label={`Spent each month: ${months.filter((m) => !m.empty).map((m) => `${monthName(m.month)} ${money(m.spent)}`).join(", ")}`}>
+    <svg viewBox={`0 0 ${W} ${H + 20}`} className={className} role="img" aria-label={hidden ? "Spent each month" : `Spent each month: ${months.filter((m) => !m.empty).map((m) => `${monthName(m.month)} ${money(m.spent)}`).join(", ")}`}>
       {months.map((m, i) => {
         const h = (m.spent / top) * (H - 4), w = 24, x = (i + 0.5) * step - w / 2;
         if (h < 1) return null;
         const r = Math.min(4, h), d = `M${x} ${H}V${H - h + r}Q${x} ${H - h} ${x + r} ${H - h}H${x + w - r}Q${x + w} ${H - h} ${x + w} ${H - h + r}V${H}Z`;
-        return <path key={m.month} d={d} fill={color} fillOpacity={m.closed ? 1 : 0.2} stroke={m.closed ? "none" : color} strokeWidth="1.5" strokeDasharray="4 3"><title>{monthTitle(m.month)}: {money(m.spent)}{m.closed ? "" : " so far"}</title></path>;
+        return <path key={m.month} d={d} fill={color} fillOpacity={m.closed ? 1 : 0.2} stroke={m.closed ? "none" : color} strokeWidth="1.5" strokeDasharray="4 3">{!hidden && <title>{monthTitle(m.month)}: {money(m.spent)}{m.closed ? "" : " so far"}</title>}</path>;
       })}
       <line x1="0" x2={W} y1={H} y2={H} stroke={ink} strokeOpacity="0.5" />
       {Array.from({ length: 12 }, (_, i) => <text key={i} x={(i + 0.5) * step} y={H + 15} textAnchor="middle" fontSize="12" fill={ink}>{shortDate(`2026-${String(i + 1).padStart(2, "0")}-01`).slice(2)}</text>)}
@@ -98,10 +107,12 @@ export function YearPaper({ year, y, name, open, money, currency, rows }: { year
     <>
       <Heading kind="YEARLY REPORT" title={year} sub={`${name ? `${name} · ` : ""}${open ? "Not finished: this month is still open" : "All twelve months"}`} />
       <Boxes items={[["Income", money(y.income)], ["Spent", money(y.spent), "Bills included"], ["Saved", signed(y.saved, money), "Income minus spent"], ["Under budget", y.full ? `${y.under} of ${y.full}` : "—", "Full months"]]} />
-      <section className="mb-5"><h2>Spent each month</h2><MonthBars months={y.months} color="#2b5f8c" ink="#5c5348" className="w-full" money={money} /></section>
-      <section className="mb-5"><h2>By month</h2><table><thead><tr><th>Month</th><th>Income</th><th>Spent</th><th>Saved</th><th>Pocket money</th></tr></thead><tbody>{rows.map((m) => <tr key={m.month}><td>{monthName(m.month)}{!m.closed && " (so far)"}</td><td>{money(m.income)}</td><td>{money(m.spent)}</td><td>{signed(m.saved, money)}</td><td>{pocketText(m, money)}</td></tr>)}</tbody></table></section>
+      <section className="keep mb-5"><h2>Spent each month</h2><MonthBars months={y.months} color="#2b5f8c" ink="#5c5348" className="w-full" money={money} /></section>
+      <div className="grid grid-cols-[1.7fr_1fr] items-start gap-7">
+      <section><h2>By month</h2><table><thead><tr><th>Month</th><th>Income</th><th>Spent</th><th>Saved</th><th>Pocket money</th></tr></thead><tbody>{rows.map((m) => <tr key={m.month}><td>{monthName(m.month)}{!m.closed && " (so far)"}</td><td>{money(m.income)}</td><td>{money(m.spent)}</td><td>{signed(m.saved, money)}</td><td>{pocketText(m, money)}</td></tr>)}</tbody></table></section>
       <section><h2>Categories over the year</h2><table><tbody>{y.categories.map((c) => <tr key={c.id ?? "none"}><td><Dot color={c.color} />{c.name}</td><td>{money(c.amount)}</td><td>{Math.round((c.amount / y.spent) * 100)}%</td></tr>)}</tbody></table></section>
-      <Foot>Amounts in {currency}. Months without anything logged are left out.</Foot>
+      </div>
+      <Foot>Amounts in {currency}.{rows.length < y.months.length && " Months with nothing logged and no budget are left out."}</Foot>
     </>
   );
 }

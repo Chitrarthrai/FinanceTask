@@ -33,7 +33,7 @@ export function TransactionRow({ t, category, currency, timeZone, when, repeats,
       {/* In a narrow list the tags go under the name, so they never cut it short. */}
       <span className="flex min-w-0 flex-1 gap-x-3 gap-y-1 @max-[460px]/row:flex-col @min-[460px]/row:items-center">
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-small font-semibold">{t.title}</span>
+        <span className="wrap-anywhere line-clamp-2 text-small font-semibold">{t.title}</span>
         {/* On a phone there is no room for both, and why a bill isn't counted matters more than how it was paid. */}
         <span className={`truncate text-caption text-text2 ${bill ? "max-sm:whitespace-normal" : ""}`}>{what}{how && <span className={bill ? "max-sm:hidden" : ""}>{what && " · "}{how}</span>}</span>
       </span>

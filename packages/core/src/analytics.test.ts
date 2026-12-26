@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { bestAndHardest, bestRun, compareSpending, insights, yearMonths, type Spending } from "./analytics";
+import { bestAndHardest, bestRun, percentOf, compareSpending, insights, yearMonths, type Spending } from "./analytics";
 import type { BudgetSettings } from "./budget";
 import type { TimelineDay } from "./timeline";
 
@@ -49,3 +49,4 @@ it("adds up a year month by month, bills included, up to today", () => {
   expect(bestAndHardest(months)).toMatchObject({ best: { month: "2026-10" }, hardest: { month: "2026-09" } });
   expect(bestAndHardest(months.slice(0, 9))).toBeNull();
 });
+it("rounds a share of a limit down, the same everywhere", () => expect([percentOf(5910, 6000), percentOf(5999, 6000), percentOf(6010, 6000), percentOf(29, 100), percentOf(1, 0)]).toEqual([98, 99, 100, 29, 0]));

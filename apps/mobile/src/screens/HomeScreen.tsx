@@ -1,80 +1,174 @@
 import { useState } from "react";
-import { pocketSpendByCategory, useBudget, useCategories, useCompleteTask, useOpenTasks, useProfile, useTransactions, type BudgetData } from "@financetask/api";
-import { budgetOn, dayTitle, dueLabel, errorText, formatMoneyShort, greeting, heroView, longDate, monthName, settingsOn, shortDate, waitingBudget, type HeroState, type LocalDate } from "@financetask/core";
+import { kindOn, pocketSpendByCategory, toSpendEntry, useBudget, useCategories, useCompleteTask, useOpenTasks, useProfile, useTransactions, type BudgetData } from "@financetask/api";
+import { budgetOn, dayTitle, daysInMonth, formatMoney, nth, weekdayDate, dueLabel, errorText, formatMoneyShort, greeting, heroView, longDate, monthName, settingsOn, shortDate, waitingBudget, type HeroState, type LocalDate } from "@financetask/core";
 import { Pressable, ScrollView, View } from "react-native";
 import { finishWaiting, isWaiting } from "../lib/offline";
-import { Button, Card, Loaded, T } from "../ui/kit";
+import { setPrivacy, usePrivacy } from "../lib/prefs";
+import { Bead } from "../ui/Bead";
+import { Button, Card, IconButton, Loaded, T } from "../ui/kit";
 import { Orb } from "../ui/Orb";
+import { Rolling } from "../ui/Rolling";
 import { useCategoryColor } from "../ui/theme";
 import { Timeline } from "../ui/Timeline";
 import { TransactionRow } from "../ui/TransactionRow";
 
 const TIP: Record<HeroState, string> = { normal: "text-success", warm: "text-success", over: "text-danger", exhausted: "text-warning", setup: "text-text2" };
 
-export function HomeScreen({ onSeeAll, onTasks, onSetup }: { onSeeAll: () => void; onTasks: () => void; onSetup: () => void }) {
+interface Go { onSeeAll: () => void; onTasks: () => void; onSetup: () => void; onAdd: () => void }
+
+export function HomeScreen(go: Go) {
   const budget = useBudget();
   const profile = useProfile();
+  const hidden = usePrivacy();
   const b = budget.data;
   const first = profile.data?.fullName?.trim().split(/\s+/)[0];
   const hello = b ? greeting(new Date(), b.timezone) : "Welcome";
 
   return (
     <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 120, gap: 16 }}>
-      <View>
-        {b && <T className="text-small text-text2">{longDate(b.today)}</T>}
-        <T font="display" accessibilityRole="header" className="text-h2 text-text">{first ? `${hello}, ${first}` : hello}</T>
+      <View className="flex-row items-center gap-s2">
+        <View className="min-w-0 flex-1">
+          {b && <T className="text-small text-text2">{longDate(b.today)}</T>}
+          <T font="display" accessibilityRole="header" className="text-h2 text-text">{first ? `${hello}, ${first}` : hello}</T>
+        </View>
+        <IconButton icon={hidden ? "eyeOff" : "eye"} label={hidden ? "Show amounts" : "Hide amounts"} onPress={() => setPrivacy(!hidden)} />
       </View>
-      <Loaded query={budget} what="your budget">{(data) => <Modules key={data.today} b={data} onSeeAll={onSeeAll} onTasks={onTasks} onSetup={onSetup} />}</Loaded>
+      <Loaded query={budget} what="your budget">{(data) => <Modules key={data.today} b={data} {...go} />}</Loaded>
     </ScrollView>
   );
 }
 
-function Modules({ b, onSeeAll, onTasks, onSetup }: { b: BudgetData; onSeeAll: () => void; onTasks: () => void; onSetup: () => void }) {
+function Modules({ b, onSeeAll, onTasks, onSetup, onAdd }: Go & { b: BudgetData }) {
   const [day, setDay] = useState<LocalDate>(b.today);
   const asOf = day === b.today ? b : budgetOn(b.plan, b.spends, day);
   const hero = heroView(asOf, b.currency);
-  const waiting = day === b.today ? waitingBudget(b.plan, b.spends, b.today) : null;
+  const waiting = waitingBudget(b.plan, b.spends, b.today);
   const short = (m: number) => formatMoneyShort(m, b.currency);
   const sum = (lines: { amount: number }[]) => lines.reduce((t, l) => t + l.amount, 0);
   const s = settingsOn(b.plan, b.today);
-  const savings = b.savings;
+  const entry = b.timeline.find((d) => d.date === day), past = day !== b.today;
+  if (hero.state === "setup" && !past) return <NewUser hero={hero} onSetup={onSetup} onAdd={onAdd} onTasks={onTasks} />;
+  if (past && entry) {
+    const spent = entry.spent ?? 0, spare = entry.allowance - spent;
+    return (
+      <>
+        <View className="flex-row items-center gap-s2 rounded-lg border border-borderStrong bg-surface2 py-s1 pl-s4">
+          <T className="flex-1 text-small"><T font="semibold" className="text-small">{`Viewing ${shortDate(day)}`}</T>, not today</T>
+          <Button kind="text" label="Back to today" onPress={() => setDay(b.today)} />
+        </View>
+        <View className="items-center gap-s1">
+          <View style={{ opacity: 0.45 }} importantForAccessibility="no-hide-descendants"><Orb state={hero.state} fill={hero.fill} /></View>
+          <T className="text-small text-text2">{`Spent on ${weekdayDate(day)}`}</T>
+          <T testID="hero-past" accessibilityLiveRegion="polite" adjustsFontSizeToFit numberOfLines={1} font="numberLight" className="text-text2" style={{ fontSize: 44, lineHeight: 54 }}>{formatMoney(spent, b.currency)}</T>
+          <T className="text-center text-small text-text2">{entry.noBudget ? "Your budget hadn't started yet" : hero.state === "exhausted" ? "The month's pocket money was used up" : `of ${formatMoney(entry.allowance, b.currency)} that day · ${spare < 0 ? `${short(-spare)} over` : "under ✓"}`}</T>
+        </View>
+        <Timeline days={b.timeline} today={b.today} selected={day} onSelect={setDay} currency={b.currency} />
+        <ThatDay b={b} day={day} />
+      </>
+    );
+  }
   return (
     <>
-      <Card className="items-center gap-s2">
+      <View className="items-center gap-s2 pb-s2">
         <Orb state={hero.state} fill={hero.fill} />
-        <T font="medium" className="text-text2">{day === b.today ? hero.label : `${hero.label.replace("today", "that day")} · ${shortDate(day)}`}</T>
-        <T testID="hero-remaining" accessibilityLiveRegion="polite" adjustsFontSizeToFit numberOfLines={1} font={hero.state === "normal" ? "number" : "numberLight"} className={hero.state === "over" ? "text-danger" : "text-text"} style={{ fontSize: 48, lineHeight: 58 }}>{hero.amount}</T>
+        <T font="medium" className="text-text2">{hero.label}</T>
+        <Rolling value={hero.amount}><T testID="hero-remaining" accessibilityLiveRegion="polite" adjustsFontSizeToFit numberOfLines={1} font={hero.state === "normal" ? "number" : "numberLight"} className={hero.state === "over" ? "text-danger" : "text-text"} style={{ fontSize: 48, lineHeight: 58 }}>{hero.amount}</T></Rolling>
         <T className="text-center text-small text-text2">{hero.detail}</T>
-        {hero.state === "setup" ? <Button label="Set up my budget" onPress={onSetup} /> : waiting !== null && hero.state !== "exhausted" ? <T font="semibold" className="text-center text-small text-text2">{`Your new budget starts tomorrow: ${short(waiting)} a day`}</T> : hero.tip && <T font="semibold" className={`text-center text-small ${TIP[hero.state]}`}>{hero.tip}</T>}
-      </Card>
-      <Timeline days={b.timeline} today={b.today} selected={day} onSelect={setDay} currency={b.currency} />
-      <View className="flex-row flex-wrap gap-s3">
-        <Tile label="Monthly salary" value={short(s.monthlySalary)} />
-        <Tile label="Fixed costs" value={short(sum(s.fixed) + sum(s.variable))} />
-        <Tile label="Savings" value={short(savings)} />
-        <Tile label="Emergency fund" value={short(b.emergencyRemaining)} />
+        {waiting !== null && hero.state !== "exhausted" ? <T font="semibold" className="text-center text-small text-text2">{`Your new budget starts tomorrow: ${short(waiting)} a day`}</T> : hero.tip && <T font="semibold" className={`text-center text-small ${TIP[hero.state]}`}>{hero.tip}</T>}
       </View>
-      <Spending b={b} onSeeAll={onSeeAll} />
+      <Timeline days={b.timeline} today={b.today} selected={day} onSelect={setDay} currency={b.currency} />
+      <Spending b={b} />
+      <View className="flex-row flex-wrap gap-s3">
+        <Income b={b} />
+        <Tile label="Fixed costs" value={short(sum(s.fixed) + sum(s.variable))} note={[...s.fixed, ...s.variable].slice(0, 3).map((l) => l.name).join(", ") || "None yet"} />
+        <Tile label="Savings" value={short(b.savings)} note={s.savings.mode === "percent" ? `${s.savings.value}% of salary` : "Set aside each month"} />
+        <Tile label="Emergency fund" value={short(b.emergencyRemaining)} note={b.emergencyUsed > 0 ? `${short(b.emergencyUsed)} used this month` : b.emergencyRemaining === 0 ? "Nothing set aside" : "Untouched"} />
+      </View>
       <NextUp b={b} onTasks={onTasks} />
+      <Recent b={b} onSeeAll={onSeeAll} />
     </>
   );
 }
 
-const Tile = ({ label, value }: { label: string; value: string }) => (
+/** Before there is a budget: an empty orb and what can be done first. */
+function NewUser({ hero, onSetup, onAdd, onTasks }: { hero: ReturnType<typeof heroView>; onSetup: () => void; onAdd: () => void; onTasks: () => void }) {
+  return (
+    <>
+      <View className="items-center gap-s2">
+        <Orb state="setup" fill={0} />
+        <T font="medium" className="text-text2">{hero.label}</T>
+        <T testID="hero-remaining" font="numberLight" style={{ fontSize: 48, lineHeight: 58 }}>{hero.amount}</T>
+        <T className="text-center text-small text-text2">{hero.detail}</T>
+        <Button label="Set up my budget" onPress={onSetup} />
+      </View>
+      <Card className="gap-s2">
+        <T font="semibold" accessibilityRole="header">Or look around first</T>
+        <T className="text-small text-text2">What you add now is counted once your budget is there.</T>
+        <Button kind="outline" label="Add an expense" onPress={onAdd} />
+        <Button kind="outline" label="Write down a task" onPress={onTasks} />
+      </Card>
+    </>
+  );
+}
+
+/** What that day's money went on. Rows the "Spent" figure leaves out say why. */
+function ThatDay({ b, day }: { b: BudgetData; day: LocalDate }) {
+  const color = useCategoryColor();
+  const query = useMonth(b);
+  return (
+    <Card>
+      <T font="semibold" accessibilityRole="header" className="pb-s2">That day's spending</T>
+      <Loaded query={query} what="that day's spending">
+        {({ list, cats }) => {
+          const kinds = new Map(cats.map((c) => [c.id, { kind: kindOn(c, day) }]));
+          const rows = list.filter((t) => t.localDate === day && t.type === "expense" && t.reviewStatus !== "rejected");
+          if (rows.length === 0) return <T className="text-small text-text2">Nothing spent that day.</T>;
+          return rows.map((t) => {
+            const why = t.reviewStatus !== "approved" ? "To review" : toSpendEntry(t, kinds).countsAgainstPocket ? null : "Not pocket money";
+            return (
+              <View key={t.id} accessible className="min-h-[52px] flex-row items-center gap-s3 border-t border-border">
+                <Bead size={24} color={color(cats.find((c) => c.id === t.categoryId)?.color ?? null)} />
+                <View className="min-w-0 flex-1"><T numberOfLines={1} className="text-small">{t.title}</T>{why && <T className="text-caption text-text2">{why}</T>}</View>
+                <T font="number" className="text-small">{`−${formatMoney(t.amount, b.currency)}`}</T>
+              </View>
+            );
+          });
+        }}
+      </Loaded>
+    </Card>
+  );
+}
+
+/** Money received this month, not the salary in the budget. */
+function Income({ b }: { b: BudgetData }) {
+  const transactions = useTransactions(b.today.slice(0, 7));
+  const income = transactions.data?.filter((t) => t.type === "income" && t.reviewStatus === "approved");
+  const main = income && [...income].sort((x, y) => y.amount - x.amount)[0];
+  const day = Math.min(b.settings.salaryDay ?? 1, daysInMonth(b.today));
+  const note = !income ? (transactions.error ? "Couldn't load" : "Loading…") : main ? `${main.title}, ${shortDate(main.localDate)}` : `Nothing yet · salary day is the ${nth(day)}`;
+  return <Tile label="Income this month" value={income ? formatMoneyShort(income.reduce((sum, t) => sum + t.amount, 0), b.currency) : "—"} note={note} />;
+}
+
+/** This month's entries together with their categories. */
+function useMonth(b: BudgetData) {
+  const transactions = useTransactions(b.today.slice(0, 7));
+  const categories = useCategories();
+  return { data: transactions.data && categories.data ? { list: transactions.data, cats: categories.data } : undefined, error: transactions.error ?? categories.error, refetch: () => Promise.all([transactions.refetch(), categories.refetch()]) };
+}
+
+const Tile = ({ label, value, note }: { label: string; value: string; note: string }) => (
   <View accessible className="min-w-[140px] flex-1 rounded-lg border border-border bg-surface1/80 p-s4">
     <T className="text-small text-text2">{label}</T>
     <T font="number" className="text-h3 text-text">{value}</T>
+    <T numberOfLines={2} className="text-caption text-text2">{note}</T>
   </View>
 );
 
-function Spending({ b, onSeeAll }: { b: BudgetData; onSeeAll: () => void }) {
+function Spending({ b }: { b: BudgetData }) {
   const month = b.today.slice(0, 7);
-  const transactions = useTransactions(month);
-  const categories = useCategories();
   const color = useCategoryColor();
-  const query = { data: transactions.data && categories.data ? { list: transactions.data, cats: categories.data } : undefined, error: transactions.error ?? categories.error, refetch: () => Promise.all([transactions.refetch(), categories.refetch()]) };
+  const query = useMonth(b);
   return (
-    <>
       <Card className="gap-s3">
         <T font="semibold" accessibilityRole="header">Where it went</T>
         <Loaded query={query} what="your spending">
@@ -91,6 +185,12 @@ function Spending({ b, onSeeAll }: { b: BudgetData; onSeeAll: () => void }) {
           }}
         </Loaded>
       </Card>
+  );
+}
+
+function Recent({ b, onSeeAll }: { b: BudgetData; onSeeAll: () => void }) {
+  const query = useMonth(b);
+  return (
       <Card>
         <View className="min-h-[44px] flex-row items-center justify-between">
           <T font="semibold" accessibilityRole="header">Recent</T>
@@ -102,7 +202,6 @@ function Spending({ b, onSeeAll }: { b: BudgetData; onSeeAll: () => void }) {
           ))}
         </Loaded>
       </Card>
-    </>
   );
 }
 

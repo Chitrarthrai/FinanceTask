@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { errorText } from "@financetask/core";
 import { ActivityIndicator, Pressable, Text, TextInput, View, type PressableProps, type TextInputProps, type TextProps, type ViewProps } from "react-native";
 import Svg, { Path } from "react-native-svg";
+import { hideAmounts, usePrivacy } from "../lib/prefs";
 import { useColor } from "./theme";
 
 /** Each weight is its own font file, so weight is a prop, not a class. */
@@ -14,8 +15,12 @@ const FONT = {
   numberLight: "SpaceGrotesk_400Regular",
 } as const;
 
-export function T({ font = "regular", className = "text-text", style, ...rest }: TextProps & { font?: keyof typeof FONT }) {
-  return <Text {...rest} className={className} style={[{ fontFamily: FONT[font] }, font.startsWith("number") && { fontVariant: ["tabular-nums"] }, style]} />;
+const covered = (c: ReactNode): ReactNode => (typeof c === "string" ? hideAmounts(c) : Array.isArray(c) ? c.map(covered) : c);
+
+/** All text goes through here, so hiding amounts reaches every page. */
+export function T({ font = "regular", className = "text-text", style, children, ...rest }: TextProps & { font?: keyof typeof FONT }) {
+  const hidden = usePrivacy();
+  return <Text {...rest} className={className} style={[{ fontFamily: FONT[font] }, font.startsWith("number") && { fontVariant: ["tabular-nums"] }, style]}>{hidden ? covered(children) : children}</Text>;
 }
 
 /** Cards are translucent but not blurred: blur is costly on Android. */
@@ -79,6 +84,8 @@ const PATHS = {
   back: "M15 6l-6 6 6 6",
   next: "M9 6l6 6-6 6",
   close: "M6 6l12 12M18 6 6 18",
+  eye: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12ZM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z",
+  eyeOff: "M3 3l18 18M10 5.2A10 10 0 0 1 12 5c6 0 10 7 10 7a18 18 0 0 1-3 3.7M6.500 6.600C3.700 8.400 2 12 2 12s4 7 10 7a10 10 0 0 0 5.300-1.500M9.900 9.900a3 3 0 0 0 4.200 4.200",
 };
 export type IconName = keyof typeof PATHS;
 export const Icon = ({ name, color, size = 22 }: { name: keyof typeof PATHS; color: string; size?: number }) => (

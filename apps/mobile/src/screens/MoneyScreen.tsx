@@ -1,15 +1,19 @@
 import { useState } from "react";
 import { useCategories, useDeleteTransaction, useRestoreTransaction, useTransactions, useWaiting, type BudgetData, type Transaction } from "@financetask/api";
-import { dayTitle, errorText, formatMoney, groupByDay, monthTitle, shiftMonth } from "@financetask/core";
+import { dayTitle, errorText, formatMoney, groupByDay, monthName, monthTitle, shiftMonth } from "@financetask/core";
 import { FlatList, ScrollView, View } from "react-native";
 import { isWaiting, putAside, takeBack } from "../lib/offline";
-import { Card, Choice, Field, IconButton, Loaded, T } from "../ui/kit";
+import { LeftToday } from "../ui/LeftToday";
+import { Swipe } from "../ui/Swipe";
+import { Button, Card, Choice, Field, IconButton, Loaded, T } from "../ui/kit";
 import { CategoriesPart } from "../ui/CategoriesPart";
 import { InsightsPart } from "../ui/InsightsPart";
 import { ReviewPart } from "../ui/ReviewPart";
 import { UndoBar, useUndoBar } from "../ui/UndoBar";
 import { TransactionRow } from "../ui/TransactionRow";
 import { TransactionSheet } from "../ui/TransactionSheet";
+
+const SOURCES = { manual: "Added by hand", shared_sms: "Shared SMS", recurring: "Repeats", ai: "AI" } as const;
 
 export function MoneyScreen({ b }: { b: BudgetData }) {
   const thisMonth = b.today.slice(0, 7);
@@ -22,12 +26,15 @@ export function MoneyScreen({ b }: { b: BudgetData }) {
   const [search, setSearch] = useState("");
   const [type, setType] = useState<"all" | Transaction["type"]>("all");
   const [part, setPart] = useState<"list" | "review" | "categories" | "insights">("list");
+  const [more, setMore] = useState(false);
+  const [category, setCategory] = useState("");
+  const [source, setSource] = useState<"" | Transaction["source"]>("");
+  const narrowed = Number(category !== "") + Number(source !== "");
   const waiting = useWaiting().data?.length ?? 0;
   const undo = useUndoBar();
 
-
   const text = search.trim().toLowerCase();
-  const matches = (t: Transaction) => t.reviewStatus !== "rejected" && (type === "all" || t.type === type) && (!text || `${t.title} ${t.notes ?? ""}`.toLowerCase().includes(text));
+  const matches = (t: Transaction) => t.reviewStatus !== "rejected" && (type === "all" || t.type === type) && (!category || (t.categoryId ?? "none") === category) && (!source || t.source === source) && (!text || `${t.title} ${t.notes ?? ""}`.toLowerCase().includes(text));
 
   const onDelete = (t: Transaction) => {
     setEditing(null);
@@ -40,7 +47,7 @@ export function MoneyScreen({ b }: { b: BudgetData }) {
     <View className="flex-1">
       <View className="gap-s3 p-s4 pb-s2">
         <View>
-          <T className="text-small text-text2">{`${formatMoney(Math.max(0, b.remainingToday), b.currency)} left today`}</T>
+          <LeftToday b={b} />
           <T font="display" accessibilityRole="header" className="text-h2 text-text">Money</T>
         </View>
         <Choice options={[{ value: "list", label: "Transactions" }, { value: "review", label: waiting ? `Review · ${waiting}` : "Review" }, { value: "categories", label: "Categories" }, { value: "insights", label: "Analytics" }]} value={part} onChange={setPart} />
@@ -50,9 +57,24 @@ export function MoneyScreen({ b }: { b: BudgetData }) {
           <T font="semibold" accessibilityLiveRegion="polite">{monthTitle(month)}</T>
           <IconButton icon="next" label="Next month" disabled={month >= thisMonth} onPress={() => setMonth(shiftMonth(month, 1))} />
         </View>
+        {month < thisMonth && (
+          <View className="flex-row items-center rounded-lg border border-borderStrong bg-surface2 pl-s4">
+            <T className="flex-1 text-small text-text2">{`Looking back at ${monthName(month)}. + adds to today, not here.`}</T>
+            <Button kind="text" label={`Back to ${monthName(thisMonth)}`} onPress={() => setMonth(thisMonth)} />
+          </View>
+        )}
         {part === "list" && <>
         <Field label="Search this month" placeholder="Title or note" autoCorrect={false} value={search} onChangeText={setSearch} />
         <Choice options={[{ value: "all", label: "All" }, { value: "expense", label: "Expenses" }, { value: "income", label: "Income" }]} value={type} onChange={setType} />
+        <Button kind="text" label={more ? "Fewer filters" : narrowed ? `Filters · ${narrowed}` : "More filters"} onPress={() => setMore(!more)} />
+        {more && <>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+            <Choice options={[{ value: "", label: "Any category" }, ...(categories.data ?? []).map((c) => ({ value: c.id, label: c.name })), { value: "none", label: "No category" }]} value={category} onChange={setCategory} />
+          </ScrollView>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+            <Choice options={[{ value: "" as const, label: "Any source" }, ...(Object.keys(SOURCES) as (keyof typeof SOURCES)[]).map((value) => ({ value, label: SOURCES[value] }))]} value={source} onChange={setSource} />
+          </ScrollView>
+        </>}
         </>}
         </>}
         {remove.isError && <T accessibilityRole="alert" className="text-small text-danger">{`Couldn't delete it. ${errorText(remove.error, "Try again.")}`}</T>}
@@ -64,14 +86,14 @@ export function MoneyScreen({ b }: { b: BudgetData }) {
             keyExtractor={(d) => d.date}
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={{ padding: 16, paddingBottom: 130, gap: 12 }}
-            ListEmptyComponent={<T className="py-s6 text-center text-text2">{text || type !== "all" ? `Nothing in ${monthTitle(month)} matches.` : `Nothing in ${monthTitle(month)} yet. Tap + to add one.`}</T>}
+            ListEmptyComponent={<T className="py-s6 text-center text-text2">{text || type !== "all" || narrowed ? `Nothing in ${monthTitle(month)} matches.` : `Nothing in ${monthTitle(month)} yet. Tap + to add one.`}</T>}
             renderItem={({ item: d }) => (
               <Card className="py-s3">
                 <View className="min-h-[36px] flex-row items-center justify-between">
                   <T font="semibold" accessibilityRole="header" className="text-small text-text">{dayTitle(d.date, b.today)}</T>
                   <T font="numberLight" className="text-small text-text2">{`${d.total > 0 ? "+" : d.total < 0 ? "−" : ""}${formatMoney(Math.abs(d.total), b.currency)}`}</T>
                 </View>
-                {d.items.map((t) => <TransactionRow key={t.id} t={t} category={categories.data?.find((c) => c.id === t.categoryId)} currency={b.currency} timeZone={b.timezone} onPress={() => (t.reviewStatus === "pending" ? setPart("review") : setEditing(t))} />)}
+                {d.items.map((t) => <Swipe key={t.id} to="left" label="Delete" tone="bg-danger/25" onSwipe={() => onDelete(t)}><TransactionRow t={t} category={categories.data?.find((c) => c.id === t.categoryId)} currency={b.currency} timeZone={b.timezone} onPress={() => (t.reviewStatus === "pending" ? setPart("review") : setEditing(t))} /></Swipe>)}
               </Card>
             )}
           />

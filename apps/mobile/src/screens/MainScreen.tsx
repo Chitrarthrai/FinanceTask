@@ -47,7 +47,7 @@ export function MainScreen() {
       <OfflineBar zone={b?.timezone ?? "Asia/Kolkata"} currency={b?.currency ?? "INR"} />
       {started && b?.health === "unconfigured" && <View style={{ flex: 1, display: setup ? "flex" : "none" }}><SetupScreen b={b} onClose={() => { setSetup(false); setTab("home"); }} /></View>}
       {!(setup && b?.health === "unconfigured") && <>
-      {tab === "home" ? <HomeScreen onSeeAll={() => setTab("money")} onTasks={() => setTab("tasks")} onSetup={() => { setStarted(true); setSetup(true); }} />
+      {tab === "home" ? <HomeScreen onAdd={() => setAdding(true)} onSeeAll={() => setTab("money")} onTasks={() => setTab("tasks")} onSetup={() => { setStarted(true); setSetup(true); }} />
         : tab === "settings" ? <SettingsScreen b={b} draft={draft} setDraft={setDraft} />
         : !b ? needsBudget : tab === "money" ? <MoneyScreen b={b} /> : <TasksScreen b={b} />}
       <View className="absolute inset-x-4 bottom-4 h-[68px] flex-row items-center gap-s1 rounded-full border border-border bg-surface1 px-s2">

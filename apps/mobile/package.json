@@ -16,6 +16,7 @@
     "@financetask/api": "*",
     "@financetask/core": "*",
     "@financetask/ui-tokens": "*",
+    "@react-native-community/datetimepicker": "^8.4.4",
     "@tanstack/react-query": "^5.90.0",
     "expo": "~54.0.38",
     "expo-file-system": "~19.0.24",

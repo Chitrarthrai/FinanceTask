@@ -11,9 +11,12 @@ const mockStore: Record<string, string> = {};
 jest.mock("expo-secure-store", () => ({ getItemAsync: async (k: string) => mockStore[k] ?? null, setItemAsync: async (k: string, v: string) => { mockStore[k] = v; }, deleteItemAsync: async (k: string) => { delete mockStore[k]; } }));
 
 const mockApi: Record<string, jest.Mock> = {};
+const mockPick = { date: "2026-12-20", time: "20:42" };
+jest.mock("../lib/pickDate", () => ({ pickDate: async () => mockPick.date, pickTime: async () => mockPick.time }));
+jest.mock("expo-file-system", () => jest.requireActual("../lib/files.mock"));
 jest.mock("../lib/picture", () => ({ pickPicture: async () => ({ type: "image/jpeg", size: 3, data: new ArrayBuffer(3) }), toUri: async () => "data:," }));
 jest.mock("@financetask/api", () => ({
-  ...["useAvatar", "useSaveAvatar", "useSetReceipt", "useBudget", "useProfile", "useTransactions", "useCategories", "useOpenTasks", "useCompleteTask", "useCreateTransaction", "useUpdateTransaction", "useDeleteTransaction", "useRestoreTransaction", "useTasks", "useUpdateTask", "useCreateTask", "useDeleteTask", "useSaveProfile", "useWaiting", "usePayees", "useTwins", "useDecide", "useUndecide", "useNotes", "useSaveNote", "useDeleteNote", "useSaveBudget", "useSaveCategory"].reduce(
+  ...["useRepeats", "useSetRepeat", "useAvatar", "useSaveAvatar", "useSetReceipt", "useBudget", "useProfile", "useTransactions", "useCategories", "useOpenTasks", "useCompleteTask", "useCreateTransaction", "useUpdateTransaction", "useDeleteTransaction", "useRestoreTransaction", "useTasks", "useUpdateTask", "useCreateTask", "useDeleteTask", "useSaveProfile", "useWaiting", "usePayees", "useTwins", "useDecide", "useUndecide", "useNotes", "useSaveNote", "useDeleteNote", "useSaveBudget", "useSaveCategory"].reduce(
     (all, name) => ({ ...all, [name]: (...args: unknown[]) => mockApi[name](...args) }), {}),
   useApiClient: () => ({}),
   ...["changePassword", "deleteAccount", "signIn", "signUp", "requestPasswordReset", "resendConfirmation"].reduce((all, name) => ({ ...all, [name]: (...args: unknown[]) => mockApi[name](...args) }), {}),
@@ -23,6 +26,8 @@ jest.mock("@financetask/api", () => ({
   topShop: () => null,
   signOut: jest.fn(async () => undefined),
   statusOf: (t: { status: string }) => ({ status: t.status }),
+  kindOn: () => "pocket",
+  toSpendEntry: (t: { type: string }) => ({ countsAgainstPocket: t.type === "expense" }),
   pocketSpendByCategory: () => [{ id: "food", name: "Food", color: null, amount: 7000, limit: 8000 }],
 }));
 
@@ -53,6 +58,7 @@ beforeEach(() => {
   mockApi.useCategories = jest.fn(() => ok([{ id: "food", name: "Food", kind: "pocket", color: "#F97316", icon: null, monthlyLimit: 8000 }]));
   mockApi.useOpenTasks = jest.fn(() => ok([{ id: "k", title: "Pay bill", status: "todo", priority: "high", dueAt: null }]));
   mockApi.useTasks = jest.fn(() => ok([bill, { ...bill, id: "d", title: "Old one", status: "done" }]));
+  mockApi.useRepeats = jest.fn(() => ok([]));
   mockApi.useAvatar = jest.fn(() => ok(undefined));
   mockApi.changePassword = jest.fn(async () => undefined);
   mockApi.deleteAccount = jest.fn(async () => true);
@@ -60,7 +66,7 @@ beforeEach(() => {
   mockApi.usePayees = jest.fn(() => ok([]));
   mockApi.useTwins = jest.fn(() => ok([]));
   mockApi.useNotes = jest.fn(() => ok([{ id: "n", title: "Trip", body: "Book the train", pinned: false, taskId: "k", updatedAt: "2026-12-20T05:00:00Z" }]));
-  for (const h of ["useSaveAvatar", "useSetReceipt", "useCompleteTask", "useCreateTransaction", "useUpdateTransaction", "useDeleteTransaction", "useRestoreTransaction", "useUpdateTask", "useCreateTask", "useDeleteTask", "useSaveProfile", "useDecide", "useUndecide", "useSaveNote", "useDeleteNote", "useSaveBudget", "useSaveCategory"]) {
+  for (const h of ["useSetRepeat", "useSaveAvatar", "useSetReceipt", "useCompleteTask", "useCreateTransaction", "useUpdateTransaction", "useDeleteTransaction", "useRestoreTransaction", "useUpdateTask", "useCreateTask", "useDeleteTask", "useSaveProfile", "useDecide", "useUndecide", "useSaveNote", "useDeleteNote", "useSaveBudget", "useSaveCategory"]) {
     const m = mutation();
     mockApi[h] = jest.fn(() => m);
   }
@@ -93,7 +99,7 @@ describe("Home", () => {
   it("a screen reader can step the timeline back a day", async () => {
     await render(<MainScreen />);
     await fireEvent(screen.getByTestId("timeline"), "accessibilityAction", { nativeEvent: { actionName: "decrement" } });
-    expect(screen.getByText(/that day · 20 Dec/)).toBeTruthy();
+    expect(screen.getByText("Spent on Sun 20 Dec")).toBeTruthy();
   });
 });
 
@@ -403,5 +409,58 @@ describe("Receipts", () => {
     await fireEvent.press(screen.getByText("Add expense"));
     const made = mockApi.useCreateTransaction().mutateAsync.mock.calls[0][0];
     expect(mockApi.useSetReceipt().mutateAsync.mock.calls[0][0]).toMatchObject({ tx: { id: made.id, receiptPath: null }, file: { size: 3 } });
+  });
+});
+
+describe("Home, closer to the design", () => {
+  it("a past day has its own numbers and what they went on", async () => {
+    mockApi.useTransactions = jest.fn(() => ok([tx, { ...tx, id: "x", title: "Train", localDate: "2026-12-20" }]));
+    await render(<MainScreen />);
+    await fireEvent(screen.getByTestId("timeline"), "accessibilityAction", { nativeEvent: { actionName: "decrement" } });
+    expect(screen.getByTestId("hero-past")).toHaveTextContent("₹0.00");
+    expect(screen.getByText("That day's spending")).toBeTruthy();
+    expect(screen.getByText("Train")).toBeTruthy();
+    expect(screen.queryByText("Chai")).toBeNull();
+    await fireEvent.press(screen.getAllByText("Back to today")[0]);
+    expect(screen.getByTestId("hero-remaining")).toHaveTextContent("₹416.36");
+  });
+  it("the eye covers every amount, also for a screen reader", async () => {
+    await render(<MainScreen />);
+    await fireEvent.press(screen.getByLabelText("Hide amounts"));
+    expect(screen.getByTestId("hero-remaining")).toHaveTextContent("₹••••");
+    expect(screen.queryByText(/₹\s?\d/)).toBeNull();
+    expect(screen.queryByLabelText(/₹\s?\d/)).toBeNull();
+    await fireEvent.press(screen.getByLabelText("Show amounts"));
+    expect(screen.getByTestId("hero-remaining")).toHaveTextContent("₹416.36");
+  });
+});
+
+describe("The add sheet", () => {
+  const open = async () => {
+    await render(<MainScreen />);
+    await fireEvent.press(screen.getByLabelText("Add transaction"));
+    await fireEvent.changeText(screen.getByLabelText("Amount"), "299");
+    await fireEvent.changeText(screen.getByLabelText("Title"), "Airtel");
+  };
+  it("saves the date and time chosen, and starts the repeat with it", async () => {
+    await open();
+    await fireEvent.press(screen.getByLabelText(/^Date, /));
+    await fireEvent.press(screen.getByLabelText(/^Time, /));
+    await fireEvent.press(screen.getByText("Every month on the 20th"));
+    await fireEvent.press(screen.getByText("Add expense"));
+    const made = mockApi.useCreateTransaction().mutateAsync.mock.calls[0][0];
+    expect(made.occurredAt).toBe("2026-12-20T15:12:00.000Z");
+    expect(mockApi.useSetRepeat().mutateAsync.mock.calls[0][0]).toMatchObject({ tx: { id: made.id }, date: "2026-12-20", every: "monthly" });
+  });
+  it("narrows by category and source, and says so", async () => {
+    await render(<MainScreen />);
+    await fireEvent.press(screen.getByText("Money"));
+    await fireEvent.press(screen.getByText("More filters"));
+    await fireEvent.press(screen.getByText("Shared SMS"));
+    expect(screen.queryByLabelText(/^Chai/)).toBeNull();
+    expect(screen.getByText(/Nothing in .* matches/)).toBeTruthy();
+    await fireEvent.press(screen.getByText("Any source"));
+    await fireEvent.press(screen.getByText("Food"));
+    expect(screen.getByLabelText(/^Chai/)).toBeTruthy();
   });
 });

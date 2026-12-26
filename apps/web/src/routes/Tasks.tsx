@@ -193,7 +193,7 @@ export function Tasks() {
                   {q && <button type="button" className="btn btn-outline min-h-11!" onClick={clear}>Clear search</button>}
                 </div>
               </div>
-            ) : view === "calendar" ? <Calendar tasks={tasks} loading={!query.data} picked={picked} onPick={setPicked} month={month} wide={wide} zone={zone} on={on} selected={task?.id} onMonth={(m) => go({ month: m })} onAdd={(date) => add({ date })} />
+            ) : view === "calendar" ? <Calendar tasks={tasks} loading={!query.data} picked={picked} onPick={setPicked} month={month} weekStart={me.data?.weekStart ?? 1} wide={wide} zone={zone} on={on} selected={task?.id} onMonth={(m) => go({ month: m })} onAdd={(date) => add({ date })} />
             : view === "board" ? <Board tasks={tasks} all={all} zone={zone} on={on} selected={task?.id} onAdd={() => add()} filtered={filtered} />
             : tasks.some((t) => isOpen(t) || today(t)) ? <List tasks={tasks} zone={zone} on={on} />
             : <Empty title={all.length === 0 ? "No tasks yet" : "Nothing left to do"} action={<button type="button" className="btn" onClick={() => add()}>+ New task</button>}>{all.length === 0 ? "Write down the next thing you have to do." : "Everything on your list is finished. The board keeps the last 30 days."}</Empty>}

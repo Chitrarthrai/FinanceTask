@@ -2,18 +2,77 @@ import type { ApiClient } from "../client";
 import { ApiError, unwrap } from "../errors";
 
 export interface ProfileInput {
-  fullName: string | null;
-  timezone: string;
-  currency: string;
+  fullName?: string | null;
+  timezone?: string;
+  currency?: string;
+  weekStart?: 0 | 1;
 }
 
+/** Changes only the fields given. */
 export async function saveProfile(client: ApiClient, userId: string, v: ProfileInput): Promise<void> {
-  const res = await client
-    .from("profiles")
-    .update({ full_name: v.fullName?.trim() || null, timezone: v.timezone, currency: v.currency })
-    .eq("id", userId)
-    .select("id");
+  const row = {
+    ...(v.fullName !== undefined && { full_name: v.fullName?.trim() || null }),
+    ...(v.timezone !== undefined && { timezone: v.timezone }),
+    ...(v.currency !== undefined && { currency: v.currency }),
+    ...(v.weekStart !== undefined && { week_start: v.weekStart }),
+  };
+  const res = await client.from("profiles").update(row).eq("id", userId).select("id");
   if (unwrap(res).length === 0) throw new ApiError("Profile not found", { status: 404 });
+}
+
+const photos = (client: ApiClient) => client.storage.from("avatars");
+
+/** New file first, then the profile, then the old file: whatever fails, the profile never points at a missing photo. */
+export async function saveAvatar(client: ApiClient, userId: string, old: string | null, photo: Blob | null): Promise<void> {
+  const path = photo && `${userId}/${crypto.randomUUID()}.jpg`;
+  if (path) {
+    const { error } = await photos(client).upload(path, photo, { contentType: "image/jpeg" });
+    if (error) throw new ApiError(error.message);
+  }
+  try {
+    if (unwrap(await client.from("profiles").update({ avatar_url: path }).eq("id", userId).select("id")).length === 0) throw new ApiError("Profile not found", { status: 404 });
+  } catch (e) {
+    if (path) await photos(client).remove([path]);
+    throw e;
+  }
+  if (old) await photos(client).remove([old]); // a leftover is private, and goes with the account
+}
+
+export async function downloadAvatar(client: ApiClient, path: string): Promise<Blob> {
+  const { data, error } = await photos(client).download(path);
+  if (error) throw new ApiError(error.message);
+  return data;
+}
+
+const FILES = 1000;
+async function filesOf(client: ApiClient, bucket: string, userId: string): Promise<string[]> {
+  const all: string[] = [];
+  for (;;) {
+    const { data, error } = await client.storage.from(bucket).list(userId, { limit: FILES, offset: all.length });
+    if (error) throw new ApiError(error.message);
+    all.push(...data.map((f) => `${userId}/${f.name}`));
+    if (data.length < FILES) return all;
+  }
+}
+
+/**
+ * Deletes the account and everything in it. The account goes first: if that fails, nothing at all is gone.
+ * Returns false when some pictures couldn't be removed afterwards.
+ */
+export async function deleteAccount(client: ApiClient): Promise<boolean> {
+  const { data, error } = await client.auth.getUser();
+  if (error) throw new ApiError(error.message, { status: error.status });
+  const id = data.user.id;
+  const files = await Promise.all(["receipts", "avatars"].map(async (bucket) => ({ bucket, paths: await filesOf(client, bucket, id) })));
+  const res = await client.rpc("delete_own_account");
+  if (res.error) throw new ApiError(res.error.message, { code: res.error.code, status: res.status });
+  let clean = true;
+  for (const { bucket, paths } of files) {
+    for (let i = 0; i < paths.length; i += FILES) {
+      try { if ((await client.storage.from(bucket).remove(paths.slice(i, i + FILES))).error) clean = false; } catch { clean = false; }
+    }
+  }
+  return clean;
 }
 
 /** Signs in with the current password first, so an unlocked screen alone can't change it. */

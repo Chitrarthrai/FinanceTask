@@ -7,7 +7,7 @@ import { isOpen, PRIORITY_TONE, TaskRow, type Actions, type Zone } from "./parts
 const tone = (t: Task, day: LocalDate, today: LocalDate) => (t.status === "done" ? "var(--color-success)" : t.status === "not_done" ? "var(--color-text2)" : day < today ? "var(--color-danger)" : PRIORITY_TONE[t.priority]);
 
 /** A month of due dates. On a phone a day shows dots, and its tasks are listed below. */
-export function Calendar({ tasks, month, wide, zone, on, selected, loading, picked, onPick: setPicked, onMonth, onAdd }: { tasks: Task[]; /** This month's tasks aren't here yet. */ loading: boolean; picked?: LocalDate; onPick: (d: LocalDate) => void; month: string; wide: boolean; zone: Zone; on: Actions; selected?: string; onMonth: (m: string) => void; onAdd: (day: LocalDate) => void }) {
+export function Calendar({ tasks, month, weekStart, wide, zone, on, selected, loading, picked, onPick: setPicked, onMonth, onAdd }: { tasks: Task[]; /** This month's tasks aren't here yet. */ loading: boolean; picked?: LocalDate; onPick: (d: LocalDate) => void; month: string; weekStart: 0 | 1; wide: boolean; zone: Zone; on: Actions; selected?: string; onMonth: (m: string) => void; onAdd: (day: LocalDate) => void }) {
   const thisMonth = zone.today.slice(0, 7);
   // "3 more" opens the day below the calendar, which may be off the screen.
   const [asked, setAsked] = useState(0);
@@ -16,7 +16,7 @@ export function Calendar({ tasks, month, wide, zone, on, selected, loading, pick
   const day = picked?.slice(0, 7) === month ? picked : month === thisMonth ? zone.today : `${month}-01`;
   const byDay = new Map<string, Task[]>();
   for (const t of tasks) { const { date } = dueParts(t.dueAt, zone.timeZone); if (date) byDay.set(date, [...(byDay.get(date) ?? []), t]); }
-  const days = calendarDays(month);
+  const days = calendarDays(month, weekStart);
   const chosen = byDay.get(day) ?? [];
   const none = !loading && days.every((d) => d.slice(0, 7) !== month || !byDay.has(d));
   return (

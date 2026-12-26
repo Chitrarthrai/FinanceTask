@@ -610,6 +610,7 @@ export type Database = {
         Args: { p_category: string; p_user: string }
         Returns: undefined
       }
+      delete_own_account: { Args: never; Returns: undefined }
       delete_category: {
         Args: {
           p_category: string

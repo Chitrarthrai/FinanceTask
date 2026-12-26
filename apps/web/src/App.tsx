@@ -7,6 +7,7 @@ import { leaveForAccount, loginPath } from "./lib/leaving";
 import { storedUser } from "./lib/lastCopy";
 import { TaskEditsProvider } from "./lib/taskEdits";
 import { UndoProvider } from "./lib/undo";
+import { accountGone } from "./lib/accountGone";
 import { useOnline } from "./lib/useOnline";
 import { KeptProvider } from "./lib/kept";
 import { loadOthers, loadPage, page } from "./lib/page";
@@ -20,6 +21,7 @@ import { LoadingRows } from "./ui/States";
 const Home = page("/", () => import("./routes/Home").then((m) => m.Home));
 const Privacy = page("/privacy", () => import("./routes/Legal").then((m) => m.Privacy));
 const Terms = page("/terms", () => import("./routes/Legal").then((m) => m.Terms));
+const AccountDeleted = page("/deleted", () => import("./routes/settings/DeleteAccount").then((m) => m.AccountDeleted));
 const Setup = page("/setup", () => import("./routes/Setup").then((m) => m.Setup));
 const ResetPassword = page("/reset-password", () => import("./routes/ResetPassword").then((m) => m.ResetPassword));
 const Settings = page("/settings", () => import("./routes/Settings").then((m) => m.Settings));
@@ -61,6 +63,7 @@ export function App() {
       <Routes>
         <Route path="/" element={ended ? login : <Landing />} />
         <Route path="/login" element={<Login demo={demo} />} />
+        {accountGone() && <Route path="/settings/delete" element={<AccountDeleted />} />}
         <Route path="/terms" element={<Terms />} />
         <Route path="/privacy" element={<Privacy />} />
         <Route path="*" element={known ? login : <NotFound out />} />

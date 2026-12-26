@@ -625,7 +625,7 @@ describe("cron migration (against a pg_cron stub; the real extension is hosted-o
 });
 
 describe("function privileges", () => {
-  it("anon can execute no public function; authenticated only two, which run with their own rights", async () => {
+  it("anon can execute no public function; authenticated only three: two run with their own rights, the third deletes only the caller", async () => {
     const callable = async (role: string) =>
       (
         await db.query<{ proname: string }>(
@@ -637,7 +637,7 @@ describe("function privileges", () => {
         )
       ).rows.map((r) => r.proname);
     expect(await callable("anon")).toEqual([]);
-    expect(await callable("authenticated")).toEqual(["delete_category", "get_month_summary"]);
+    expect(await callable("authenticated")).toEqual(["delete_category", "delete_own_account", "get_month_summary"]);
     expect(await callable("service_role")).toEqual([
       "process_recurring_rules",
       "purge_soft_deleted",
@@ -661,6 +661,7 @@ describe("function privileges", () => {
     expect(definers.rows.map((x) => x.proname)).toEqual([
       "categories_check_limit",
       "check_category_limit",
+      "delete_own_account",
       "guard_demo_user",
       "handle_new_user",
       "process_recurring_rules",
@@ -672,5 +673,27 @@ describe("function privileges", () => {
       "snapshot_budget_month",
       "transactions_check_limit",
     ]);
+  });
+});
+
+describe("delete_own_account", () => {
+  const remove = (user: string) => asUser(db, user, (tx) => tx.query("select public.delete_own_account()"));
+
+  it("removes the caller with everything they own, and nobody else", async () => {
+    await signUp(A);
+    await signUp(B);
+    await remove(A);
+    expect(await count(db, "select * from auth.users")).toBe(1);
+    expect(await count(db, "select * from public.profiles where id = $1", [A])).toBe(0);
+    expect(await count(db, "select * from public.categories where user_id = $1", [A])).toBe(0);
+    expect(await count(db, "select * from public.categories where user_id = $1", [B])).toBeGreaterThan(0);
+  });
+
+  it("refuses the demo account and visitors who aren't signed in", async () => {
+    await signUp(A);
+    await db.query("update public.profiles set is_demo = true where id = $1", [A]);
+    await expect(remove(A)).rejects.toThrow(/demo account is read-only/);
+    await expect(asAnon(db, (tx) => tx.query("select public.delete_own_account()"))).rejects.toThrow(/permission denied/);
+    expect(await count(db, "select * from auth.users")).toBe(1);
   });
 });

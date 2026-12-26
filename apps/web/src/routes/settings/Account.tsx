@@ -8,6 +8,7 @@ import { useLeaveWarning } from "../../lib/useLeaveWarning";
 import { goodPassword, PASSWORD_HINT } from "../../lib/password";
 import { Icon } from "../../ui/Icon";
 import { NewPassword } from "../../ui/NewPassword";
+import { PhotoEditor, Photo } from "./Photo";
 import { Failure, Head, panel, Saved, toned } from "./parts";
 
 export function ProfileSection({ p }: { p: Profile }) {
@@ -22,7 +23,7 @@ export function ProfileSection({ p }: { p: Profile }) {
     if (name === null || save.isPending) return;
     if (name.trim() === (p.fullName ?? "")) return close();
     try {
-      await save.mutateAsync({ fullName: name, timezone: p.timezone, currency: p.currency });
+      await save.mutateAsync({ fullName: name });
       close();
     } catch { /* shown below; the typed name stays */ }
   };
@@ -30,9 +31,10 @@ export function ProfileSection({ p }: { p: Profile }) {
     <>
       <Head title="Profile" />
       <div className="flex items-center gap-3.5">
-        <span className="grid size-14 flex-none place-items-center rounded-full bg-(--pill) font-display text-h2 font-bold" aria-hidden="true">{shown[0].toUpperCase()}</span>
+        <Photo path={p.avatarPath} letter={shown[0].toUpperCase()} />
         <div className="min-w-0"><b className="block truncate font-semibold">{shown}</b><span className="block truncate text-[13px] text-text2">{p.email}</span></div>
       </div>
+      <PhotoEditor p={p} />
       <div className="flex flex-col gap-1.5 border-t border-border pt-3">
         {name === null ? (
           <div className="flex min-h-11 items-center gap-2">
@@ -151,6 +153,11 @@ export function DataSection({ demo }: { demo: boolean }) {
         </div>
         <Failure>{error}</Failure>
         <Saved show={result !== null}>{result ?? ""}</Saved>
+      </div>
+      <div className={panel} style={toned("bad")}>
+        <b className="text-small font-semibold">Delete account</b>
+        <p className="text-small text-text2">Removes your account and everything in it, for good.</p>
+        <Link className="btn btn-danger self-start" to="/settings/delete">Delete account…</Link>
       </div>
     </>
   );

@@ -23,13 +23,13 @@ const PRIVACY: Doc = {
   kicker: "Privacy", title: "What happens to your data",
   short: [["eye", "We see only what you add", "No bank logins, no card numbers."], ["sms", "SMS is read on your device", "Only the entry you approve is saved."], ["close", "No selling, no ads", "And no tracking tools on this site."], ["lock", "Only you can open it", "Each account can read only its own rows."]],
   parts: [
-    ["What we collect", "Your email address, your name if you add one, and what you enter: transactions, categories, budget, tasks, notes on your reports, and pictures of receipts you attach. We also store your currency and time zone.", "Only what you type, paste or attach."],
+    ["What we collect", "Your email address, your name if you add one, and what you enter: transactions, categories, budget, tasks, notes on your reports, pictures of receipts you attach, and a profile photo if you add one. We also store your currency and time zone.", "Only what you type, paste or attach."],
     ["What we never collect", "We don't ask for bank passwords or card numbers, and we don't read your contacts, your location or your messages.", "If a bank message contains an account number, it isn't saved."],
     ["How bank SMS is read", "You paste a message yourself. Your browser picks out the amount, the date and the shop. You check them, and only then is the entry saved.", "The text of the message stays on your device."],
     ["AI features", "There are none in the website at the moment, so nothing you enter goes to an AI model. If that changes, this page changes first."],
     ["Where it is kept", "Your data is stored with Supabase, the company that runs our database and sign-in. It travels encrypted. Your password is stored only in a scrambled form that we can't read back. Supabase also keeps technical logs, such as the network address of a request."],
     ["What stays in your browser", "Your sign-in, your display choices, and this month's entries, so that the app can show them without internet. Signing out removes the sign-in and the entries.", "On a shared computer, untick “Keep me signed in”, or sign out when you're done."],
-    ["Deleting your data", "Entries you delete are removed from the database soon after, normally within two days. A button that deletes the whole account isn't there yet. It is planned for Settings.", "You can delete entries, tasks and pictures yourself today."],
+    ["Deleting your data", "Entries you delete are removed from the database soon after, normally within two days. Settings, Data has a button that deletes the whole account with everything in it, at once. Our database provider's own backups can hold a copy for a while longer.", "You can do both yourself, at any time."],
   ],
 };
 

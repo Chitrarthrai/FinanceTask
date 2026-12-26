@@ -198,6 +198,10 @@ export interface Profile {
   fullName: string | null;
   timezone: string;
   currency: CurrencyCode;
+  /** The first day of a calendar week: 1 Monday, 0 Sunday. */
+  weekStart: 0 | 1;
+  /** Where the photo is in storage, or null. */
+  avatarPath: string | null;
   isDemo: boolean;
   email: string | null;
 }

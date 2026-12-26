@@ -29,7 +29,7 @@ import type { ApiClient } from "./client";
 import { ApiError } from "./errors";
 import type { Category, Profile, Task, Transaction } from "./mappers";
 import { fetchBudgetInputs, saveBudgetSettings } from "./queries/budget";
-import { saveProfile, type ProfileInput } from "./queries/account";
+import { downloadAvatar, saveAvatar, saveProfile, type ProfileInput } from "./queries/account";
 import { replaceReceipt } from "./queries/receipts";
 import { changeRepeat, listRepeats, startRepeat, stopRepeat, type Repeat, type RepeatChange } from "./queries/recurring";
 import { fetchMonthNote, firstLogged, listYear, saveMonthNote } from "./queries/reports";
@@ -149,6 +149,22 @@ export function useSaveProfile() {
     mutationFn: async (input) => saveProfile(client, await currentUserId(client), input),
     // The time zone and currency change what every screen shows.
     onSuccess: () => qc.invalidateQueries(),
+  });
+}
+
+/** The profile photo itself. */
+export function useAvatar(path: string | null | undefined): UseQueryResult<Blob> {
+  const client = useApiClient();
+  return useQuery({ queryKey: ["avatar", path], queryFn: () => downloadAvatar(client, path!), enabled: !!path, staleTime: Infinity });
+}
+
+/** A new photo, or null to go back to the letter. */
+export function useSaveAvatar() {
+  const client = useApiClient();
+  const qc = useQueryClient();
+  return useMutation<void, Error, { old: string | null; photo: Blob | null }>({
+    mutationFn: async ({ old, photo }) => saveAvatar(client, await currentUserId(client), old, photo),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["profile"] }),
   });
 }
 

@@ -7,9 +7,9 @@ export async function listCategories(client: ApiClient): Promise<Category[]> {
 }
 
 export async function fetchProfile(client: ApiClient, userId: string): Promise<Omit<Profile, "email">> {
-  const res = await client.from("profiles").select("full_name, timezone, currency, is_demo").eq("id", userId).single();
+  const res = await client.from("profiles").select("full_name, timezone, currency, is_demo, week_start, avatar_url").eq("id", userId).single();
   const p = unwrap(res);
-  return { fullName: p.full_name, timezone: p.timezone, currency: toCurrency(p.currency), isDemo: p.is_demo };
+  return { fullName: p.full_name, timezone: p.timezone, currency: toCurrency(p.currency), isDemo: p.is_demo, weekStart: p.week_start === 0 ? 0 : 1, avatarPath: p.avatar_url };
 }
 
 /** Open tasks, soonest due first, undated last. */

@@ -11,19 +11,20 @@ import { Icon } from "../ui/Icon";
 import { DemoBanner } from "../ui/Demo";
 import { Shell } from "../ui/Shell";
 import { LoadFailed, LoadingRows, Stale } from "../ui/States";
+import { DeleteAccount } from "./settings/DeleteAccount";
 import { DataSection, DevicesSection, PasswordSection, ProfileSection } from "./settings/Account";
 import { BudgetSection, CostsSection, type SaveState } from "./settings/Budget";
 import { card, Failure } from "./settings/parts";
 import { PreferencesSection } from "./settings/Preferences";
 
 const SECTIONS = [
-  { id: "profile", label: "Profile", about: "Name", icon: "user" },
+  { id: "profile", label: "Profile", about: "Name, photo", icon: "user" },
   { id: "budget", label: "Budget", about: "Salary, savings, emergency fund", icon: "money" },
   { id: "costs", label: "Fixed costs", about: "Rent, maid, insurance", icon: "calendar" },
   { id: "bills", label: "Changing bills", about: "Electricity, internet", icon: "bolt" },
-  { id: "prefs", label: "Preferences", about: "Theme, privacy, currency, time zone", icon: "settings" },
+  { id: "prefs", label: "Preferences", about: "Theme, privacy, currency, week", icon: "settings" },
   { id: "security", label: "Security", about: "Password, signing out", icon: "lock" },
-  { id: "data", label: "Data", about: "Export", icon: "report" },
+  { id: "data", label: "Data", about: "Export, delete account", icon: "report" },
 ] as const;
 
 const Unsaved = () => <span className="tag ml-auto" style={{ "--tone": "var(--color-warning)" } as React.CSSProperties}>Unsaved</span>;
@@ -41,7 +42,7 @@ export function Settings() {
   const p = profile.data, b = budget.data;
 
   const at = section ?? (wide ? "budget" : null);
-  const known = SECTIONS.find((s) => s.id === (at === "devices" ? "security" : at));
+  const known = SECTIONS.find((s) => s.id === (at === "devices" ? "security" : at === "delete" ? "data" : at));
   if (at && !known) return <Navigate to="/settings" replace />;
 
   const form = draft ?? (b && toForm(b.settings));
@@ -79,6 +80,7 @@ export function Settings() {
       case "security": return withProfile((x) => <PasswordSection p={x} />);
       case "devices": return withProfile((x) => <DevicesSection demo={x.isDemo} />);
       case "data": return withProfile((x) => <DataSection demo={x.isDemo} />);
+      case "delete": return withProfile((x) => <DeleteAccount p={x} />);
       default:
         if (!budgetProps) return <Waiting query={budget} what="your budget" copy />;
         if (at === "budget") return <BudgetSection {...budgetProps} onSave={() => void save()} onDiscard={() => { setDraft(null); setState({ at: "idle" }); }} onDone={() => setState({ at: "idle" })} />;
@@ -89,8 +91,8 @@ export function Settings() {
   return (
     <Shell
       kicker={wide ? "Settings" : undefined}
-      title={wide || !known ? "Settings" : at === "devices" ? "Signed in" : known.label}
-      back={wide || !at ? undefined : at === "devices" ? { to: "/settings/security", label: "Back to Security" } : { to: "/settings", label: "Back to Settings" }}
+      title={wide || !known ? "Settings" : at === "devices" ? "Signed in" : at === "delete" ? "Delete account" : known.label}
+      back={wide || !at ? undefined : at === "devices" ? { to: "/settings/security", label: "Back to Security" } : at === "delete" ? { to: "/settings/data", label: "Back to Data" } : { to: "/settings", label: "Back to Settings" }}
       onAdd={() => navigate("/transactions", { state: { add: true } })}
     >
       <div className="grid items-start gap-6 lg:grid-cols-[220px_minmax(0,760px)]">

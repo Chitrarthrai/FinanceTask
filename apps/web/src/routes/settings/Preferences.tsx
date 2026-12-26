@@ -16,7 +16,7 @@ export function PreferencesSection({ p, b }: { p: Profile; b?: BudgetData }) {
   const [next, setNext] = useState<CurrencyCode | null>(null);
   const now = p.currency as CurrencyCode;
   const [zones] = useState(() => [...new Set([p.timezone, ...Intl.supportedValuesOf("timeZone")])]);
-  const change = (c: { timezone?: string; currency?: string }) => save.mutate({ fullName: p.fullName, timezone: p.timezone, currency: p.currency, ...c }, { onSuccess: () => setNext(null) });
+  const change = (c: { timezone?: string; currency?: string; weekStart?: 0 | 1 }) => save.mutate(c, { onSuccess: () => setNext(null) });
 
   return (
     <>
@@ -41,6 +41,7 @@ export function PreferencesSection({ p, b }: { p: Profile; b?: BudgetData }) {
         <span><span className="block text-small">Privacy mode</span><span className="block text-caption text-text2">Hides every amount behind ••••</span></span>
         <input type="checkbox" role="switch" className="switch" checked={prefs.privacy} onChange={(e) => setPrefs({ privacy: e.target.checked })} />
       </label>
+      <Choice name="week" legend="Week starts on" options={["1", "0"]} labels={{ 1: "Monday", 0: "Sunday" }} value={(p.weekStart ?? 1) === 0 ? "0" : "1"} disabled={save.isPending} onChange={(d) => change({ weekStart: d === "0" ? 0 : 1 })} hint="How the task calendar lays out its weeks." />
       <div className="grid items-start gap-2.5 sm:grid-cols-2">
         <label className="label">Currency symbol
           <select className="field" value={next ?? now} disabled={save.isPending} onChange={(e) => { save.reset(); setNext(e.target.value === now ? null : (e.target.value as CurrencyCode)); }}>{(Object.keys(CURRENCIES) as CurrencyCode[]).map((c) => <option key={c} value={c}>{symbolOf(c)} {CURRENCIES[c]}</option>)}</select>
@@ -70,17 +71,17 @@ export function PreferencesSection({ p, b }: { p: Profile; b?: BudgetData }) {
       )}
       <Failure>{save.error && `Not saved. ${errorText(save.error, "Try again.")}`}</Failure>
       <Saved show={save.isSuccess && !next} />
-      <p className="text-caption text-text2">Preferences save as you change them. Currency and time zone follow your account; the rest stay on this device.</p>
+      <p className="text-caption text-text2">Preferences save as you change them. Currency, time zone and the start of the week follow your account; the rest stay on this device.</p>
     </>
   );
 }
 
-function Choice<T extends string>({ name, legend, options, labels, value, onChange, hint }: { hint: string; name: string; legend: string; options: readonly T[]; labels: Record<T, string>; value: T; onChange: (v: T) => void }) {
+function Choice<T extends string>({ name, legend, options, labels, value, onChange, hint, disabled }: { hint: string; disabled?: boolean; name: string; legend: string; options: readonly T[]; labels: Record<T, string>; value: T; onChange: (v: T) => void }) {
   return (
     <fieldset>
       <legend className="mb-1.5 text-[13px] font-medium text-text2">{legend}</legend>
       <div className="seg glass" style={{ borderRadius: 999 }}>
-        {options.map((o) => <label key={o}><input type="radio" name={name} className="sr-only" checked={value === o} onChange={() => onChange(o)} />{labels[o]}</label>)}
+        {options.map((o) => <label key={o}><input type="radio" name={name} className="sr-only" checked={value === o} disabled={disabled} onChange={() => onChange(o)} />{labels[o]}</label>)}
       </div>
       <p className="mt-1.5 text-caption text-text2">{hint}</p>
     </fieldset>

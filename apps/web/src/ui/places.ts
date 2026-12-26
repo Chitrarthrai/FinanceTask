@@ -21,10 +21,10 @@ export const PLACES: Place[] = [
   { to: "/settings/budget", label: "Budget", about: "Settings · salary, savings, emergency fund", icon: "money", words: "salary savings emergency fund money" },
   { to: "/settings/costs", label: "Fixed costs", about: "Settings · rent and other fixed amounts", icon: "calendar", words: "rent maid insurance emi" },
   { to: "/settings/bills", label: "Changing bills", about: "Settings · electricity, internet", icon: "bolt", words: "electricity internet variable" },
-  { to: "/settings/prefs", label: "Preferences", about: "Settings · theme, privacy, currency", icon: "settings", words: "theme dark light mode currency time zone privacy" },
+  { to: "/settings/prefs", label: "Preferences", about: "Settings · theme, privacy, currency, week", icon: "settings", words: "week start monday sunday theme dark light mode currency time zone privacy" },
   { to: "/settings/security", label: "Security", about: "Settings · password, signing out", icon: "lock", words: "password sign out log out devices" },
-  { to: "/settings/data", label: "Your data", about: "Settings · export", icon: "download", words: "export download csv backup" },
-  { to: "/settings/profile", label: "Profile", about: "Settings · your name", icon: "user", words: "name account" },
+  { to: "/settings/data", label: "Your data", about: "Settings · export, delete account", icon: "download", words: "delete account close remove export download csv backup" },
+  { to: "/settings/profile", label: "Profile", about: "Settings · your name and photo", icon: "user", words: "name photo picture avatar account" },
 ];
 const starts = (text: string, q: string) => text.toLowerCase().split(/[^\p{L}\p{N}]+/u).some((w) => w.startsWith(q));
 /** By name first, then by the other words. Every word that was typed has to fit. */

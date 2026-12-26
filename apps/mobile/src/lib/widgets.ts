@@ -12,7 +12,7 @@ export function widgetData(b: BudgetData, tasks: Task[], list: Transaction[] | u
     const d = budgetOn(b.plan, b.spends, date), left = leftToday(d);
     days[date] = {
       left: money(Math.abs(left)), over: left < 0, part: d.dailyAllowance > 0 ? Math.min(1, Math.max(0, left / d.dailyAllowance)) : 0,
-      pool: money(Math.abs(d.poolRemaining)), poolLabel: d.poolRemaining < 0 ? "Over this month by" : "Pocket money left", poolOf: `of ${money(d.pool)}`,
+      pool: money(Math.abs(d.poolRemaining)), poolLabel: d.poolRemaining < 0 ? "Over this month by" : "Left this month", poolOf: `of ${money(d.pool)}`,
       poolPart: d.pool > 0 ? Math.max(0, (d.pool - d.poolRemaining) / d.pool) : 1, note: `${d.daysRemaining} ${d.daysRemaining === 1 ? "day" : "days"} left · ${money(d.dailyAllowance)} a day`,
     };
   }

@@ -1,6 +1,6 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { errorText } from "@financetask/core";
-import { ActivityIndicator, Pressable, Text, TextInput, View, type PressableProps, type TextInputProps, type TextProps, type ViewProps } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View, type PressableProps, type TextInputProps, type TextProps, type ViewProps } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { hideAmounts, usePrivacy } from "../lib/prefs";
 import { useColor } from "./theme";
@@ -17,10 +17,13 @@ const FONT = {
 
 const covered = (c: ReactNode): ReactNode => (typeof c === "string" ? hideAmounts(c) : Array.isArray(c) ? c.map(covered) : c);
 
+/** Android draws text without a colour in black, which nobody can read on a dark page. */
+const COLOURED = /(^| )text-(text2?|muted|bg|primary|primaryOn|success|warning|danger)( |$)/;
+
 /** All text goes through here, so hiding amounts reaches every page. */
-export function T({ font = "regular", className = "text-text", style, children, ...rest }: TextProps & { font?: keyof typeof FONT }) {
+export function T({ font = "regular", className = "", style, children, ...rest }: TextProps & { font?: keyof typeof FONT }) {
   const hidden = usePrivacy();
-  return <Text {...rest} className={className} style={[{ fontFamily: FONT[font] }, font.startsWith("number") && { fontVariant: ["tabular-nums"] }, style]}>{hidden ? covered(children) : children}</Text>;
+  return <Text {...rest} className={COLOURED.test(className) ? className : `text-text ${className}`} style={[{ fontFamily: FONT[font] }, font.startsWith("number") && { fontVariant: ["tabular-nums"] }, style]}>{hidden ? covered(children) : children}</Text>;
 }
 
 /** Cards are translucent but not blurred: blur is costly on Android. */
@@ -49,18 +52,22 @@ export function Field({ label, error, ...rest }: TextInputProps & { label: strin
   );
 }
 
-/** One choice out of a few. */
-export function Choice<V extends string>({ options, value, onChange }: { options: { value: V; label: string; dot?: string }[]; value: V; onChange: (v: V) => void }) {
-  return (
-    <View accessibilityRole="radiogroup" className="flex-row flex-wrap gap-s2">
+/** One choice out of a few. `line`: tabs that stay on one line and slide sideways when they don't fit. */
+export function Choice<V extends string>({ options, value, onChange, line }: { line?: boolean; options: { value: V; label: string; dot?: string }[]; value: V; onChange: (v: V) => void }) {
+  const strip = useRef<ScrollView>(null), places = useRef(new Map<V, number>());
+  const show = (v: V) => { const x = places.current.get(v); if (x !== undefined) strip.current?.scrollTo({ x: Math.max(0, x - 80), animated: true }); };
+  useEffect(() => show(value), [value]);
+  const chips = (
+    <View accessibilityRole="radiogroup" className={`flex-row gap-s2 ${line ? "" : "flex-wrap"}`}>
       {options.map((o) => (
-        <Pressable key={o.value} accessibilityRole="radio" accessibilityState={{ checked: o.value === value }} onPress={() => onChange(o.value)} className={`min-h-[44px] flex-row items-center gap-s2 rounded-full border px-s4 ${o.value === value ? "border-primary bg-primary/15" : "border-borderStrong"}`}>
+        <Pressable key={o.value} onLayout={line ? (e) => { places.current.set(o.value, e.nativeEvent.layout.x); if (o.value === value) show(value); } : undefined} accessibilityRole="radio" accessibilityState={{ checked: o.value === value }} onPress={() => onChange(o.value)} className={`min-h-[44px] flex-row items-center gap-s2 rounded-full border px-s4 ${o.value === value ? "border-primary bg-primary/15" : "border-borderStrong"}`}>
           {o.dot ? <View className="h-3 w-3 rounded-full" style={{ backgroundColor: o.dot }} /> : null}
           <T font="semibold" className={`text-small ${o.value === value ? "text-text" : "text-text2"}`}>{o.label}</T>
         </Pressable>
       ))}
     </View>
   );
+  return line ? <ScrollView ref={strip} horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" className="-mx-s4 flex-grow-0" contentContainerClassName="px-s4">{chips}</ScrollView> : chips;
 }
 
 /** Loading, failed (with retry) or the content. */

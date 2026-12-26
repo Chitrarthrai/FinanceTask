@@ -56,7 +56,7 @@ export function MoneyScreen({ b, first }: { b: BudgetData; first?: { part?: Part
           <LeftToday b={b} />
           <T font="display" accessibilityRole="header" className="text-h2 text-text">Money</T>
         </View>
-        <Choice options={[{ value: "list", label: "Transactions" }, { value: "review", label: waiting ? `Review · ${waiting}` : "Review" }, { value: "categories", label: "Categories" }, { value: "insights", label: "Analytics" }]} value={part} onChange={setPart} />
+        <Choice line options={[{ value: "list", label: "Transactions" }, { value: "review", label: waiting ? `Review · ${waiting}` : "Review" }, { value: "categories", label: "Categories" }, { value: "insights", label: "Analytics" }]} value={part} onChange={setPart} />
         {part === "insights" && <Choice options={[{ value: "month", label: "Month" }, { value: "year", label: "Year" }]} value={yearly ? "year" : "month"} onChange={(v) => setYearly(v === "year")} />}
         {part !== "review" && !(part === "insights" && yearly) && <>
         <View className="flex-row items-center justify-between rounded-full border border-border bg-surface1/80">

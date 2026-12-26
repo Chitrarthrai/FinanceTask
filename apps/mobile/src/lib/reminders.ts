@@ -47,10 +47,12 @@ export async function allowReminders(): Promise<string | null> {
 
 /** While the app is open a reminder still comes up. */
 export const showWhileOpen = () => Notifications.setNotificationHandler({ handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }) });
+/** The library also reports a shared text or any other launch that carries data; only our own reminders count. */
+const ours = (r: Notifications.NotificationResponse | null) => Boolean(r?.notification.request.identifier?.startsWith("task-"));
 /** Someone tapped a reminder, also the one that started the app. */
 export function onReminderTap(run: () => void): () => void {
   const first = Notifications.getLastNotificationResponse();
-  if (first) { Notifications.clearLastNotificationResponse(); run(); }
-  const sub = Notifications.addNotificationResponseReceivedListener(() => { Notifications.clearLastNotificationResponse(); run(); });
+  if (ours(first)) { Notifications.clearLastNotificationResponse(); run(); }
+  const sub = Notifications.addNotificationResponseReceivedListener((r) => { if (!ours(r)) return; Notifications.clearLastNotificationResponse(); run(); });
   return () => sub.remove();
 }

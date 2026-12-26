@@ -8,15 +8,16 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
-    "splash": { "image": "./assets/splash-icon.png", "resizeMode": "contain", "backgroundColor": "#ffffff" },
+    "splash": { "image": "./assets/splash-icon.png", "resizeMode": "contain", "backgroundColor": "#F4EFE6" },
     "android": {
       "package": "com.financetask.app",
-      "adaptiveIcon": { "foregroundImage": "./assets/adaptive-icon.png", "backgroundColor": "#ffffff" },
+      "adaptiveIcon": { "foregroundImage": "./assets/adaptive-icon.png", "backgroundColor": "#F4EFE6" },
       "edgeToEdgeEnabled": true,
       "allowBackup": false,
+      "permissions": ["android.permission.SCHEDULE_EXACT_ALARM", "android.permission.USE_EXACT_ALARM"],
       "blockedPermissions": ["android.permission.SYSTEM_ALERT_WINDOW"],
       "intentFilters": [{ "action": "SEND", "category": ["DEFAULT"], "data": [{ "mimeType": "text/plain" }] }]
     },
-    "plugins": [["expo-image-picker", { "cameraPermission": "Used to photograph a receipt or your profile picture.", "microphonePermission": false }], ["expo-notifications", { "defaultChannel": "tasks" }], "expo-secure-store", "expo-local-authentication", "expo-system-ui", "./plugins/withAndroidRelease"]
+    "plugins": [["expo-image-picker", { "cameraPermission": "Used to photograph a receipt or your profile picture.", "microphonePermission": false }], ["expo-notifications", { "defaultChannel": "tasks", "icon": "./assets/notification-icon.png", "color": "#1F4E79" }], "expo-secure-store", "expo-local-authentication", "expo-system-ui", "./plugins/withAndroidRelease"]
   }
 }

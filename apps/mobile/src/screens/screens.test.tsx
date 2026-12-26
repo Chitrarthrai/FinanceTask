@@ -93,7 +93,7 @@ describe("Home", () => {
     await render(<MainScreen />);
     expect(screen.getByTestId("hero-remaining")).toHaveTextContent("₹416.36");
     expect(screen.getByText("Stop here and tomorrow rises to ₹878")).toBeTruthy();
-    expect(screen.getByText(/88% of ₹80, near limit/)).toBeTruthy();
+    expect(screen.getByText(/87% of ₹80, near limit/)).toBeTruthy();
   });
   it("shows the overspend", async () => {
     mockApi.useBudget = jest.fn(() => budget(settings, [spends[0], { ...spends[1], amount: 95636 }]));

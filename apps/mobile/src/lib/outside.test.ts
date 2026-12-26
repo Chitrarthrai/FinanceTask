@@ -1,11 +1,15 @@
 import type { BudgetData, Task, Transaction } from "@financetask/api";
 import { budgetOn, planTimeline, type BudgetVersion } from "@financetask/core";
-import { plan, planReminders } from "./reminders";
+import { onReminderTap, plan, planReminders } from "./reminders";
 import { widgetData } from "./widgets";
 
 jest.mock("expo-file-system", () => jest.requireActual("./files.mock"));
 const mockPlanned: string[] = [];
+let mockLast: unknown = null;
 jest.mock("expo-notifications", () => ({
+  getLastNotificationResponse: () => mockLast,
+  clearLastNotificationResponse: () => { mockLast = null; },
+  addNotificationResponseReceivedListener: () => ({ remove: () => undefined }),
   SchedulableTriggerInputTypes: { DATE: "date" },
   cancelAllScheduledNotificationsAsync: async () => { await Promise.resolve(); mockPlanned.length = 0; },
   scheduleNotificationAsync: async (n: { identifier: string }) => { await Promise.resolve(); mockPlanned.push(n.identifier); },
@@ -32,6 +36,14 @@ describe("planning reminders", () => {
     await Promise.all([planReminders(a), planReminders(b)]);
     expect(mockPlanned).toEqual(["task-b"]);
   });
+});
+
+it("opens the tasks for our own reminder only, not for a shared text the library also reports", () => {
+  const run = jest.fn(), tapped = (identifier: string | null) => ({ notification: { request: { identifier } } });
+  mockLast = tapped(null); onReminderTap(run)();
+  expect(run).not.toHaveBeenCalled();
+  mockLast = tapped("task-a"); onReminderTap(run)();
+  expect(run).toHaveBeenCalledTimes(1);
 });
 
 describe("what the widgets show", () => {

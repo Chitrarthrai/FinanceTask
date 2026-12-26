@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { kindOn, pocketSpendByCategory, toSpendEntry, useBudget, useCategories, useCompleteTask, useOpenTasks, useProfile, useTransactions, type BudgetData } from "@financetask/api";
-import { budgetOn, dayTitle, daysInMonth, formatMoney, nth, weekdayDate, dueLabel, errorText, formatMoneyShort, greeting, heroView, longDate, monthName, settingsOn, shortDate, waitingBudget, type HeroState, type LocalDate } from "@financetask/core";
+import { budgetOn, dayTitle, daysInMonth, formatMoney, nth, weekdayDate, dueLabel, errorText, formatMoneyShort, greeting, heroView, longDate, monthName, percentOf, settingsOn, shortDate, waitingBudget, type HeroState, type LocalDate } from "@financetask/core";
 import { Pressable, ScrollView, View } from "react-native";
 import { finishWaiting, isWaiting } from "../lib/offline";
 import { setPrivacy, usePrivacy } from "../lib/prefs";
@@ -181,7 +181,7 @@ function Spending({ b }: { b: BudgetData }) {
               <View key={r.id ?? "none"} accessible className="gap-s1">
                 <View className="flex-row justify-between"><T className="text-small text-text">{r.name}</T><T font="number" className="text-small text-text">{formatMoneyShort(r.amount, b.currency)}</T></View>
                 <View className="h-2 overflow-hidden rounded-full bg-border"><View className="h-2 rounded-full" style={{ width: `${(r.amount / rows[0].amount) * 100}%`, backgroundColor: color(r.color) }} /></View>
-                {r.limit !== null && r.limit > 0 && r.amount / r.limit >= 0.85 && <T className="text-caption text-warning">{`${Math.round((r.amount / r.limit) * 100)}% of ${formatMoneyShort(r.limit, b.currency)}, ${r.amount > r.limit ? "over limit" : "near limit"}`}</T>}
+                {r.limit !== null && r.limit > 0 && r.amount / r.limit >= 0.85 && <T className="text-caption text-warning">{`${percentOf(r.amount, r.limit)}% of ${formatMoneyShort(r.limit, b.currency)}, ${r.amount > r.limit ? "over limit" : "near limit"}`}</T>}
               </View>
             ));
           }}

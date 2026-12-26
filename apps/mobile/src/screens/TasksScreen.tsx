@@ -69,7 +69,7 @@ export function TasksScreen({ b, first }: { b: BudgetData; first?: { part?: Part
           <T font="display" accessibilityRole="header" className="text-h2 text-text">{part === "notes" ? "Notes" : "Tasks"}</T>
           {part !== "notes" && <Button label="+ New task" onPress={() => add()} />}
         </View>
-        <Choice options={[{ value: "list", label: "List" }, { value: "board", label: "Board" }, { value: "calendar", label: "Calendar" }, { value: "notes", label: "Notes" }]} value={part} onChange={setPart} />
+        <Choice line options={[{ value: "list", label: "List" }, { value: "board", label: "Board" }, { value: "calendar", label: "Calendar" }, { value: "notes", label: "Notes" }]} value={part} onChange={setPart} />
         {error && <T accessibilityRole="alert" className="text-small text-danger">{error}</T>}
         {part === "notes" ? <NotesPart zone={b.timezone} today={b.today} onUndo={undo.offer} startNew={first?.newNote} /> : part === "calendar" ? <TaskCalendar zone={b.timezone} today={b.today} row={row} onAdd={(date) => add({ date })} /> : <Loaded query={tasks} what="your tasks">
           {(all) => {
@@ -77,9 +77,9 @@ export function TasksScreen({ b, first }: { b: BudgetData; first?: { part?: Part
               const inColumn = all.filter((t) => t.status === column);
               return (
                 <>
-                  <Choice options={COLUMNS.map(([value, name]) => ({ value, label: `${name} · ${all.filter((t) => t.status === value).length}` }))} value={column} onChange={setColumn} />
+                  <Choice line options={COLUMNS.map(([value, name]) => ({ value, label: `${name} · ${all.filter((t) => t.status === value).length}` }))} value={column} onChange={setColumn} />
                   <Card className="py-s3">
-                    {inColumn.length === 0 ? <T className="text-small text-text2">Nothing here.</T> : inColumn.map(row)}
+                    {inColumn.length === 0 ? <T className="text-small text-text2">Nothing here.</T> : <View className="overflow-hidden"><View className="-mt-px">{inColumn.map(row)}</View></View>}
                     {(column === "done" || column === "not_done") && <T className="pt-s2 text-caption text-text2">Only the last 30 days are listed.</T>}
                   </Card>
                   <T className="text-caption text-text2">Open a task to move it to another column.</T>

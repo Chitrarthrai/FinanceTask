@@ -640,6 +640,7 @@ describe("function privileges", () => {
     expect(await callable("authenticated")).toEqual(["delete_category", "delete_own_account", "get_month_summary"]);
     expect(await callable("service_role")).toEqual([
       "claim_ai_request",
+      "claim_pushes",
       "process_recurring_rules",
       "purge_soft_deleted",
       "reset_demo_accounts",

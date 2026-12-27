@@ -12,6 +12,7 @@ import { accountGone } from "./lib/accountGone";
 import { useOnline } from "./lib/useOnline";
 import { KeptProvider } from "./lib/kept";
 import { loadOthers, loadPage, page } from "./lib/page";
+import { stopPush } from "./lib/push";
 import { RemindersProvider } from "./lib/reminders";
 import { RowDraftsProvider } from "./lib/rowDrafts";
 import { Landing } from "./routes/Landing";
@@ -54,8 +55,10 @@ export function App() {
   opened.current = kept;
   useEffect(() => { if (session.status === "signedIn") { leaveForAccount(false); been.current = true; } }, [session.status]);
   useEffect(() => (session.status === "signedIn" ? loadOthers() : undefined), [session.status]);
+  const out = session.status === "signedOut" && !kept;
+  useEffect(() => { if (out) void stopPush(); }, [out]);
   if (session.status === "loading" && !kept) return <LoadingRows what="FinanceTask" className="mx-auto max-w-[760px] p-6" />;
-  if (session.status === "signedOut" && !kept) {
+  if (out) {
     const ended = been.current && !signedOutOnPurpose();
     // A link from an email that no longer works comes back with the reason after the #.
     if (/(^#|&)error(_code)?=/.test(hash)) return <Navigate to={`/login?link=${pathname === "/reset-password" ? "reset" : "confirm"}`} replace />;

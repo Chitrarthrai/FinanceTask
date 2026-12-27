@@ -470,6 +470,7 @@ describe("account deletion", () => {
     await db.query("insert into public.notifications (user_id, kind, dedupe_key) values ($1, 'budget', 'k')", [A]);
     await db.query("insert into public.ai_usage (user_id, day, count) values ($1, '2026-12-21', 1)", [A]);
     await db.query("insert into public.month_notes (user_id, month, body) values ($1, '2026-12-01', 'x')", [A]);
+    await db.query("insert into public.push_sent (user_id, key) values ($1, 'k')", [A]);
     await db.query("insert into public.payee_names (user_id, upi_id, name) values ($1, 'x@upi', 'X')", [A]);
 
     const tables = (
@@ -488,6 +489,7 @@ describe("account deletion", () => {
       "notifications",
       "payee_names",
       "profiles",
+      "push_sent",
       "push_tokens",
       "recurring_rules",
       "tasks",

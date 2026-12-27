@@ -383,6 +383,8 @@ export type Database = {
       }
       push_tokens: {
         Row: {
+          auth: string | null
+          p256dh: string | null
           platform: string
           token: string
           updated_at: string
@@ -390,12 +392,16 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          auth?: string | null
+          p256dh?: string | null
           platform: string
           token: string
           updated_at?: string
           user_id: string
         }
         Update: {
+          auth?: string | null
+          p256dh?: string | null
           platform?: string
           token?: string
           updated_at?: string

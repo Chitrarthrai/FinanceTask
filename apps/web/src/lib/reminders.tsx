@@ -1,9 +1,10 @@
-import { statusOf, useAlerts, useProfile, useReadAlerts, useTasks, useUpdateTask, type LimitAlert, type Task } from "@financetask/api";
+import { statusOf, useAlerts, useApiClient, useProfile, useReadAlerts, useTasks, useUpdateTask, type LimitAlert, type Task } from "@financetask/api";
 import { addDays, clock, dueText, errorText, formatMoneyShort, fromLocalDateTime, isQuiet, monthName, MORNING, remindersDue, toLocalDate, weekdayDate, type CurrencyCode, type Reminder } from "@financetask/core";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { ReminderCard } from "../ui/ReminderCard";
 import { notice } from "./notices";
+import { startPush } from "./push";
 import { useTaskEdits } from "./taskEdits";
 import { useUndo } from "./undo";
 
@@ -34,6 +35,8 @@ export function RemindersProvider({ children }: { children: ReactNode }) {
   const { shown } = useTaskEdits();
   const { mutateAsync: update, isPending } = useUpdateTask();
   const { mutate: readAlerts } = useReadAlerts();
+  const client = useApiClient(), own = me !== undefined && !me.isDemo;
+  useEffect(() => { if (own) void startPush(client); }, [own, client]);
   const undo = useUndo();
   const navigate = useNavigate();
   const [now, setNow] = useState(() => new Date());

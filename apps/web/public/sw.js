@@ -37,8 +37,13 @@ self.addEventListener("fetch", (e) => {
     })));
   }
 });
-// A reminder's message brings the open page forward.
+// From the server, for when no page is open. A page in view shows its own card.
+self.addEventListener("push", (e) => {
+  const m = e.data.json();
+  e.waitUntil(self.clients.matchAll({ type: "window" }).then((open) => (!m.always && open.some((c) => c.visibilityState === "visible") ? undefined : self.registration.showNotification(m.title, { body: m.body, tag: m.tag, icon: "/favicon.svg", data: { to: m.to } }))));
+});
+// A reminder's message brings the open page forward, or opens one.
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
-  e.waitUntil(self.clients.matchAll({ type: "window" }).then((open) => (open[0] ? open[0].focus() : self.clients.openWindow("/"))));
+  e.waitUntil(self.clients.matchAll({ type: "window" }).then((open) => (open[0] ? open[0].focus() : self.clients.openWindow(e.notification.data?.to ?? "/"))));
 });

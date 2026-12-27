@@ -7,7 +7,7 @@ import { Bell } from "../ui/Bell";
 import { RemindersProvider } from "./reminders";
 
 const api = vi.hoisted(() => ({ useProfile: vi.fn(), useTasks: vi.fn(), useAlerts: vi.fn(), useReadAlerts: vi.fn(), useUpdateTask: vi.fn(), statusOf: () => ({ status: "todo" }) }));
-vi.mock("@financetask/api", async (load) => ({ ...(await load<object>()), ...api }));
+vi.mock("@financetask/api", async (load) => ({ ...(await load<object>()), useApiClient: () => ({}), ...api }));
 const task = (over: Partial<Task> = {}): Task => ({ id: "t", title: "Pay power bill", status: "todo", priority: "high", dueAt: "2026-12-21T12:30:00Z", description: null, remindMinutesBefore: 10, repeat: "none", categoryId: null, tags: [], notDoneReason: null, completedAt: null, createdAt: "", updatedAt: "", ...over } as Task);
 const alert = (over: Partial<LimitAlert> = {}): LimitAlert => ({ id: "l", at: "2026-12-21T10:00:00Z", read: false, categoryId: "c", name: "Food", limit: 600000, spent: 612000, level: 100, month: "2026-12", ...over });
 const At = () => <output data-testid="at">{useLocation().pathname}</output>;

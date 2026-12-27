@@ -120,14 +120,14 @@ export function Shell({ kicker, title, actions, home, back, onAdd, onNew, childr
           <span className="tip glass-overlay text-text" aria-hidden="true">New expense · N</span>
         </button>
         {RAIL.map((l) => (
-          <NavLink key={l.to} to={l.to} end={l.to === "/"} className={({ isActive }) => `rail relative grid size-11 place-items-center rounded-[14px] ${isActive ? "bg-(--pill) text-text" : "text-text2"}`}>
+          <NavLink key={l.to} to={l.to} end={l.to === "/"} className={({ isActive }) => `rail relative grid size-11 flex-none place-items-center rounded-[14px] ${l.to === "/settings" ? "mt-auto" : ""} ${isActive ? "bg-(--pill) text-text" : "text-text2 hover:text-text"}`}>
             <Icon name={l.icon} />
             {l.to === "/review" && <span className="absolute -right-0.5 -top-0.5"><Badge /></span>}
             <span className="sr-only">{l.label}</span>
             <span className="tip glass-overlay" aria-hidden="true">{l.label}</span>
           </NavLink>
         ))}
-        {aiOn() && <button type="button" onClick={() => ask()} className="rail relative grid size-11 cursor-pointer place-items-center rounded-[14px] text-text2"><Icon name="ai" /><span className="sr-only">Assistant</span><span className="tip glass-overlay" aria-hidden="true">Assistant</span></button>}
+        {aiOn() && <button type="button" onClick={() => ask()} className="rail relative grid size-11 flex-none cursor-pointer place-items-center rounded-[14px] text-text2 hover:text-text"><Icon name="ai" /><span className="sr-only">Assistant</span><span className="tip glass-overlay" aria-hidden="true">Assistant</span></button>}
       </nav>
 
       <main id="main" className="flex flex-col gap-5 px-4 pb-32 pt-6 md:px-6 lg:pb-10 lg:pl-28 lg:pr-8">

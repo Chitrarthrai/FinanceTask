@@ -1,11 +1,12 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { kindOn, pocketSpendByCategory, toSpendEntry, useBudget, useCategories, useCompleteTask, useOpenTasks, useProfile, useTransactions, type BudgetData } from "@financetask/api";
 import { budgetOn, dayTitle, daysInMonth, formatMoney, nth, weekdayDate, dueLabel, errorText, formatMoneyShort, greeting, heroView, longDate, monthName, percentOf, settingsOn, shortDate, waitingBudget, type HeroState, type LocalDate } from "@financetask/core";
-import { Pressable, ScrollView, View } from "react-native";
+import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import { finishWaiting, isWaiting } from "../lib/offline";
-import { setPrivacy, usePrivacy } from "../lib/prefs";
+import { setHero, setPrivacy, useHero, usePrivacy } from "../lib/prefs";
 import { Bead } from "../ui/Bead";
-import { Button, Card, IconButton, Loaded, T } from "../ui/kit";
+import { Button, Card, Choice, IconButton, Loaded, T } from "../ui/kit";
+import { MilkyWay } from "../ui/MilkyWay";
 import { Orb } from "../ui/Orb";
 import { Rolling } from "../ui/Rolling";
 import { useCategoryColor } from "../ui/theme";
@@ -14,7 +15,7 @@ import { TransactionRow } from "../ui/TransactionRow";
 
 const TIP: Record<HeroState, string> = { normal: "text-success", warm: "text-success", over: "text-danger", exhausted: "text-warning", setup: "text-text2" };
 
-interface Go { onSeeAll: () => void; onTasks: () => void; onSetup: () => void; onAdd: () => void; onSearch: () => void; /** Only when the AI is switched on. */ onAsk?: () => void }
+interface Go { onSeeAll: () => void; onCategory: (id: string | null) => void; onTasks: () => void; onSetup: () => void; onAdd: () => void; onSearch: () => void; /** Only when the AI is switched on. */ onAsk?: () => void }
 
 export function HomeScreen(go: Go) {
   const budget = useBudget();
@@ -40,7 +41,7 @@ export function HomeScreen(go: Go) {
   );
 }
 
-function Modules({ b, onSeeAll, onTasks, onSetup, onAdd }: Go & { b: BudgetData }) {
+function Modules({ b, onSeeAll, onCategory, onTasks, onSetup, onAdd }: Go & { b: BudgetData }) {
   const [day, setDay] = useState<LocalDate>(b.today);
   const asOf = day === b.today ? b : budgetOn(b.plan, b.spends, day);
   const hero = heroView(asOf, b.currency);
@@ -72,7 +73,7 @@ function Modules({ b, onSeeAll, onTasks, onSetup, onAdd }: Go & { b: BudgetData 
   return (
     <>
       <View className="items-center gap-s2 pb-s2">
-        <Orb state={hero.state} fill={hero.fill} />
+        <Visual b={b} state={hero.state} fill={hero.fill} onCategory={onCategory} />
         <T font="medium" className="text-text2">{hero.label}</T>
         <Rolling value={hero.amount}><T testID="hero-remaining" accessibilityLiveRegion="polite" adjustsFontSizeToFit numberOfLines={1} font={hero.state === "normal" ? "number" : "numberLight"} className={hero.state === "over" ? "text-danger" : "text-text"} style={{ fontSize: 48, lineHeight: 58 }}>{hero.amount}</T></Rolling>
         <T className="text-center text-small text-text2">{hero.detail}</T>
@@ -90,6 +91,25 @@ function Modules({ b, onSeeAll, onTasks, onSetup, onAdd }: Go & { b: BudgetData 
       <Recent b={b} onSeeAll={onSeeAll} />
     </>
   );
+}
+
+/** The orb or the Milky Way, with the switch between them. */
+function Visual({ b, state, fill, onCategory }: { b: BudgetData; state: HeroState; fill: number; onCategory: Go["onCategory"] }) {
+  const shown = useHero();
+  return (
+    <View className="w-full items-center gap-s3">
+      <Choice options={[{ value: "orb", label: "Orb" }, { value: "galaxy", label: "Milky Way" }]} value={shown} onChange={setHero} />
+      {shown === "orb" ? <Orb state={state} fill={fill} /> : <Galaxy b={b} state={state} fill={fill} onCategory={onCategory} />}
+    </View>
+  );
+}
+function Galaxy({ b, state, fill, onCategory }: { b: BudgetData; state: HeroState; fill: number; onCategory: Go["onCategory"] }) {
+  const { width } = useWindowDimensions();
+  const query = useMonth(b);
+  const list = query.data?.list, cats = query.data?.cats;
+  const rows = useMemo(() => (list && cats ? pocketSpendByCategory(list, cats, b.today) : []), [list, cats, b.today]);
+  const colors = useMemo(() => new Map(cats?.map((c) => [c.id, c.color])), [cats]);
+  return <Loaded query={query} what="the Milky Way">{({ list: all }) => <MilkyWay rows={rows} transactions={all} colors={colors} state={state} fill={fill} dayOfMonth={Number(b.today.slice(8))} currency={b.currency} width={Math.min(width - 32, 400)} onCategory={onCategory} />}</Loaded>;
 }
 
 /** Before there is a budget: an empty orb and what can be done first. */

@@ -95,6 +95,21 @@ describe("Home", () => {
     expect(screen.getByText("Stop here and tomorrow rises to ₹878")).toBeTruthy();
     expect(screen.getByText(/87% of ₹80, near limit/)).toBeTruthy();
   });
+  it("shows the month as a Milky Way: a planet opens its numbers and leads to its transactions", async () => {
+    await render(<MainScreen />);
+    expect(screen.queryByTestId("milky-way")).toBeNull();
+    await fireEvent.press(screen.getByText("Milky Way"));
+    expect(screen.getByTestId("milky-way")).toBeTruthy();
+    await fireEvent(screen.getByLabelText("Food, ₹70, 87% of ₹80 · near limit, on 1 day"), "accessibilityAction", { nativeEvent: { actionName: "activate" } });
+    expect(screen.getByText("87% of ₹80 · near limit")).toBeTruthy();
+    await fireEvent.press(screen.getByText("See Food transactions"));
+    expect(screen.queryByTestId("milky-way")).toBeNull();
+    expect(screen.getByText("Chai")).toBeTruthy();
+    await fireEvent.press(screen.getByText("Home"));
+    expect(screen.getByTestId("milky-way")).toBeTruthy(); // the choice stays
+    await fireEvent.press(screen.getByText("Orb"));
+    expect(screen.queryByTestId("milky-way")).toBeNull();
+  });
   it("shows the overspend", async () => {
     mockApi.useBudget = jest.fn(() => budget(settings, [spends[0], { ...spends[1], amount: 95636 }]));
     await render(<MainScreen />);

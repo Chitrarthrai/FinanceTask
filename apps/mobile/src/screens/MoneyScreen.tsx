@@ -20,7 +20,7 @@ const SOURCES = { manual: "Added by hand", shared_sms: "Shared SMS", recurring: 
 
 type Part = "list" | "review" | "categories" | "insights";
 /** `first`: where the + button or a search sent you. */
-export function MoneyScreen({ b, first }: { b: BudgetData; first?: { part?: Part; open?: Transaction; shared?: string } }) {
+export function MoneyScreen({ b, first }: { b: BudgetData; first?: { part?: Part; open?: Transaction; shared?: string; /** "none" is what has no category. */ category?: string } }) {
   const thisMonth = b.today.slice(0, 7);
   const [month, setMonth] = useState(first?.open?.localDate.slice(0, 7) ?? thisMonth);
   const list = useTransactions(month);
@@ -33,7 +33,7 @@ export function MoneyScreen({ b, first }: { b: BudgetData; first?: { part?: Part
   const [type, setType] = useState<"all" | Transaction["type"]>("all");
   const [part, setPart] = useState<Part>(first?.part ?? "list");
   const [more, setMore] = useState(false);
-  const [category, setCategory] = useState("");
+  const [category, setCategory] = useState(first?.category ?? "");
   const [source, setSource] = useState<"" | Transaction["source"]>("");
   const narrowed = Number(category !== "") + Number(source !== "");
   const waiting = useWaiting().data?.length ?? 0;

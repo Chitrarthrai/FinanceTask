@@ -83,7 +83,7 @@ function Choice<T extends string>({ name, legend, options, labels, value, onChan
   return (
     <fieldset>
       <legend className="mb-1.5 text-[13px] font-medium text-text2">{legend}</legend>
-      <div className="seg glass" style={{ borderRadius: 999 }}>
+      <div className="seg glass w-full max-w-[460px]" style={{ borderRadius: 999 }}>
         {options.map((o) => <label key={o}><input type="radio" name={name} className="sr-only" checked={value === o} disabled={disabled} onChange={() => onChange(o)} />{labels[o]}</label>)}
       </div>
       <p className="mt-1.5 text-caption text-text2">{hint}</p>

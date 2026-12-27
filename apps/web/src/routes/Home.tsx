@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { type CSSProperties, useMemo, useRef, useState } from "react";
 import { lineCategory, pocketSpendByCategory, statusOf, useBudget, useCategories, useOpenTasks, useProfile, useRepeats, useTransactions, useUpdateTask, type BudgetData, type Task, type Transaction } from "@financetask/api";
 import { addDays, addMonthsClamped, billsAhead, budgetOn, dayTitle, daysInMonth, dueLabel, errorText, formatMoney, formatMoneyShort, greeting, heroView, longDate, monthName, monthTitle, nth, percentOf, ranOutOn, settingsOn, shortDate, waitingBudget, weekdayDate, type HeroState, type LocalDate } from "@financetask/core";
 import { useQueryClient } from "@tanstack/react-query";
@@ -153,17 +153,17 @@ function Today({ b }: { b: BudgetData }) {
   const waiting = waitingBudget(b.plan, b.spends, b.today);
   const ranOut = hero.state === "exhausted" && b.overCommittedBy === 0 ? ranOutOn(b.plan, b.spends, b.today) : null;
   return (
-    <section aria-label="Today" className="glass-raised col-span-2 flex overflow-x-clip flex-wrap items-center justify-center gap-x-7 gap-y-5 p-7 md:max-lg:col-span-1 md:max-lg:row-span-3 md:max-lg:p-5 lg:col-span-12 xl:col-span-6 xl:row-span-2">
+    <section aria-label="Today" className="glass-raised col-span-2 flex overflow-x-clip flex-wrap items-center justify-center gap-x-7 gap-y-5 p-7 lg:flex-nowrap md:max-lg:col-span-1 md:max-lg:row-span-3 md:max-lg:p-5 lg:col-span-12 xl:col-span-6 xl:row-span-2">
       <Visual b={b} state={hero.state} fill={hero.fill} />
-      <div className="flex min-w-60 flex-1 flex-col items-center gap-2 text-center lg:items-start lg:text-left">
+      <div className="@container flex min-w-60 flex-1 flex-col items-center gap-2 text-center lg:items-start lg:text-left">
         <p className="text-[15px] font-medium text-text2">{hero.label}</p>
-        <p className="num amt text-[clamp(40px,4.4vw,60px)] leading-tight tracking-tight" style={{ fontWeight: WEIGHT[hero.state], color: hero.state === "over" ? "var(--color-danger)" : undefined }} aria-live="polite">
+        <p className="num amt whitespace-nowrap text-[clamp(40px,4.4vw,60px)] leading-tight tracking-tight lg:text-[length:var(--fit)]" style={{ "--fit": `clamp(30px, ${(165 / hero.amount.length).toFixed(1)}cqw, 60px)`, fontWeight: WEIGHT[hero.state], color: hero.state === "over" ? "var(--color-danger)" : undefined } as CSSProperties} aria-live="polite">
           <Rolling text={hero.amount} testId="hero-remaining" />
         </p>
         {ranOut ? <RanOut b={b} on={ranOut} soon={(waiting ?? 0) > 0} /> : <p className="amt text-small text-text2">{hero.detail}</p>}
         {waiting !== null && <p className="glass amt mt-1 px-3 py-2 text-caption font-semibold text-text2" style={{ borderRadius: 16 }}>Your new budget starts tomorrow: {short(waiting)} a day{waiting === 0 && <>. {whyNothing(b)} <Link className="link text-caption!" to="/settings/budget">See your budget</Link></>}</p>}
         {!ranOut && hero.tip && (waiting === null || hero.state === "exhausted") && <p className={`glass amt mt-1 px-3 py-2 text-caption font-semibold ${TIP_TONE[hero.state]}`} style={{ borderRadius: 16 }}>{hero.state === "normal" || hero.state === "warm" ? `↗ ${hero.tip}` : hero.tip}</p>}
-        <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-3 text-left max-lg:grid max-lg:w-full max-lg:grid-cols-[auto_minmax(0,1fr)_auto] max-lg:items-end max-lg:gap-x-4">
+        <dl className="mt-3 grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-end gap-x-4 text-left lg:w-auto lg:grid-cols-[auto_minmax(0,auto)_auto] lg:gap-x-5">
           {[
             ["Days left", String(b.daysRemaining)],
             ["Pocket left · start of today", short(Math.max(0, b.poolRemaining + b.spentToday))],
@@ -180,25 +180,25 @@ function Today({ b }: { b: BudgetData }) {
 /** The orb or the Milky Way, with the switch between them. */
 function Visual({ b, state, fill }: { b: BudgetData; state: HeroState; fill: number }) {
   const [{ hero }, setPrefs] = usePrefs();
-  const wide = useWide();
   const month = b.today.slice(0, 7);
   const transactions = useTransactions(month);
   const categories = useCategories();
   const rows = useMemo(() => (transactions.data && categories.data ? pocketSpendByCategory(transactions.data, categories.data, b.today) : []), [transactions.data, categories.data, b.today]);
   const colors = useMemo(() => new Map(categories.data?.map((c) => [c.id, c.color])), [categories.data]);
   const shown = hero === "alternate" ? (Math.floor(Date.parse(b.today) / 86_400_000) % 2 ? "galaxy" : "orb") : hero;
+  // Both views stand on a stage of one size, so switching moves nothing else on the page.
   return (
-    <div className={`relative flex flex-col items-center gap-2.5 ${shown === "galaxy" ? "w-full" : ""}`}>
+    <div className="relative flex w-full flex-none flex-col items-center gap-4 lg:w-[300px] lg:min-w-60 lg:shrink">
       <fieldset className="seg glass w-[200px]" style={{ borderRadius: 999 }}>
         <legend className="sr-only">Hero view</legend>
         {([["orb", "Orb"], ["galaxy", "Milky Way"]] as const).map(([v, l]) => (
           <label key={v} className="min-h-8! px-1! text-caption!"><input type="radio" name="hero" className="sr-only" checked={shown === v} onChange={() => transition("fade", () => setPrefs({ hero: v }))} />{l}</label>
         ))}
       </fieldset>
-      {shown === "orb" ? <Orb state={state} fill={fill} size={wide ? 240 : 220} /> : (transactions.isError && !transactions.data) || (categories.isError && !categories.data) ? (
+      {shown === "orb" ? <div className="grid h-[250px] place-items-center"><Orb state={state} fill={fill} size={220} /></div> : (transactions.isError && !transactions.data) || (categories.isError && !categories.data) ? (
         <p role="alert" className="py-10 text-center text-[13px] text-text2">Couldn't load the month, so the Milky Way is empty. Your allowance below is right.</p>
-      ) : !transactions.data || !categories.data ? <div role="status" className="grid h-[260px] place-items-center"><span className="sr-only">Loading the Milky Way</span><span className="skeleton size-40 rounded-full!" /></div> : (
-        <MilkyWay rows={rows} transactions={transactions.data} colors={colors} state={state} fill={fill} dayOfMonth={Number(b.today.slice(8))} currency={b.currency} width={wide ? 320 : 300} height={wide ? 260 : 250} />
+      ) : !transactions.data || !categories.data ? <div role="status" className="grid h-[250px] place-items-center"><span className="sr-only">Loading the Milky Way</span><span className="skeleton size-40 rounded-full!" /></div> : (
+        <MilkyWay rows={rows} transactions={transactions.data} colors={colors} state={state} fill={fill} dayOfMonth={Number(b.today.slice(8))} currency={b.currency} width={300} height={250} />
       )}
     </div>
   );

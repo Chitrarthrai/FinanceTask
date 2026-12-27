@@ -37,7 +37,7 @@ function TestPush() {
   return (
     <>
       <button type="button" className="btn min-h-11!" disabled={said === "busy"} onClick={send}>Send a test notification</button>
-      <p role="status" className="text-caption text-text2">{said === "sent" ? "On its way. Close this tab now, but keep the browser running: it comes in about 10 seconds." : said === "failed" ? "The test couldn't be sent. This browser may block messages from closed pages, or there is no connection." : ""}</p>
+      <p role="status" className="text-caption text-text2">{said === "busy" ? "Setting up this browser. The first time can take half a minute." : said === "sent" ? "On its way. Close this tab now, but keep the browser running: it comes in about 10 seconds." : said === "failed" ? "The test couldn't be sent. This browser may block messages from closed pages, or there is no connection." : ""}</p>
     </>
   );
 }

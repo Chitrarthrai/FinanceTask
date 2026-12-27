@@ -76,7 +76,7 @@ export function BudgetSection({ b, form, change, state, onSave, onDiscard, onDon
             <span className="truncate">Savings{form.mode === "percent" && next && <> · <span className="amt">{money(savings(next))}</span></>}</span>
             <span className="field flex items-center gap-1 pr-1!">
               <input className={`num w-full min-w-0 bg-transparent font-medium outline-none ${form.mode === "amount" ? "amt" : ""}`} aria-label="Savings" inputMode="decimal" autoComplete="off" placeholder="0" value={form.savings} onChange={(e) => change({ savings: e.target.value })} />
-              <select className="h-11 flex-none cursor-pointer rounded-xl bg-transparent text-small" aria-label="Savings unit" value={form.mode} onChange={(e) => setMode(e.target.value as Form["mode"])}><option value="percent">%</option><option value="amount">{sign}</option></select>
+              <select className="h-11 flex-none cursor-pointer rounded-xl border-0 bg-transparent px-2 text-small" aria-label="Savings unit" value={form.mode} onChange={(e) => setMode(e.target.value as Form["mode"])}><option value="percent">%</option><option value="amount">{sign}</option></select>
             </span>
             {changes.savings && <Was>{saved.savings.mode === "percent" ? `${saved.savings.value}%` : money(saved.savings.value)}</Was>}
           </div>

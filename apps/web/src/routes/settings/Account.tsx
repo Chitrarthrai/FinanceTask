@@ -1,9 +1,10 @@
 import { useRef, useState, type FormEvent } from "react";
 import { changePassword, signOut, signOutEverywhere, useApiClient, useSaveProfile, type Profile, type ExportTable } from "@financetask/api";
-import { errorText } from "@financetask/core";
+import { errorText, EVERYTHING } from "@financetask/core";
 import { Link } from "react-router-dom";
-import { EVERYTHING, exportFiles } from "../../lib/exporting";
+import { exportFiles } from "../../lib/exporting";
 import { deviceName } from "../../lib/device";
+import { startPush } from "../../lib/push";
 import { useLeaveWarning } from "../../lib/useLeaveWarning";
 import { goodPassword, PASSWORD_HINT } from "@financetask/core";
 import { Icon } from "../../ui/Icon";
@@ -78,7 +79,7 @@ export function PasswordSection({ p }: { p: Profile }) {
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (!goodPassword(next, p.email)) return setError(`${PASSWORD_HINT}.`);
-    void run("password", async () => { await changePassword(client, current, next); setCurrent(""); setNext(""); }, "Couldn't change the password");
+    void run("password", async () => { await changePassword(client, current, next); void startPush(client); setCurrent(""); setNext(""); }, "Couldn't change the password");
   };
   return (
     <>
@@ -125,13 +126,13 @@ export function DevicesSection({ demo }: { demo: boolean }) {
   );
 }
 
-const EXPORTS: { name: string; tables: ExportTable[] }[] = [{ name: "All transactions · CSV", tables: ["transactions"] }, { name: "Everything · CSV files", tables: EVERYTHING }];
+const EXPORTS: { name: string; tables: readonly ExportTable[] }[] = [{ name: "All transactions · CSV", tables: ["transactions"] }, { name: "Everything · CSV files", tables: EVERYTHING }];
 
 export function DataSection({ demo, timeZone }: { demo: boolean; timeZone: string }) {
   const client = useApiClient();
   const { at, error, run } = useAction();
   const [result, setResult] = useState<string | null>(null);
-  const save = (name: string, tables: ExportTable[]) => {
+  const save = (name: string, tables: readonly ExportTable[]) => {
     setResult(null);
     void run(name, async () => {
       const files = await exportFiles(client, tables, timeZone);

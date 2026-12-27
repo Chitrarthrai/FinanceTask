@@ -1,5 +1,5 @@
-import { exportRows, type ApiClient, type ExportTable } from "@financetask/api";
-import { csvFiles } from "@financetask/core";
+import { exportRows, type ApiClient } from "@financetask/api";
+import { csvFiles, EVERYTHING } from "@financetask/core";
 import { Directory, File, Paths } from "expo-file-system";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
@@ -17,14 +17,16 @@ async function send(name: string, mimeType: string, fill: (to: File) => void | P
 export const shareCsv = (name: string, text: string) => send(`${name}.csv`, "text/csv", (f) => { f.create(); f.write(`\ufeff${text}`); });
 export const sharePdf = (name: string, html: string) => send(`${name}.pdf`, "application/pdf", async (f) => { new File((await Print.printToFileAsync({ html })).uri).move(f); });
 
-const EVERYTHING: ExportTable[] = ["transactions", "tasks", "notes", "categories", "recurring_rules", "budget_versions", "month_notes", "payee_names"];
 /** One CSV file for each kind, into a folder the person picks. Everything is read first. Says how many; null when no folder was picked. */
 export async function exportEverything(client: ApiClient, zone: string): Promise<number | null> {
   const [names, ...rows] = await Promise.all([exportRows(client, "categories"), ...EVERYTHING.map((t) => exportRows(client, t))]);
   const files = csvFiles(EVERYTHING.map((t, i) => [t, rows[i]]), names, zone);
   if (files.length === 0) return 0;
   let folder: Awaited<ReturnType<typeof Directory.pickDirectoryAsync>>;
-  try { folder = await Directory.pickDirectoryAsync(); } catch { return null; }
+  try { folder = await Directory.pickDirectoryAsync(); } catch (e) {
+    if (/cancel/i.test(String(e))) return null;
+    throw e;
+  }
   for (const f of files) folder.createFile(`financetask-${f.name}.csv`, "text/csv").write(`\ufeff${f.text}`);
   return files.length;
 }

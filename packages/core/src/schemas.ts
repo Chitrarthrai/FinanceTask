@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { isLocalDate } from "./dates";
 
 /** Integer minor units (paise). */
 const minor = z.number().int();
@@ -91,6 +90,3 @@ export const CategoryInputSchema = z.object({
   monthlyLimit: nonNegMinor.nullable(),
 });
 export type CategoryInput = z.infer<typeof CategoryInputSchema>;
-
-/** zod schema for a LocalDate that reuses core's calendar validation. */
-export const LocalDateSchema = z.string().refine(isLocalDate, "Invalid LocalDate");

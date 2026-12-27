@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { updatePassword, useApiClient, useProfile } from "@financetask/api";
 import { useNavigate } from "react-router-dom";
 import { errorText } from "@financetask/core";
+import { startPush } from "../lib/push";
 import { useTitle } from "../lib/useTitle";
 import { Aurora } from "../ui/Shell";
 import { goodPassword, PASSWORD_HINT } from "@financetask/core";
@@ -27,6 +28,7 @@ export function ResetPassword() {
     setError(null);
     try {
       await updatePassword(client, password);
+      void startPush(client);
       setDone(true);
     } catch (err) {
       setError(errorText(err, "Couldn't change the password. Try again."));

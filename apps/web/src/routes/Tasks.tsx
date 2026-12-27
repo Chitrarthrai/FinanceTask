@@ -164,7 +164,7 @@ export function Tasks() {
         </fieldset>
         <label className="field flex min-h-12! min-w-[160px] flex-1 items-center gap-2">
           <span className="text-text2"><Icon name="search" /></span>
-          <input type="search" aria-label="Search tasks" placeholder="Search tasks" className="w-full min-w-0 bg-transparent text-[16px] outline-none lg:text-small" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <input type="search" aria-label="Search tasks" placeholder="Search" className="w-full min-w-0 bg-transparent text-[16px] outline-none lg:text-small" value={search} onChange={(e) => setSearch(e.target.value)} />
         </label>
         <PickSelect label="Priority" className="square" text={priority ? PRIORITY_NAME[priority as Task["priority"]] : "Priority"} on={priority !== ""} value={priority} onChange={setPriority}>
           <option value="">Any priority</option>{PRIORITIES.map((p) => <option key={p} value={p}>{PRIORITY_NAME[p]}</option>)}

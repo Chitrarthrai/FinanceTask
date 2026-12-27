@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ApiClient } from "../client";
-import { changePassword, exportRows } from "./account";
+import { changePassword, exportRows, signOutEverywhere } from "./account";
+import { updatePassword } from "../session";
 import { saveBudgetSettings } from "./budget";
 import { replaceReceipt, uploadReceipt } from "./receipts";
 import { startRepeat } from "./recurring";
@@ -24,6 +25,32 @@ describe("changePassword", () => {
     const c = client(false);
     await changePassword(c.api, "ok", "newpass12");
     expect(c.updateUser).toHaveBeenCalledWith({ password: "newpass12" });
+  });
+});
+
+describe("browsers that get messages while closed", () => {
+  const setup = (refused = false) => {
+    const did: string[] = [];
+    const b = { delete: () => b, eq: (c: string, v: string) => { did.push(`forget ${c}=${v}`); return b; }, select: async () => (refused ? { data: null, error: { message: "down", code: "500" }, status: 500 } : { data: [], error: null, status: 200 }) };
+    const auth = {
+      getSession: async () => ({ data: { session: { user: { id: "u1" } } } }), getUser: async () => ({ data: { user: { email: "a@b.co" } }, error: null }),
+      signInWithPassword: async () => ({ error: null }), updateUser: async () => { did.push("password"); return { error: null }; },
+      signOut: async (o: { scope: string }) => { did.push(`out ${o.scope}`); return { error: null }; },
+    };
+    return { did, api: { auth, from: () => b } as unknown as ApiClient };
+  };
+  it("are forgotten before signing out everywhere, and after a new password", async () => {
+    const out = setup(), pass = setup();
+    await signOutEverywhere(out.api);
+    expect(out.did).toEqual(["forget user_id=u1", "out global"]);
+    await changePassword(pass.api, "ok", "newpass12");
+    expect(pass.did).toEqual(["password", "forget user_id=u1"]);
+    const reset = setup();
+    await updatePassword(reset.api, "newpass12");
+    expect(reset.did).toEqual(["password", "forget user_id=u1"]);
+  });
+  it("a changed password counts as changed when they can't be forgotten", async () => {
+    await expect(changePassword(setup(true).api, "ok", "newpass12")).resolves.toBeUndefined();
   });
 });
 

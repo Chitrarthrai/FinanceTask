@@ -26,3 +26,6 @@ export function csvFiles(tables: [table: string, rows: Record<string, unknown>[]
   }));
   return tables.flatMap(([table, rows]) => (rows.length ? [{ name: FILE[table] ?? table, text: toCsv(rows.map(readable)) }] : []));
 }
+
+/** Every table a person can take with them, in both apps. */
+export const EVERYTHING = ["transactions", "tasks", "notes", "categories", "recurring_rules", "budget_versions", "month_notes", "payee_names"] as const;

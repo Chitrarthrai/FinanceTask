@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   BudgetSettingsInputSchema,
   CategoryInputSchema,
-  LocalDateSchema,
   TaskInputSchema,
   TransactionInputSchema,
   type BudgetSettings,
@@ -127,13 +126,5 @@ describe("CategoryInputSchema", () => {
     expect(CategoryInputSchema.safeParse({ ...cat, monthlyLimit: -1 }).success).toBe(false);
     expect(CategoryInputSchema.safeParse({ ...cat, monthlyLimit: 0 }).success).toBe(true);
     expect(CategoryInputSchema.safeParse({ ...cat, monthlyLimit: null }).success).toBe(true);
-  });
-});
-
-describe("LocalDateSchema", () => {
-  it("reuses core calendar validation", () => {
-    expect(LocalDateSchema.safeParse("2026-02-28").success).toBe(true);
-    expect(LocalDateSchema.safeParse("2026-02-30").success).toBe(false);
-    expect(LocalDateSchema.safeParse("2026-2-3").success).toBe(false);
   });
 });

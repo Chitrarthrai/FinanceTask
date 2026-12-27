@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { ApiClient } from "./client";
 import { ApiError } from "./errors";
 import { useApiClient } from "./hooks";
+import { forgetBrowsers } from "./queries/account";
 
 export type Session = { status: "loading" } | { status: "signedOut" } | { status: "signedIn"; userId: string };
 
@@ -76,4 +77,5 @@ export async function requestPasswordReset(client: ApiClient, email: string, red
 export async function updatePassword(client: ApiClient, password: string): Promise<void> {
   const { error } = await client.auth.updateUser({ password });
   if (error) throw new ApiError(error.message, { code: error.code, status: error.status });
+  await forgetBrowsers(client).catch(() => undefined); // the password has changed: that is what is reported
 }

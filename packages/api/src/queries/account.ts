@@ -1,4 +1,4 @@
-import type { QuietHours } from "@financetask/core";
+import { EVERYTHING, type QuietHours } from "@financetask/core";
 import type { ApiClient } from "../client";
 import { ApiError, unwrap } from "../errors";
 import { bodyOf, fileId, type PhoneFile } from "./files";
@@ -85,6 +85,12 @@ export async function deleteAccount(client: ApiClient): Promise<boolean> {
   return clean;
 }
 
+/** Browsers that get messages while closed. The website signs the one in use up again; one that was signed out can't. */
+export async function forgetBrowsers(client: ApiClient): Promise<void> {
+  const user = (await client.auth.getSession()).data.session?.user.id;
+  if (user) unwrap(await client.from("push_tokens").delete().eq("user_id", user).select("token"));
+}
+
 /** Signs in with the current password first, so an unlocked screen alone can't change it. */
 export async function changePassword(client: ApiClient, current: string, next: string): Promise<void> {
   const { data, error } = await client.auth.getUser();
@@ -96,16 +102,18 @@ export async function changePassword(client: ApiClient, current: string, next: s
   }
   const changed = await client.auth.updateUser({ password: next });
   if (changed.error) throw new ApiError(changed.error.message, { code: changed.error.code, status: changed.error.status });
+  await forgetBrowsers(client).catch(() => undefined); // the password has changed: that is what is reported
 }
 
 export async function signOutEverywhere(client: ApiClient): Promise<void> {
+  await forgetBrowsers(client);
   const { error } = await client.auth.signOut({ scope: "global" });
   if (error) throw new ApiError(error.message, { code: error.code, status: error.status });
 }
 
 const PAGE = 1000; // the server returns at most this many rows per request
 
-export type ExportTable = "transactions" | "tasks" | "notes" | "categories" | "recurring_rules" | "budget_versions" | "month_notes" | "payee_names";
+export type ExportTable = (typeof EVERYTHING)[number];
 /** What puts the rows in a fixed order, so no page repeats or misses one. */
 const ORDER: Record<ExportTable, string[]> = { transactions: ["created_at", "id"], tasks: ["created_at", "id"], notes: ["created_at", "id"], categories: ["created_at", "id"], recurring_rules: ["created_at", "id"], budget_versions: ["starts_on"], month_notes: ["month"], payee_names: ["upi_id"] };
 

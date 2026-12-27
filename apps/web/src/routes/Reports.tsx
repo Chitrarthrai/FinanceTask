@@ -1,6 +1,6 @@
 import { side } from "../lib/side";
 import { pocketSpendByCategory, useBudget, useCategories, useFirstLogged, useMonthNote, useProfile, useYear } from "@financetask/api";
-import { bestAndHardest, formatMoney, formatMoneyShort, fromMinor, monthName, monthTitle, monthOf } from "@financetask/core";
+import { bestAndHardest, formatMoneyShort, fromMinor, monthName, monthTitle, monthOf } from "@financetask/core";
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { download, toCsv } from "../lib/csv";
@@ -172,7 +172,7 @@ function Yearly({ tabs }: { tabs: React.ReactNode }) {
           </div>
           <div ref={side} className="side flex min-w-0 flex-col gap-5">
             {picks && ([["Best month", picks.best], ["Hardest month", picks.hardest]] as const).map(([k, m]) => (
-              <section key={k} className={card} aria-label={k}><p className="text-caption text-text2">{k}</p><p className="font-display text-[20px] font-semibold">{monthName(m.month)}</p><p className="amt text-caption text-text2">{m.saved < 0 ? `Spent ${money(-m.saved)} more than came in` : `Saved ${formatMoney(m.saved, b.currency)}`}{m.left !== null && ` · ${m.left < 0 ? `pocket money ${money(-m.left)} over` : `${m.daysUnder} days under budget`}`}</p></section>
+              <section key={k} className={card} aria-label={k}><p className="text-caption text-text2">{k}</p><p className="font-display text-[20px] font-semibold">{monthName(m.month)}</p><p className="amt text-caption text-text2">{m.saved < 0 ? `Spent ${money(-m.saved)} more than came in` : `Saved ${money(m.saved)}`}{m.left !== null && ` · ${m.left < 0 ? `pocket money ${money(-m.left)} over` : `${m.daysUnder} days under budget`}`}</p></section>
             ))}
             <PaperPreview><YearPaper year={year} y={y} name={name} open={open} money={money} currency={b.currency} rows={rows} /></PaperPreview>
           </div>

@@ -68,7 +68,9 @@ export async function markNotDone(client: ApiClient, userId: string, task: Task,
   if (!newDue || task.repeat !== "none") return;
   const { title, description, priority, remindMinutesBefore, categoryId, tags } = task;
   const row = { ...toColumns({ title, description, priority, remindMinutesBefore, categoryId, tags, dueAt: newDue }), user_id: userId, repeats_task_id: task.id } as TablesInsert<"tasks">;
-  const { error, status } = await client.from("tasks").upsert(row, { onConflict: "user_id,repeats_task_id", ignoreDuplicates: true });
+  let { data, error, status } = await client.from("tasks").upsert(row, { onConflict: "user_id,repeats_task_id", ignoreDuplicates: true }).select("id");
+  // Nothing added: one from an earlier time is still there, edited, finished or deleted. It gets the new day.
+  if (!error && data?.length === 0) ({ data, error, status } = await client.from("tasks").update({ due_at: newDue, status: "todo", deleted_at: null }).eq("repeats_task_id", task.id).select("id"));
   if (!error) return;
   try { await updateTask(client, task.id, statusOf(task)); } catch {
     throw new ApiError("It is in Not done now, but the new day wasn't saved. Save again to add it.", { plain: true });

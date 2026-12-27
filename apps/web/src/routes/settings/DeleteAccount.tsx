@@ -1,9 +1,9 @@
 import { deleteAccount, signOut, useApiClient, type Profile } from "@financetask/api";
-import { errorText } from "@financetask/core";
+import { errorText, EVERYTHING } from "@financetask/core";
 import { useEffect, useId, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { accountGone, markAccountGone } from "../../lib/accountGone";
-import { EVERYTHING, exportFiles } from "../../lib/exporting";
+import { exportFiles } from "../../lib/exporting";
 import { EntryCard, EntryFrame } from "../../ui/EntryFrame";
 import { Failure, Head, panel, Saved, toned } from "./parts";
 

@@ -46,6 +46,11 @@ it("not done with a new date keeps the old one and adds one that follows it, onc
   expect(calls[0]).toMatchObject({ verb: "update", id: row.id, body: { status: "not_done", not_done_reason: "No time" } });
   expect(calls[1]).toMatchObject({ verb: "upsert", body: { user_id: "u1", title: "Gym", description: "Legs", due_at: "2026-12-22T01:30:00Z", remind_minutes_before: 60, tags: ["health"], repeats_task_id: row.id }, o: { onConflict: "user_id,repeats_task_id", ignoreDuplicates: true } });
 });
+it("not done again: the copy from last time, edited or deleted since, comes back on the new day", async () => {
+  const { client, calls } = fake([{ data: [row] }, { data: [] }, { data: [{ id: "copy" }] }]);
+  await markNotDone(client, "u1", { id: row.id, title: "Gym", status: "todo", repeat: "none", tags: [] } as never, "No time", "2026-12-23T01:30:00Z");
+  expect(calls[2]).toMatchObject({ verb: "update", repeats_task_id: row.id, body: { due_at: "2026-12-23T01:30:00Z", status: "todo", deleted_at: null } });
+});
 it("a new day that can't be saved puts the task back, or says what did happen", async () => {
   const task = { id: row.id, title: "Gym", status: "done", completedAt: "2026-12-19T05:00:00Z", notDoneReason: null, repeat: "none", tags: [] } as never;
   const down = { error: { message: "down", code: "500" } };

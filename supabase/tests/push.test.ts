@@ -108,6 +108,23 @@ describe("claim_pushes", () => {
     const got = await claim();
     expect(got.map((p) => [p.kind, p.title])).toEqual([["limit", "Food passed 80% of its limit"], ["limit", "Food passed 80% of its limit"]]);
   });
+  it("goes on for everyone when one person's settings make no sense", async () => {
+    await device();
+    await task("2026-12-21T12:00:00Z", 0);
+    for (const odd of ['{"from":"x","until":"25:99","urgent":"maybe"}', '"x"', "[1]", '{"from":{"a":1}}']) {
+      await asUser(db, A, (tx) => tx.query("update public.profiles set quiet_hours = $1 where id = $2", [odd, A]));
+      await db.query("delete from public.push_sent");
+      expect(await claim(), odd).toHaveLength(1);
+    }
+    await expect(asUser(db, A, (tx) => tx.query("update public.profiles set timezone = 'Nowhere/City' where id = $1", [A]))).rejects.toThrow();
+  });
+  it("sends at most 10 a minute to 5 browsers of one person, and the rest after that", async () => {
+    for (let i = 0; i < 8; i++) await device(`https://fcm.googleapis.com/${i}`);
+    for (let i = 0; i < 13; i++) await task("2026-12-21T12:00:00Z", 0);
+    const first = await claim(), second = await claim("2026-12-21T12:01:30Z");
+    expect([first.length, second.length, (await claim("2026-12-21T12:02:30Z")).length]).toEqual([50, 15, 0]);
+    expect(new Set([...first, ...second].map((p) => p.key)).size).toBe(13);
+  });
   it("accepts only real push services, and nothing from the demo account", async () => {
     for (const bad of ["https://example.com/x", "http://fcm.googleapis.com/x", "https://fcm.googleapis.com.evil.com/x", "https://evilnotify.windows.com/x", "https://fcm.googleapis.com@evil.com/"]) await expect(device(bad), bad).rejects.toThrow(/push_tokens_web_check/);
     await device("https://updates.push.services.mozilla.com/wpush/v2/x");

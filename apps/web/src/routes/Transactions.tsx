@@ -348,7 +348,7 @@ function NoMatch({ search, all, query, row, month, guess, filters, onSearch }: {
   useEffect(() => { if (everywhere && asked.current) results.current?.focus(); }, [everywhere]);
   return (
     <div role="status" className="glass flex flex-col items-start gap-3 p-[22px] lg:p-9">
-      <h2 className="text-h3 font-semibold break-words">{search ? `No transactions match “${search}”${names && ` in ${names}`}` : `No transactions in ${names}`}</h2>
+      <h2 className="text-h3 font-semibold wrap-anywhere">{search ? `No transactions match “${search}”${names && ` in ${names}`}` : `No transactions in ${names}`}</h2>
       <p className="text-small text-text2">{search ? "Searched titles, notes and amounts" : "Looked"} in {monthName(month)}.</p>
       {guess && (
         <button type="button" className="flex min-h-[52px] w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-borderStrong px-3.5 text-left" onClick={() => onSearch(guess.word)}>

@@ -257,8 +257,41 @@ body {
 [data-privacy="on"] .glass.amt::after { inset: auto 12px; }
 [data-privacy="on"] input.amt:not(:focus) { -webkit-text-security: disc; }
 
+/* The top bar: all of it at the top of the page, one small floating group after scrolling. */
+:root { --under-bar: 80px; }
+/* Not on html: then typing in the bar itself would scroll the page. */
+main :is(a, button, input, select, textarea, [tabindex]):not(.topbar *) { scroll-margin-top: var(--under-bar); }
+.topbar { position: sticky; top: 12px; z-index: 9; pointer-events: none; }
+.topbar > div {
+  position: relative; pointer-events: auto; max-width: 100%; margin-inline: auto;
+  transition: max-width var(--duration-slow) var(--ease-standard), padding var(--duration-slow) var(--ease-standard);
+}
+/* The glass is a layer of its own: inside glass, the search results couldn't blur what is behind them. */
+.topbar > div::before { content: ""; position: absolute; inset: 0; z-index: -1; border: 1px solid transparent; border-radius: 999px; pointer-events: none; opacity: 0; transition: opacity var(--duration-slow); }
+.topbar .page-title { transition: opacity var(--duration-slow); }
+.topbar .round, .topbar [role="search"] > .glass-raised { transition: width var(--duration-slow) var(--ease-standard), height var(--duration-slow) var(--ease-standard); }
+.topbar[data-compact] > div {
+  flex-wrap: nowrap; gap: 6px; width: fit-content; max-width: min(100%, 640px); padding: 6px;
+}
+.topbar[data-compact] > div::before {
+  opacity: 1; background: color-mix(in srgb, var(--fill-raised) calc(var(--glass-overlay-opacity) * 100%), transparent); border-color: var(--glass-overlay-edge);
+  box-shadow: 0 12px 32px rgb(var(--shade) / calc(0.5 * var(--shade-strength))); backdrop-filter: blur(var(--glass-overlay-blur)) saturate(1.4);
+}
+.topbar[data-compact] .at-top { display: none; }
+.topbar[data-compact] .page-title { flex: none; min-width: 0; max-width: 0; height: 0; margin-right: -6px; overflow: hidden; white-space: nowrap; opacity: 0; transition: opacity var(--duration-fast), max-width var(--duration-slow) var(--ease-standard), min-width var(--duration-slow) var(--ease-standard); }
+.topbar[data-compact] .round { width: 38px; height: 38px; }
+.topbar[data-compact] .left-today { order: 0; flex: none; }
+.topbar[data-compact] [role="search"] > .glass-raised { height: 38px; }
+.topbar[data-compact] :is(.glass, .glass-raised) { background: transparent; border-color: transparent; box-shadow: none; backdrop-filter: none; }
+.topbar[data-compact] [role="search"] > .glass-raised { background: var(--track); border-radius: 999px; }
+.topbar[data-compact] input { text-overflow: ellipsis; }
+@media (min-width: 1024px) { .topbar[data-compact] > div { width: 100%; } }
+
+/* See lib/side.ts. */
+@media (min-width: 1024px) { .side { align-self: start; position: sticky; top: min(var(--under-bar), calc(100dvh - var(--h, 0px) - 24px)); } .side .side { position: static; align-self: auto; } }
+
 /* The form panel: a side panel on desktop, a sheet on phones. */
-aside.panel { padding: 20px; position: sticky; top: 24px; max-height: calc(100dvh - 48px); overflow-y: auto; scrollbar-width: thin; }
+aside.panel { padding: 20px; position: sticky; top: var(--under-bar); max-height: calc(100dvh - var(--under-bar) - 24px); overflow-y: auto; scrollbar-width: thin; }
 @media (min-width: 1024px) {
   .sheet-lg {
     padding: 16px 20px; border-radius: var(--radius-lg); border: 1px solid var(--glass-base-edge);

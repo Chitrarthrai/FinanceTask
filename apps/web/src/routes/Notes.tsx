@@ -1,3 +1,4 @@
+import { side } from "../lib/side";
 import { useBudget, useDeleteNote, useNotes, useProfile, useSaveNote, useTasks, type Note, type NoteInput } from "@financetask/api";
 import { addDays, clock, errorText, toLocalDate, weekdayDate } from "@financetask/core";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -67,7 +68,7 @@ export function Notes() {
 
   const pinned = all.filter((n) => n.pinned).length;
   const listView = (
-    <div className="flex min-w-0 flex-col gap-3">
+    <div ref={side} className="side flex min-w-0 flex-col gap-3">
       <div className="flex gap-2">
         <label className="field flex min-h-12! min-w-0 flex-1 items-center gap-2"><span className="text-text2"><Icon name="search" /></span><input type="search" aria-label="Search notes" placeholder="Search notes" className="w-full min-w-0 bg-transparent outline-none" value={search} onChange={(e) => setSearch(e.target.value)} /></label>
         {wide && <button type="button" className="btn min-h-12! w-12 flex-none px-0!" aria-label="New note" onClick={() => add()}><Icon name="plus" /></button>}

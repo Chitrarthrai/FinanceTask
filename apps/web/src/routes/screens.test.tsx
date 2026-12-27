@@ -585,6 +585,19 @@ describe("Loading, failed, empty and no matches", () => {
 });
 
 describe("Desktop", () => {
+  it("keeps the top bar after scrolling, as one small group, and brings the title back at the top", () => {
+    screenIs(true);
+    show(<Transactions />);
+    const bar = screen.getByRole("banner");
+    const scroll = (y: number) => { Object.defineProperty(window, "scrollY", { value: y, configurable: true }); fireEvent.scroll(window); };
+    expect(bar.dataset.compact).toBeUndefined();
+    scroll(300);
+    expect(bar.dataset.compact).toBe("true");
+    expect(within(bar).getByRole("combobox", { name: "Ask or do anything" })).toBeTruthy();
+    expect(within(bar).getByRole("heading", { name: "Transactions" })).toBeTruthy();
+    scroll(0);
+    expect(bar.dataset.compact).toBeUndefined();
+  });
   beforeEach(() => screenIs(true));
 
   const row = (name: RegExp) => screen.getByRole("button", { name });

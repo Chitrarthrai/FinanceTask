@@ -1,3 +1,4 @@
+import { side } from "../lib/side";
 import { useState, type ReactNode } from "react";
 import { signOut, useApiClient, useBudget, useProfile, useSaveBudget } from "@financetask/api";
 import { clock, errorText, type BudgetSettings } from "@financetask/core";
@@ -98,7 +99,7 @@ export function Settings() {
       {at && <DemoBanner />}
       <div className="grid items-start gap-6 lg:grid-cols-[220px_minmax(0,1200px)]">
         {wide && (
-          <nav aria-label="Settings sections" className="glass flex flex-col gap-0.5 rounded-[22px]! p-2">
+          <nav ref={side} aria-label="Settings sections" className="side glass flex flex-col gap-0.5 rounded-[22px]! p-2">
             {SECTIONS.map((s) => (
               <Link key={s.id} to={`/settings/${s.id}`} aria-current={s === known ? "page" : undefined} className={`flex h-11 items-center rounded-[14px] px-3 text-small ${s === known ? "bg-(--pill) font-semibold" : "font-medium"}`}>{s.label}{s.id === "budget" && unsaved && <Unsaved />}</Link>
             ))}

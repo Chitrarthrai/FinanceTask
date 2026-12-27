@@ -1,3 +1,4 @@
+import { side } from "../lib/side";
 import { pocketSpendByCategory, useBudget, useCategories, useFirstLogged, useMonthNote, useProfile, useYear } from "@financetask/api";
 import { bestAndHardest, formatMoney, formatMoneyShort, fromMinor, monthName, monthTitle, monthOf } from "@financetask/core";
 import { useMemo, useState } from "react";
@@ -93,7 +94,7 @@ function Monthly({ tabs }: { tabs: React.ReactNode }) {
             <h3 className="mb-2 mt-5 font-semibold">Pocket money by category</h3>
             {made.rows.length === 0 ? <p className="text-small text-text2">Nothing spent{past ? " that month" : " yet"}.</p> : <Breakdown rows={made.rows} total={sum} money={money} />}
           </section>
-          <div className="flex min-w-0 flex-col gap-5">
+          <div ref={side} className="side flex min-w-0 flex-col gap-5">
             <MonthNote key={month} month={month} />
             <PaperPreview><MonthPaper b={b} month={month} past={past} name={name} lines={made.lines} rows={made.rows} note={note} /></PaperPreview>
           </div>
@@ -169,7 +170,7 @@ function Yearly({ tabs }: { tabs: React.ReactNode }) {
             </section>
             <section className={card} aria-labelledby="year-categories"><h2 id="year-categories" className="mb-3 font-semibold">Categories over the year</h2>{y.categories.length ? <Breakdown rows={y.categories} total={y.spent} money={money} /> : <p className="text-small text-text2">Nothing spent.</p>}</section>
           </div>
-          <div className="flex min-w-0 flex-col gap-5">
+          <div ref={side} className="side flex min-w-0 flex-col gap-5">
             {picks && ([["Best month", picks.best], ["Hardest month", picks.hardest]] as const).map(([k, m]) => (
               <section key={k} className={card} aria-label={k}><p className="text-caption text-text2">{k}</p><p className="font-display text-[20px] font-semibold">{monthName(m.month)}</p><p className="amt text-caption text-text2">{m.saved < 0 ? `Spent ${money(-m.saved)} more than came in` : `Saved ${formatMoney(m.saved, b.currency)}`}{m.left !== null && ` · ${m.left < 0 ? `pocket money ${money(-m.left)} over` : `${m.daysUnder} days under budget`}`}</p></section>
             ))}

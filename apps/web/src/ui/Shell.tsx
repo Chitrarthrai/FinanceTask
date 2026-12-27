@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useBudget, useWaiting } from "@financetask/api";
 import { formatMoney, heroView, leftToday, moodOf } from "@financetask/core";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
@@ -63,6 +63,32 @@ function Tabs() {
   );
 }
 
+/** Stays on top. Once the page scrolls it becomes one small floating group, and keeps its first height so the page below doesn't jump. */
+function TopBar({ as: Tag = "div", className, children }: { as?: "header" | "div"; className: string; children: ReactNode }) {
+  const bar = useRef<HTMLDivElement>(null);
+  const [small, setSmall] = useState(false);
+  /** Its height before it got small. Kept until it has grown back; 0 is its own height. */
+  const [held, setHeld] = useState(0);
+  useEffect(() => {
+    if (small || !held) return;
+    const t = setTimeout(() => setHeld(0), 500);
+    return () => clearTimeout(t);
+  }, [small, held]);
+  useEffect(() => {
+    const look = () => {
+      const scrolled = window.scrollY > 12;
+      if (scrolled) setHeld((h) => h || bar.current?.offsetHeight || 0);
+      setSmall(scrolled);
+    };
+    look();
+    window.addEventListener("scroll", look, { passive: true });
+    return () => window.removeEventListener("scroll", look);
+  }, []);
+  return <Tag className="topbar" data-compact={small || undefined} style={held ? { height: held } : undefined}><div ref={bar} className={className}>{children}</div></Tag>;
+}
+
+const Plain = ({ className, children }: { as?: "header"; className: string; children: ReactNode }) => <header className={className}>{children}</header>;
+
 /** Desktop rail, phone dock, and the page header. */
 export function Shell({ kicker, title, actions, home, back, onAdd, onNew, children }: {
   kicker?: string;
@@ -109,6 +135,9 @@ export function Shell({ kicker, title, actions, home, back, onAdd, onNew, childr
     </>
   );
 
+  // A tablet has a row of its own for the bar, so there the title scrolls away.
+  const Header = tablet ? Plain : TopBar;
+
   return (
     <>
       <Aurora />
@@ -132,22 +161,22 @@ export function Shell({ kicker, title, actions, home, back, onAdd, onNew, childr
 
       <main id="main" className="flex flex-col gap-5 px-4 pb-32 pt-6 md:px-6 lg:pb-10 lg:pl-28 lg:pr-8">
         {tablet && (
-          <div className="flex items-center gap-3">
+          <TopBar className="flex items-center gap-3">
             <span className="grid size-10 flex-none place-items-center"><Brand /></span>
-            <b className="mr-auto font-display text-[17px] font-semibold">FinanceTask</b>
+            <b className="at-top mr-auto font-display text-[17px] font-semibold">FinanceTask</b>
             <div className="w-[320px]"><CommandBar /></div>
             {tools}
-          </div>
+          </TopBar>
         )}
-        <header className="flex flex-wrap items-center gap-x-4 gap-y-3">
-          {back && <Link to={back.to} aria-label={back.label} className="round -mr-2"><Icon name="back" /></Link>}
-          <div className="min-w-0 flex-1 lg:min-w-[220px] lg:max-w-[40%] lg:flex-none">
+        <Header as="header" className="flex flex-wrap items-center gap-x-4 gap-y-3 lg:flex-nowrap">
+          {back && <Link to={back.to} aria-label={back.label} className="at-top round -mr-2"><Icon name="back" /></Link>}
+          <div className="page-title min-w-0 flex-1 lg:min-w-[220px] lg:max-w-[40%] lg:flex-none">
             {kicker && <p className="text-[13px] text-text2">{kicker}</p>}
             <h1 className="wrap-anywhere font-display text-[24px] font-semibold tracking-tight lg:text-[26px]">{title}</h1>
           </div>
           {wide && <div className="flex flex-1 justify-center"><CommandBar /></div>}
           {!home && b && hero && hero.state !== "setup" && (
-            <Link to="/" className="group whitespace-nowrap text-[13px] font-semibold max-sm:order-first max-sm:flex max-sm:basis-full max-sm:justify-center">
+            <Link to="/" className="left-today group whitespace-nowrap text-[13px] font-semibold max-sm:order-first max-sm:flex max-sm:basis-full max-sm:justify-center">
               <span className="glass flex h-9 items-center gap-2 px-3.5" style={{ borderRadius: 999 }}>
               <span className={`size-2.5 rounded-full ${gone ? "bg-warning" : "bg-primary"}`} style={{ boxShadow: `0 0 8px var(--color-${gone ? "warning" : "primary"})` }} aria-hidden="true" />
               <span><span className="num amt">{formatMoney(Math.abs(left), b.currency)}</span> {left < 0 ? "over today" : "left today"}{wide && gone && b.emergencyUsed > 0 && b.emergencyRemaining > 0 && <span className="max-xl:hidden"> · using emergency fund</span>}</span>
@@ -157,8 +186,8 @@ export function Shell({ kicker, title, actions, home, back, onAdd, onNew, childr
           {/* Its place is kept while it loads, so the page below doesn't jump. */}
           {!home && !b && !budget.isError && <span aria-hidden="true" className="skeleton h-9 w-[172px] rounded-full! max-sm:order-first max-sm:mx-[calc(50%-86px)]" />}
           {!tablet && tools}
-          {actions}
-        </header>
+          {actions && <div className="at-top contents">{actions}</div>}
+        </Header>
         <Tabs />
         <TasksWaiting />
         <NotesWaiting />

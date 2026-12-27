@@ -41,8 +41,8 @@ export function ReviewCard({ item, fields: f, position, headingRef, categories, 
   const reject = <button type="button" className={`btn ${twin ? "flex-1" : "btn-outline"}`} disabled={busy} onClick={onReject}>{twin ? "Same one · reject this" : item.waiting ? "Reject" : "Discard"}</button>;
 
   return (
-    <section aria-label={kick} className="glass-raised p-5" style={item.waiting?.source === "ai" ? { borderColor: NOTE } : undefined}>
-      <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+    <section aria-label={kick} className="glass-raised p-5 lg:h-full" style={item.waiting?.source === "ai" ? { borderColor: NOTE } : undefined}>
+      <form onSubmit={submit} noValidate className="flex h-full flex-col gap-4">
         <div className="flex flex-wrap items-baseline gap-x-3">
           <p className="mr-auto font-mono text-[12px] font-bold uppercase" style={{ color: item.waiting?.source === "ai" ? NOTE : "var(--color-primary)" }}>{kick}</p><span className="text-caption text-text2">{position}</span>
           <h2 ref={headingRef} tabIndex={-1} className="wrap-anywhere basis-full font-display text-h2 font-semibold outline-none">{unread && amount === null ? "This message needs you" : <>{f.title.trim() || "No name yet"}{amount !== null && <> · <span className="num amt">{formatMoney(amount, currency)}</span></>}</>}</h2>
@@ -70,7 +70,7 @@ export function ReviewCard({ item, fields: f, position, headingRef, categories, 
           </label>
         </div>
         <div id={`${id}-wrong`} role="alert" className="text-caption text-danger empty:hidden">{wrong ? [wrong.amount, wrong.title, wrong.date].filter(Boolean).map((w) => w!.replace(/\.$/, "")).join(". ") : error}</div>
-        <div className="flex flex-wrap gap-2">{twin ? <>{reject}{approve}</> : <>{approve}{reject}</>}</div>
+        <div className="mt-auto flex flex-wrap gap-2">{twin ? <>{reject}{approve}</> : <>{approve}{reject}</>}</div>
         <p className="text-caption text-text2">{f.date && f.date !== today ? `It goes into ${dayTitle(f.date, today).replace(" · ", ", ")}. ` : ""}{item.waiting ? "Rejecting only takes it off this list." : "The message stays on this device. Only the fields are saved."}</p>
       </form>
     </section>

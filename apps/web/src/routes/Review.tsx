@@ -117,9 +117,9 @@ export function Review() {
   const error = (!waiting.data && waiting.error) || (!categories.data && categories.error) || (!b && budget.error);
   const ready = b && waiting.data && categories.data;
   const paste = (
-    <form onSubmit={read} className="glass flex flex-col gap-3 p-5">
-      <label className="flex flex-col gap-2.5 font-semibold">Paste a bank SMS
-        <textarea ref={box} className="field font-normal" rows={wide ? 5 : 3} maxLength={1000} placeholder="e.g. HDFC Bank: Rs 450.00 debited from a/c **1234 to SWIGGY on 03-Dec" value={text} onChange={(e) => setText(e.target.value)} />
+    <form onSubmit={read} className="glass flex flex-1 flex-col gap-3 p-5">
+      <label className="flex flex-1 flex-col gap-2.5 font-semibold">Paste a bank SMS
+        <textarea ref={box} className="field flex-1 font-normal" rows={wide ? 5 : 3} maxLength={1000} placeholder="e.g. HDFC Bank: Rs 450.00 debited from a/c **1234 to SWIGGY on 03-Dec" value={text} onChange={(e) => setText(e.target.value)} />
       </label>
       <button type="submit" className="btn btn-outline">Read it</button>
       <p className="text-caption text-text2">Read on this device. Only the fields you approve are saved, never the SMS.</p>
@@ -132,7 +132,7 @@ export function Review() {
       <DemoBanner />
       <p className="text-small text-text2">Bank messages and AI suggestions wait here. Nothing counts until you approve it.</p>
       {!ready ? (error || !online ? <LoadFailed what="what is waiting" error={error} onRetry={() => { void budget.refetch(); void waiting.refetch(); void categories.refetch(); }} /> : <LoadingRows what="what is waiting" rows={3} />) : (
-        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[340px_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 gap-5 max-lg:items-start lg:grid-cols-[340px_minmax(0,1fr)]">
           <div className="flex min-w-0 flex-col gap-5 max-lg:contents">
             {items.length > 1 && (
               <nav aria-label="Waiting" className="glass p-3 max-lg:order-1">
@@ -148,7 +148,7 @@ export function Review() {
                 })}
               </nav>
             )}
-            <div className="min-w-0 max-lg:order-3">{paste}</div>
+            <div className="min-w-0 max-lg:order-3 lg:flex lg:flex-1 lg:flex-col">{paste}</div>
           </div>
           <div className="min-w-0 max-lg:order-2">
             {item ? (
@@ -163,7 +163,7 @@ export function Review() {
                 }); }} onApprove={(f) => void approve(item, f)} onReject={() => void reject(item)}
               />
             ) : (
-              <section className="glass flex flex-col items-start gap-2 p-[22px] lg:p-9">
+              <section className="glass flex h-full flex-col items-start gap-2 p-[22px] lg:p-9">
                 <span className="text-success"><Icon name="check" size={28} /></span>
                 <h2 className="font-display text-h2 font-semibold">Nothing to review</h2>
                 <p className="text-small text-text2">Paste a bank SMS and it is read into a transaction for you to check. Nothing is added to your money without you.</p>

@@ -1,3 +1,4 @@
+import { side } from "../lib/side";
 import { categoryUse, pocketSpendByCategory, useBudget, useCategories, useDeleteCategory, useSaveCategory, useTransactions, type BudgetData, type Category, type CategoryUse } from "@financetask/api";
 import { costStatus, formatMoney, formatMoneyShort, monthName, monthRange, monthTitle, nearDate, percentOf, settingsOn, shortDate, type LocalDate } from "@financetask/core";
 import { useMemo, useState, type CSSProperties } from "react";
@@ -143,7 +144,7 @@ export function Categories() {
   // With room for two columns the bills go under the picture, so neither side ends far above the other.
   const split = wide && !panel && Boolean(uses?.some((u) => u.kind === "pocket") || loose > 0);
   const groupsOf = (kinds: CategoryUse["kind"][]) => uses && (
-    <div className="flex min-w-0 flex-col gap-3.5">
+    <div ref={side} className="side flex min-w-0 flex-col gap-3.5">
       {panel && wide && <div className="flex items-center justify-between gap-3"><h2 className="font-semibold">{monthName(month)} categories</h2>{newButton}</div>}
       {GROUPS.filter(([k]) => kinds.includes(k)).map(([k, name]) => {
         const rows = uses.filter((u) => u.kind === k).sort((x, y) => y.spent - x.spent || x.category.name.localeCompare(y.category.name));
@@ -172,7 +173,7 @@ export function Categories() {
         : uses.length === 0 ? <Empty title="No categories yet" action={newButton}>Group your spending to see where it goes.</Empty>
         : (
           <div className="grid items-start gap-5 lg:grid-cols-2">
-            {!(panel && wide) && <div className="flex min-w-0 flex-col gap-3.5">
+            {!(panel && wide) && <div ref={side} className="side flex min-w-0 flex-col gap-3.5">
               <section aria-label={`${monthName(month)} system`} className="glass p-[18px] lg:p-6">
                 <div className="mb-2 flex items-center justify-between gap-3"><h2 className="font-semibold">{monthName(month)} system</h2>{newButton}</div>
                 {spent !== null && <Orbit uses={uses} spent={spent} pool={pool} b={b} onEdit={(c) => show(c.id)} />}

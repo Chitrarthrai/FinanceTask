@@ -1,8 +1,9 @@
 import { computeBudget, monthTimeline, type BudgetSettings, type SpendEntry } from "@financetask/core";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { LoginScreen } from "./LoginScreen";
-import { Text } from "react-native";
+import { Appearance, Text } from "react-native";
 import { LockGate } from "../ui/LockGate";
+import { setAccent, setTheme } from "../lib/prefs";
 import { MainScreen } from "./MainScreen";
 
 let mockAi = false;
@@ -24,7 +25,7 @@ const mockShared: [string, string][] = [];
 jest.mock("../lib/share", () => ({ shareCsv: async (n: string, t: string) => { mockShared.push([n, t]); }, sharePdf: async (n: string, t: string) => { mockShared.push([n, t]); }, reportHtml: (t: string) => t, exportEverything: async () => 3 }));
 jest.mock("../lib/picture", () => ({ pickPicture: async () => ({ type: "image/jpeg", size: 3, data: new ArrayBuffer(3) }), toUri: async () => "data:," }));
 jest.mock("@financetask/api", () => ({
-  ...["useAssistant", "useNotDone", "useTasksDue", "useYear", "useFirstLogged", "useCategoryCount", "useDeleteCategory", "useSearchTransactions", "useRepeats", "useSetRepeat", "useAvatar", "useSaveAvatar", "useSetReceipt", "useBudget", "useProfile", "useTransactions", "useCategories", "useOpenTasks", "useCompleteTask", "useCreateTransaction", "useUpdateTransaction", "useDeleteTransaction", "useRestoreTransaction", "useTasks", "useUpdateTask", "useCreateTask", "useDeleteTask", "useSaveProfile", "useWaiting", "usePayees", "useTwins", "useDecide", "useUndecide", "useNotes", "useSaveNote", "useDeleteNote", "useSaveBudget", "useSaveCategory"].reduce(
+  ...["useAssistant", "useNotDone", "useTasksDue", "useYear", "useFirstLogged", "useCategoryCount", "useDeleteCategory", "useSearchTransactions", "useRepeats", "useChangeRepeat", "useSetRepeat", "useAvatar", "useSaveAvatar", "useSetReceipt", "useBudget", "useProfile", "useTransactions", "useCategories", "useOpenTasks", "useCompleteTask", "useCreateTransaction", "useUpdateTransaction", "useDeleteTransaction", "useRestoreTransaction", "useTasks", "useUpdateTask", "useCreateTask", "useDeleteTask", "useSaveProfile", "useWaiting", "usePayees", "useTwins", "useDecide", "useUndecide", "useNotes", "useSaveNote", "useDeleteNote", "useSaveBudget", "useSaveCategory"].reduce(
     (all, name) => ({ ...all, [name]: (...args: unknown[]) => mockApi[name](...args) }), {}),
   useApiClient: () => ({}),
   ...["changePassword", "deleteAccount", "signIn", "signUp", "requestPasswordReset", "resendConfirmation"].reduce((all, name) => ({ ...all, [name]: (...args: unknown[]) => mockApi[name](...args) }), {}),
@@ -36,6 +37,7 @@ jest.mock("@financetask/api", () => ({
   statusOf: (t: { status: string }) => ({ status: t.status }),
   yearOf: () => ({ months: [{ month: "2026-12", income: 0, spent: 7000, saved: -7000, left: 100, empty: false, closed: false }], categories: [{ id: "food", name: "Food", color: null, amount: 7000 }], income: 0, spent: 7000, saved: -7000, under: 0, full: 0 }),
   pocketText: () => "left", signedAmount: (v: number, m: (n: number) => string) => (v < 0 ? `−${m(-v)}` : m(v)),
+  billsOf: () => [{ key: "cost-0", name: "Rent", categoryId: null, amount: 2850000, due: "2027-01-01", note: "Due 1 Jan 2027", late: false }],
   kindOn: () => "pocket",
   toSpendEntry: (t: { type: string; amount: number; localDate: string }) => ({ amount: t.amount, localDate: t.localDate, countsAgainstPocket: t.type === "expense" }),
   pocketSpendByCategory: () => [{ id: "food", name: "Food", color: null, amount: 7000, limit: 8000 }],
@@ -82,7 +84,7 @@ beforeEach(() => {
   mockApi.usePayees = jest.fn(() => ok([]));
   mockApi.useTwins = jest.fn(() => ok([]));
   mockApi.useNotes = jest.fn(() => ok([{ id: "n", title: "Trip", body: "Book the train", pinned: false, taskId: "k", updatedAt: "2026-12-20T05:00:00Z" }]));
-  for (const h of ["useNotDone", "useDeleteCategory", "useSetRepeat", "useSaveAvatar", "useSetReceipt", "useCompleteTask", "useCreateTransaction", "useUpdateTransaction", "useDeleteTransaction", "useRestoreTransaction", "useUpdateTask", "useCreateTask", "useDeleteTask", "useSaveProfile", "useDecide", "useUndecide", "useSaveNote", "useDeleteNote", "useSaveBudget", "useSaveCategory"]) {
+  for (const h of ["useChangeRepeat", "useNotDone", "useDeleteCategory", "useSetRepeat", "useSaveAvatar", "useSetReceipt", "useCompleteTask", "useCreateTransaction", "useUpdateTransaction", "useDeleteTransaction", "useRestoreTransaction", "useUpdateTask", "useCreateTask", "useDeleteTask", "useSaveProfile", "useDecide", "useUndecide", "useSaveNote", "useDeleteNote", "useSaveBudget", "useSaveCategory"]) {
     const m = mutation();
     mockApi[h] = jest.fn(() => m);
   }
@@ -109,6 +111,38 @@ describe("Home", () => {
     expect(screen.getByTestId("milky-way")).toBeTruthy(); // the choice stays
     await fireEvent.press(screen.getByText("Orb"));
     expect(screen.queryByTestId("milky-way")).toBeNull();
+  });
+  it("has the Milky Way ready out of sight, where nobody can touch or hear it", async () => {
+    jest.useFakeTimers();
+    try {
+      await render(<MainScreen />);
+      const all = { includeHiddenElements: true };
+      expect(screen.queryByTestId("milky-way", all)).toBeNull();
+      await act(async () => { jest.advanceTimersByTime(1300); });
+      expect(screen.getByTestId("milky-way", all)).toBeTruthy();
+      expect(screen.queryByTestId("milky-way")).toBeNull();
+      expect(screen.getByLabelText(/Allowance orb/)).toBeTruthy();
+    } finally { jest.useRealTimers(); }
+  });
+  it("lists the bills coming up, and leads to everything that repeats", async () => {
+    const gym = { id: "r", title: "Gym", type: "expense", amount: 150000, categoryId: null, frequency: "monthly", anchorDate: "2026-11-05", nextDate: "2027-01-05", active: true };
+    mockApi.useRepeats = jest.fn(() => ok([gym]));
+    await render(<MainScreen />);
+    expect(screen.getByText("Due 1 Jan 2027")).toBeTruthy();
+    await fireEvent.press(screen.getByText("Repeats"));
+    expect(screen.getByText(/^Every month on the 5th · next /)).toBeTruthy();
+    const change = mockApi.useChangeRepeat().mutateAsync;
+    await fireEvent.press(screen.getByLabelText("Pause Gym"));
+    expect(change).toHaveBeenLastCalledWith({ repeat: gym, change: { active: false }, today: "2026-12-21" });
+    await fireEvent.press(await screen.findByText("Undo"));
+    expect(change).toHaveBeenLastCalledWith({ repeat: gym, change: {}, today: "2026-12-21" });
+    await fireEvent.press(screen.getByLabelText("Change Gym"));
+    await fireEvent.changeText(screen.getByLabelText("Amount"), "1600");
+    await fireEvent.press(screen.getByText("Save change"));
+    expect(change).toHaveBeenLastCalledWith({ repeat: gym, change: { amount: 160000, frequency: "monthly", anchorDate: "2026-11-05", nextDate: "2027-01-05" }, today: "2026-12-21" });
+    await fireEvent.press(await screen.findByLabelText("Stop Gym"));
+    await fireEvent.press(screen.getByText("Stop repeating"));
+    expect(change).toHaveBeenLastCalledWith({ repeat: gym, change: null, today: "2026-12-21" });
   });
   it("shows the overspend", async () => {
     mockApi.useBudget = jest.fn(() => budget(settings, [spends[0], { ...spends[1], amount: 95636 }]));
@@ -606,6 +640,20 @@ describe("Opened from outside", () => {
 
 describe("The assistant", () => {
   afterEach(() => { mockAi = false; });
+  it("has Scan receipt and Ask AI in the + menu while the AI is on, and the scan opens the camera at once", async () => {
+    const scan = jest.fn(async () => undefined);
+    mockApi.useAssistant = jest.fn(() => ({ messages: [], pending: false, problem: null, usage: { used: 0, allowed: 30 }, known: true, limit: false, failed: null, send: jest.fn(), scan, clear: jest.fn(), change: jest.fn() }));
+    mockAi = true;
+    await render(<MainScreen />);
+    await fireEvent.press(screen.getByLabelText("Add"));
+    await fireEvent.press(screen.getByLabelText("Add: Ask AI"));
+    expect(screen.getByText(/Ask about your money/)).toBeTruthy();
+    expect(scan).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByLabelText("Close"));
+    await fireEvent.press(screen.getByLabelText("Add"));
+    await fireEvent.press(screen.getByLabelText("Add: Scan receipt"));
+    await waitFor(() => expect(scan).toHaveBeenCalledTimes(1));
+  });
   const card = { id: "c", at: "open", proposal: {}, ready: { kind: "money", date: "2026-12-21", category: null, input: { type: "expense", amount: 25000, title: "Lunch", categoryId: null, occurredAt: "2026-12-21T07:45:00Z" } } };
   const assistant = (over: object) => ({ messages: [], pending: false, problem: null, usage: { used: 1, allowed: 30 }, known: true, limit: false, failed: null, send: jest.fn(), scan: jest.fn(), confirm: jest.fn(), undo: jest.fn(), change: jest.fn(), clear: jest.fn(), ...over });
   it("isn't there while the AI is off", async () => {
@@ -636,4 +684,20 @@ describe("The assistant", () => {
     await fireEvent.press(screen.getByLabelText("Assistant"));
     expect(screen.getByText("30 of 30 requests used today")).toBeTruthy();
   });
+});
+
+it("changes the theme and the accent on this phone", async () => {
+  const set = jest.spyOn(Appearance, "setColorScheme").mockImplementation(() => undefined);
+  mockApi.useProfile = jest.fn(() => ok({ fullName: "Aarav", timezone: "Asia/Kolkata", currency: "INR", weekStart: 1 }));
+  await render(<MainScreen />);
+  await fireEvent.press(screen.getByText("Settings"));
+  await fireEvent.press(screen.getByText("Preferences"));
+  await fireEvent.press(screen.getByRole("radio", { name: "Money" }));
+  expect(set).toHaveBeenLastCalledWith("dark");
+  await fireEvent.press(screen.getByText("Like the phone"));
+  expect(set).toHaveBeenLastCalledWith(null);
+  await fireEvent.press(screen.getByText("Matcha"));
+  expect(screen.getByRole("radio", { name: "Matcha" })).toBeChecked();
+  await act(async () => { setAccent("ai"); setTheme("system"); });
+  set.mockRestore();
 });

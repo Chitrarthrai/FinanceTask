@@ -70,8 +70,16 @@ jobs:
           # Public by design (repository variables, not secrets); without them "Try the demo" is unavailable.
           EXPO_PUBLIC_DEMO_EMAIL: ${{ vars.DEMO_EMAIL }}
           EXPO_PUBLIC_DEMO_PASSWORD: ${{ vars.DEMO_PASSWORD }}
+          # The website that links in emails and "Terms" open.
+          EXPO_PUBLIC_WEB_URL: ${{ vars.WEB_URL }}
+          # "1" turns the assistant on. The AI key itself is only on the server.
+          EXPO_PUBLIC_AI: ${{ vars.AI }}
         run: |
           set -euo pipefail
+          # Without these the app builds, but doesn't work.
+          for name in KEYSTORE_BASE64 EXPO_PUBLIC_SUPABASE_URL EXPO_PUBLIC_SUPABASE_ANON_KEY EXPO_PUBLIC_WEB_URL; do
+            if [ -z "${!name}" ]; then echo "::error::$name is empty"; exit 1; fi
+          done
           trap 'rm -f "$ORG_GRADLE_PROJECT_MYAPP_UPLOAD_STORE_FILE"' EXIT
           printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$ORG_GRADLE_PROJECT_MYAPP_UPLOAD_STORE_FILE"
           ./gradlew assembleRelease --no-daemon

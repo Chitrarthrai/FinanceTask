@@ -8,7 +8,7 @@ import { Button, Field, IconButton, T } from "./kit";
 import { ProposalCard } from "./ProposalCard";
 
 /** It stays in the background when closed, so the conversation is still there when it is opened again. */
-export function AssistantSheet({ b, open, first, onEdit, onClose }: { b: BudgetData; open: boolean; first: string; onEdit: (c: Card) => void; onClose: () => void }) {
+export function AssistantSheet({ b, open, first, scanNow = 0, onEdit, onClose }: { b: BudgetData; open: boolean; first: string; /** A new number opens the camera. */ scanNow?: number; onEdit: (c: Card) => void; onClose: () => void }) {
   const a = useAssistant(), demo = useProfile().data?.isDemo;
   const [text, setText] = useState(first);
   const [taken, setTaken] = useState(first);
@@ -22,6 +22,12 @@ export function AssistantSheet({ b, open, first, onEdit, onClose }: { b: BudgetD
     setWrong(null);
     try { const file = await pickPicture(from); if (file) await a.scan({ name: "photo", type: file.type, data: toBase64(file.data), file }); } catch (e) { setWrong(errorText(e, "Couldn't open that picture.")); }
   };
+  const scanned = useRef(0);
+  useEffect(() => {
+    if (!open || off || scanned.current === scanNow) return; // it waits until a scan can be sent
+    scanned.current = scanNow;
+    void scan("camera");
+  });
   const month = monthName(b.today.slice(0, 7));
   return (
     <Modal visible={open} transparent animationType="slide" onRequestClose={onClose}>

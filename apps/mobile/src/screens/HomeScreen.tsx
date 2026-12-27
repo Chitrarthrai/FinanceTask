@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { kindOn, pocketSpendByCategory, toSpendEntry, useBudget, useCategories, useCompleteTask, useOpenTasks, useProfile, useTransactions, type BudgetData } from "@financetask/api";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { billsOf, kindOn, pocketSpendByCategory, toSpendEntry, useBudget, useCategories, useCompleteTask, useOpenTasks, useProfile, useRepeats, useTransactions, type BudgetData } from "@financetask/api";
 import { budgetOn, dayTitle, daysInMonth, formatMoney, nth, weekdayDate, dueLabel, errorText, formatMoneyShort, greeting, heroView, longDate, monthName, percentOf, settingsOn, shortDate, waitingBudget, type HeroState, type LocalDate } from "@financetask/core";
 import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import { finishWaiting, isWaiting } from "../lib/offline";
@@ -15,7 +15,7 @@ import { TransactionRow } from "../ui/TransactionRow";
 
 const TIP: Record<HeroState, string> = { normal: "text-success", warm: "text-success", over: "text-danger", exhausted: "text-warning", setup: "text-text2" };
 
-interface Go { onSeeAll: () => void; onCategory: (id: string | null) => void; onTasks: () => void; onSetup: () => void; onAdd: () => void; onSearch: () => void; /** Only when the AI is switched on. */ onAsk?: () => void }
+interface Go { onSeeAll: () => void; onRepeats: () => void; onCategory: (id: string | null) => void; onTasks: () => void; onSetup: () => void; onAdd: () => void; onSearch: () => void; /** Only when the AI is switched on. */ onAsk?: () => void }
 
 export function HomeScreen(go: Go) {
   const budget = useBudget();
@@ -41,7 +41,7 @@ export function HomeScreen(go: Go) {
   );
 }
 
-function Modules({ b, onSeeAll, onCategory, onTasks, onSetup, onAdd }: Go & { b: BudgetData }) {
+function Modules({ b, onSeeAll, onRepeats, onCategory, onTasks, onSetup, onAdd }: Go & { b: BudgetData }) {
   const [day, setDay] = useState<LocalDate>(b.today);
   const asOf = day === b.today ? b : budgetOn(b.plan, b.spends, day);
   const hero = heroView(asOf, b.currency);
@@ -87,6 +87,7 @@ function Modules({ b, onSeeAll, onCategory, onTasks, onSetup, onAdd }: Go & { b:
         <Tile label="Savings" value={short(b.savings)} note={s.savings.mode === "percent" ? `${s.savings.value}% of salary` : "Set aside each month"} />
         <Tile label="Emergency fund" value={short(b.emergencyRemaining)} note={b.emergencyUsed > 0 ? `${short(b.emergencyUsed)} used this month` : b.emergencyRemaining === 0 ? "Nothing set aside" : "Untouched"} />
       </View>
+      <Bills b={b} onRepeats={onRepeats} />
       <NextUp b={b} onTasks={onTasks} />
       <Recent b={b} onSeeAll={onSeeAll} />
     </>
@@ -95,21 +96,33 @@ function Modules({ b, onSeeAll, onCategory, onTasks, onSetup, onAdd }: Go & { b:
 
 /** The orb or the Milky Way, with the switch between them. */
 function Visual({ b, state, fill, onCategory }: { b: BudgetData; state: HeroState; fill: number; onCategory: Go["onCategory"] }) {
-  const shown = useHero();
+  const chosen = useHero();
+  const shown = useDeferredValue(chosen); // the switch moves at once, also when the picture still has to be drawn
+  // Drawing the Milky Way takes a phone a moment. It happens out of sight once Home is there, so switching only shows it.
+  const [drawn, setDrawn] = useState(false);
+  useEffect(() => { const timer = setTimeout(() => setDrawn(true), 1200); return () => clearTimeout(timer); }, []);
+  const galaxy = shown === "galaxy";
   return (
     <View className="w-full items-center gap-s3">
-      <Choice options={[{ value: "orb", label: "Orb" }, { value: "galaxy", label: "Milky Way" }]} value={shown} onChange={setHero} />
-      {shown === "orb" ? <Orb state={state} fill={fill} /> : <Galaxy b={b} state={state} fill={fill} onCategory={onCategory} />}
+      <Choice options={[{ value: "orb", label: "Orb" }, { value: "galaxy", label: "Milky Way" }]} value={chosen} onChange={setHero} />
+      <View className="w-full items-center">
+        {!galaxy && <Orb state={state} fill={fill} />}
+        {/* Not quite 0: at 0 Android doesn't draw it. */}
+        {(galaxy || drawn) && <View className="w-full" pointerEvents={galaxy ? "auto" : "none"} importantForAccessibility={galaxy ? "auto" : "no-hide-descendants"} accessibilityElementsHidden={!galaxy} style={galaxy ? undefined : { position: "absolute", top: 0, opacity: 0.004 }}><Galaxy active={galaxy} b={b} state={state} fill={fill} onCategory={onCategory} /></View>}
+      </View>
     </View>
   );
 }
-function Galaxy({ b, state, fill, onCategory }: { b: BudgetData; state: HeroState; fill: number; onCategory: Go["onCategory"] }) {
+function Galaxy({ active, b, state, fill, onCategory }: { active: boolean; b: BudgetData; state: HeroState; fill: number; onCategory: Go["onCategory"] }) {
   const { width } = useWindowDimensions();
   const query = useMonth(b);
   const list = query.data?.list, cats = query.data?.cats;
+  const open = useRef(onCategory);
+  useEffect(() => { open.current = onCategory; });
+  const onOpen = useCallback((id: string | null) => open.current(id), []);
   const rows = useMemo(() => (list && cats ? pocketSpendByCategory(list, cats, b.today) : []), [list, cats, b.today]);
   const colors = useMemo(() => new Map(cats?.map((c) => [c.id, c.color])), [cats]);
-  return <Loaded query={query} what="the Milky Way">{({ list: all }) => <MilkyWay rows={rows} transactions={all} colors={colors} state={state} fill={fill} dayOfMonth={Number(b.today.slice(8))} currency={b.currency} width={Math.min(width - 32, 400)} onCategory={onCategory} />}</Loaded>;
+  return <Loaded query={query} what="the Milky Way">{({ list: all }) => <MilkyWay active={active} rows={rows} transactions={all} colors={colors} state={state} fill={fill} dayOfMonth={Number(b.today.slice(8))} currency={b.currency} width={Math.min(width - 32, 400)} onCategory={onOpen} />}</Loaded>;
 }
 
 /** Before there is a budget: an empty orb and what can be done first. */
@@ -156,6 +169,31 @@ function ThatDay({ b, day }: { b: BudgetData; day: LocalDate }) {
             );
           });
         }}
+      </Loaded>
+    </Card>
+  );
+}
+
+/** What is still to be paid in the next month. */
+function Bills({ b, onRepeats }: { b: BudgetData; onRepeats: () => void }) {
+  const color = useCategoryColor();
+  const month = useMonth(b), repeats = useRepeats();
+  const list = month.data?.list, cats = month.data?.cats, every = repeats.data;
+  const bills = useMemo(() => (list && cats && every ? billsOf(b, list, cats, every) : undefined), [b, list, cats, every]);
+  return (
+    <Card>
+      <View className="flex-row items-center justify-between"><T font="semibold" accessibilityRole="header">Bills coming up</T><Button kind="text" label="Repeats" onPress={onRepeats} /></View>
+      <Loaded query={{ data: bills, error: month.error ?? repeats.error, refetch: () => Promise.all([month.refetch(), repeats.refetch()]) }} what="your bills">
+        {(all) => all.length === 0 ? <T className="text-small text-text2">Nothing due in the next month.</T> : <>
+          {all.slice(0, 4).map((x) => (
+            <View key={x.key} accessible className="min-h-[52px] flex-row items-center gap-s3 border-t border-border">
+              <Bead size={24} color={color(cats?.find((c) => c.id === x.categoryId)?.color ?? null)} />
+              <View className="min-w-0 flex-1"><T numberOfLines={1} className="text-small">{x.name}</T><T className={`text-caption ${x.late ? "text-warning" : "text-text2"}`}>{x.note}</T></View>
+              <T font="number" className="text-small">{formatMoneyShort(x.amount, b.currency)}</T>
+            </View>
+          ))}
+          <T className="pt-s2 text-caption text-text2">{`${all.length > 4 ? `${all.length - 4} more after these. ` : ""}What your budget holds back is already out of today's amount.`}</T>
+        </>}
       </Loaded>
     </Card>
   );

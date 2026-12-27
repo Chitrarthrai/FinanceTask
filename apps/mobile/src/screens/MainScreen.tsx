@@ -1,11 +1,12 @@
 import { useBudget, useOpenTasks, useProfile, useTasks, useTransactions, type BudgetData } from "@financetask/api";
-import type { BudgetForm } from "@financetask/core";
+import { heroView, moodOf, type BudgetForm } from "@financetask/core";
 import { useCallback, useEffect, useState, type ComponentProps } from "react";
 import { ActivityIndicator, BackHandler, Pressable, View } from "react-native";
 import { aiOn } from "../lib/ai";
 import { useEntry, type Entry } from "../lib/entry";
 import { setWidgets } from "../lib/phone";
-import { usePrivacy, useRemindersOn } from "../lib/prefs";
+import { usePrivacy, useRemindersOn, useTheme } from "../lib/prefs";
+import { setMood } from "../ui/Aurora";
 import { plan, planReminders } from "../lib/reminders";
 import { widgetData } from "../lib/widgets";
 import { Button, Icon, T, type IconName } from "../ui/kit";
@@ -31,7 +32,7 @@ export function MainScreen() {
   const [fan, setFan] = useState(false);
   const [searching, setSearching] = useState(false);
   const [first, setFirst] = useState<First>({ n: 0 }); // where a page starts when something else opened it
-  const [asking, setAsking] = useState<{ open: boolean; text: string } | null>(null); // null: not used yet
+  const [asking, setAsking] = useState<{ open: boolean; text: string; scan?: number } | null>(null); // null: not used yet
   const [setup, setSetup] = useState(false);
   const [started, setStarted] = useState(false); // the setup stays in the background, so "Finish later" keeps the answers
   const [draft, setDraft] = useState<BudgetForm | null>(null); // budget edits outlive the Settings tab
@@ -51,10 +52,12 @@ export function MainScreen() {
     if (a === "task") go("tasks", { tasks: { add: {} } });
     else if (a === "note") go("tasks", { tasks: { part: "notes", newNote: true } });
     else if (a === "sms") go("money", { money: { part: "review" } });
+    else if (a === "scan" || a === "ask") { setFan(false); setAsking((was) => ({ open: true, text: "", scan: (was?.scan ?? 0) + Number(a === "scan") })); }
     else { setFan(false); setAdding({ type: a }); }
   };
+  const shutAsking = () => setAsking((was) => ({ ...was, open: false, text: "" }));
   const place = (p: Place) => {
-    if (p === "review" || p === "categories" || p === "insights") go("money", { money: { part: p } });
+    if (p === "review" || p === "categories" || p === "insights" || p === "repeats") go("money", { money: { part: p } });
     else if (p === "board" || p === "calendar" || p === "notes") go("tasks", { tasks: { part: p } });
     else go(p);
   };
@@ -88,7 +91,7 @@ export function MainScreen() {
       <OfflineBar zone={b?.timezone ?? "Asia/Kolkata"} currency={b?.currency ?? "INR"} />
       {started && b?.health === "unconfigured" && <View style={{ flex: 1, display: setup ? "flex" : "none" }}><SetupScreen b={b} onClose={() => { setSetup(false); setTab("home"); }} /></View>}
       {!(setup && b?.health === "unconfigured") && <>
-      {tab === "home" ? <HomeScreen onAsk={aiOn() ? () => setAsking({ open: true, text: "" }) : undefined} onSearch={() => setSearching(true)} onAdd={() => setAdding({})} onSeeAll={() => setTab("money")} onCategory={(id) => go("money", { money: { category: id ?? "none" } })} onTasks={() => setTab("tasks")} onSetup={() => { setStarted(true); setSetup(true); }} />
+      {tab === "home" ? <HomeScreen onAsk={aiOn() ? () => setAsking((was) => ({ ...was, open: true, text: "" })) : undefined} onRepeats={() => place("repeats")} onSearch={() => setSearching(true)} onAdd={() => setAdding({})} onSeeAll={() => setTab("money")} onCategory={(id) => go("money", { money: { category: id ?? "none" } })} onTasks={() => setTab("tasks")} onSetup={() => { setStarted(true); setSetup(true); }} />
         : tab === "settings" ? <SettingsScreen b={b} draft={draft} setDraft={setDraft} />
         : !b ? needsBudget : tab === "money" ? <MoneyScreen key={first.n} b={b} first={first.money} /> : <TasksScreen key={first.n} b={b} first={first.tasks} />}
       <View className="absolute inset-x-4 bottom-4 h-[68px] flex-row items-center gap-s1 rounded-full border border-border bg-surface1 px-s2">
@@ -103,9 +106,9 @@ export function MainScreen() {
       </>}
       {b && <Outside b={b} />}
       {fan && <QuickAdd onPick={quick} onClose={() => setFan(false)} />}
-      {searching && b && <CommandSheet b={b} onAsk={aiOn() ? (text) => { setSearching(false); setAsking({ open: true, text }); } : undefined} onClose={() => setSearching(false)} onPlace={place} onExpense={(d) => { setSearching(false); setAdding(d); }} onTask={(title) => go("tasks", { tasks: { add: { title } } })} onOpen={(t) => go("money", { money: { open: t } })} />}
-      {asking && b && <AssistantSheet b={b} open={asking.open} first={asking.text} onClose={() => setAsking({ open: false, text: "" })} onEdit={({ ready }) => {
-        setAsking({ open: false, text: "" });
+      {searching && b && <CommandSheet b={b} onAsk={aiOn() ? (text) => { setSearching(false); setAsking((was) => ({ ...was, open: true, text })); } : undefined} onClose={() => setSearching(false)} onPlace={place} onExpense={(d) => { setSearching(false); setAdding(d); }} onTask={(title) => go("tasks", { tasks: { add: { title } } })} onOpen={(t) => go("money", { money: { open: t } })} />}
+      {asking && b && <AssistantSheet b={b} open={asking.open} first={asking.text} scanNow={asking.scan} onClose={shutAsking} onEdit={({ ready }) => {
+        shutAsking();
         if (ready.kind === "task") go("tasks", { tasks: { add: { title: ready.input.title, date: ready.date ?? undefined } } });
         else setAdding({ type: ready.input.type, amount: ready.input.amount, title: ready.input.title, date: ready.date });
       }} />}
@@ -118,6 +121,8 @@ export function MainScreen() {
 function Outside({ b }: { b: BudgetData }) {
   const next = useOpenTasks(3).data, list = useTransactions(b.today.slice(0, 7)).data, hidden = usePrivacy();
   useEffect(() => { if (next) setWidgets(widgetData(b, next, list, hidden)); }, [b, next, list, hidden]);
+  const theme = useTheme();
+  useEffect(() => { setMood(theme === "money" ? moodOf(heroView(b, b.currency).state, b.timeline, b.today) : null); return () => setMood(null); }, [b, theme]);
   const on = useRemindersOn(), tasks = useTasks().data, quiet = useProfile().data?.quietHours;
   useEffect(() => {
     if (on && (!tasks || quiet === undefined)) return; // not known yet: what was planned stays

@@ -6,7 +6,7 @@ import { Field, Loaded, T } from "./kit";
 import { Sheet } from "./Sheet";
 import { TransactionRow } from "./TransactionRow";
 
-export const PLACES = [["home", "Home"], ["money", "Transactions"], ["review", "Review"], ["categories", "Categories"], ["insights", "Analytics and reports"], ["tasks", "Tasks"], ["board", "Task board"], ["calendar", "Calendar"], ["notes", "Notes"], ["settings", "Settings"]] as const;
+export const PLACES = [["home", "Home"], ["money", "Transactions"], ["review", "Review"], ["categories", "Categories"], ["insights", "Analytics and reports"], ["repeats", "Repeats"], ["tasks", "Tasks"], ["board", "Task board"], ["calendar", "Calendar"], ["notes", "Notes"], ["settings", "Settings"]] as const;
 export type Place = (typeof PLACES)[number][0];
 
 /** Type to add, to go somewhere, or to find an entry from any month. Nothing is saved from here: it opens the form. */

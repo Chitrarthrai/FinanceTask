@@ -16,6 +16,7 @@ export * from "./queries/notifications";
 export * from "./queries/receipts";
 export * from "./queries/recurring";
 export * from "./report";
+export * from "./bills";
 export type { PhoneFile } from "./queries/files";
 export * from "./year";
 export * from "./queries/ai";

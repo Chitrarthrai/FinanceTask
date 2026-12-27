@@ -2,20 +2,34 @@ import { useSaveProfile, type Profile } from "@financetask/api";
 import { errorText, type CurrencyCode } from "@financetask/core";
 import { useState } from "react";
 import { View } from "react-native";
+import { ACCENTS, setAccent, setTheme, THEMES, useAccent, useTheme } from "../lib/prefs";
 import { Button, Card, Choice, Field, T } from "./kit";
+import { applyTheme, useScheme } from "./theme";
+import tokens from "@financetask/ui-tokens/tokens.json";
 
 const CURRENCIES: Record<CurrencyCode, string> = { INR: "₹ Rupee", USD: "$ US dollar", EUR: "€ Euro", GBP: "£ Pound", JPY: "¥ Yen", AUD: "A$ Australian dollar" };
 const known = (zone: string) => { try { new Intl.DateTimeFormat("en", { timeZone: zone }); return true; } catch { return false; } };
 
-/** These follow the account, so the website changes too. */
+const LOOKS = { system: "Like the phone", light: "Light", dark: "Dark", money: "Money" };
+
+/** The look is for this phone. The rest follows the account, so the website changes too. */
 export function PreferencesPart({ p }: { p: Profile }) {
   const save = useSaveProfile();
   const phone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const [zone, setZone] = useState(p.timezone);
   const [wrong, setWrong] = useState(false);
   const setTo = (timezone: string) => { setZone(timezone); setWrong(!known(timezone)); if (known(timezone)) save.mutate({ timezone }); };
+  const look = useTheme(), accent = useAccent(), scheme = useScheme();
   return (
     <>
+      <Card className="gap-s3">
+        <T font="medium" className="text-small text-text2">Theme</T>
+        <Choice options={THEMES.map((value) => ({ value, label: LOOKS[value] }))} value={look} onChange={(t) => { setTheme(t); applyTheme(t); }} />
+        <T className="text-caption text-text2">Money: dark, with a background that changes with how today is going.</T>
+        <T font="medium" className="text-small text-text2">Accent</T>
+        <Choice options={ACCENTS.map((value) => ({ value, label: value[0].toUpperCase() + value.slice(1), dot: tokens.blends[value][scheme].primary }))} value={accent} onChange={setAccent} />
+        <T className="text-caption text-text2">Both are for this phone only.</T>
+      </Card>
       <Card className="gap-s3">
         <T font="medium" className="text-small text-text2">Week starts on</T>
         <Choice options={[{ value: "1", label: "Monday" }, { value: "0", label: "Sunday" }]} value={p.weekStart === 0 ? "0" : "1"} onChange={(v) => save.mutate({ weekStart: v === "0" ? 0 : 1 })} />

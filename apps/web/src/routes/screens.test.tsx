@@ -1007,6 +1007,24 @@ describe("Desktop", () => {
 });
 
 describe("Milky Way", () => {
+  it("comes closer with two fingers or the keyboard, and goes back", () => {
+    show(<Home />, "/");
+    fireEvent.click(screen.getByRole("radio", { name: "Milky Way" }));
+    const scene = screen.getByRole("group", { name: /Milky Way/ }), zoom = () => Number(scene.style.getPropertyValue("--zoom"));
+    const at = (type: string, pointerId: number, clientX: number) => fireEvent(scene, Object.assign(new MouseEvent(type, { bubbles: true, clientX, clientY: 0 }), { pointerId }));
+    at("pointerdown", 1, 100); at("pointerdown", 2, 200);
+    at("pointermove", 2, 300);
+    expect(zoom()).toBeCloseTo(2);
+    at("pointermove", 2, 900);
+    expect(zoom()).toBe(2.5);
+    at("pointerup", 2, 900); at("pointerup", 1, 100);
+    fireEvent.click(screen.getByRole("button", { name: "Back to full view" }));
+    expect(zoom()).toBe(1);
+    fireEvent.keyDown(scene, { key: "+" });
+    expect(zoom()).toBeCloseTo(1.25);
+    fireEvent.keyDown(scene, { key: "0" });
+    expect(zoom()).toBe(1);
+  });
   it("is one switch away on Home, stays chosen, and a planet opens its amount and transactions", () => {
     show(<Home />, "/");
     expect(screen.queryByRole("group", { name: /Milky Way/ })).toBeNull();

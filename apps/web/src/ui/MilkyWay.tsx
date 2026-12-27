@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import type { CategorySpend, Transaction } from "@financetask/api";
 import { formatMoneyShort, percentOf, type CurrencyCode, type HeroState } from "@financetask/core";
 import { Link } from "react-router-dom";
@@ -10,6 +10,8 @@ import { Orb } from "./Orb";
 const px = (n: number) => `${n}px`;
 /** Everything facing the viewer is drawn this much bigger and scaled back down: browsers draw moving 3D layers at 1x, which blurs them on sharp screens. */
 const SHARP = 3;
+/** How far a pinch comes in. */
+const CLOSEST = 2.5;
 /** Room for the glow around a planet, which also makes it easier to tap. */
 const GLOW = 14;
 /** A square of side 2r centred on the origin. */
@@ -17,7 +19,7 @@ const disc = (r: number): CSSProperties => ({ left: -r, top: -r, width: 2 * r, h
 
 /**
  * The month as a Milky Way: today's orb in the centre, categories as planets, transactions as stars.
- * CSS does the turning, so nothing runs in JavaScript while it idles. Drag, flick or use the arrow keys to turn it.
+ * CSS does the turning, so nothing runs in JavaScript while it idles. Drag, flick or use the arrow keys to turn it; pinch, or press + and −, to come closer.
  */
 export function MilkyWay({ below, rows, transactions, colors, state, fill, dayOfMonth, currency, width = 320, height = 260 }: {
   /** The opened planet's card goes under the picture, not beside it. */
@@ -46,6 +48,22 @@ export function MilkyWay({ below, rows, transactions, colors, state, fill, dayOf
   const view = useRef({ tilt: 64, turn: -12 });
   const drag = useRef<{ x: number; y: number; at: number; speed: number; moved: boolean } | null>(null);
   const frame = useRef(0);
+  const zoom = useRef(1), fingers = useRef(new Map<number, { x: number; y: number }>()), pinch = useRef<{ apart: number; zoom: number } | null>(null);
+  const [near, setNear] = useState(false);
+  const zoomTo = useCallback((z: number) => {
+    zoom.current = Math.min(CLOSEST, Math.max(1, z));
+    scene.current?.style.setProperty("--zoom", String(zoom.current));
+    setNear(zoom.current > 1.01);
+  }, []);
+  // A pinch on a trackpad comes as a wheel with Ctrl. React's own listener can't keep the page from zooming.
+  useEffect(() => {
+    const el = scene.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => { if (e.ctrlKey) { e.preventDefault(); zoomTo(zoom.current * Math.exp(-e.deltaY / 100)); } };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [zoomTo, visuals]);
+  const apart = () => { const [a, b] = [...fingers.current.values()]; return Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)); };
   const [openId, setOpenId] = useState<string | null | undefined>();
   const [jig, setJig] = useState(false);
   const open = list.find((p) => p.id === openId);
@@ -63,9 +81,18 @@ export function MilkyWay({ below, rows, transactions, colors, state, fill, dayOf
   };
   const onDown = (e: PointerEvent) => {
     cancelAnimationFrame(frame.current);
+    fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (fingers.current.size === 2) { drag.current = null; pinch.current = { apart: apart(), zoom: zoom.current }; return; }
+    if (fingers.current.size > 2) return;
     drag.current = { x: e.clientX, y: e.clientY, at: e.timeStamp, speed: 0, moved: false };
   };
   const onMove = (e: PointerEvent) => {
+    if (fingers.current.has(e.pointerId)) fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch.current) {
+      scene.current?.setPointerCapture?.(e.pointerId); // so no planet opens under a finger that lets go
+      zoomTo(pinch.current.zoom * (apart() / pinch.current.apart));
+      return;
+    }
     const d = drag.current;
     if (!d) return;
     const dx = e.clientX - d.x, dy = e.clientY - d.y;
@@ -83,7 +110,9 @@ export function MilkyWay({ below, rows, transactions, colors, state, fill, dayOf
     look(view.current.turn - dx * 0.5, view.current.tilt - dy * 0.4);
     Object.assign(d, { x: e.clientX, y: e.clientY, at: e.timeStamp, speed: (-dx * 0.5) / ms });
   };
+  const lift = (e: PointerEvent) => { fingers.current.delete(e.pointerId); if (fingers.current.size < 2) pinch.current = null; };
   const onUp = (e: PointerEvent) => {
+    lift(e);
     const d = drag.current;
     drag.current = null;
     if (!d?.moved || still || e.timeStamp - d.at > 80 || Math.abs(d.speed) < 0.02) return;
@@ -102,7 +131,9 @@ export function MilkyWay({ below, rows, transactions, colors, state, fill, dayOf
     if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
       e.preventDefault();
       look(view.current.turn + (e.key === "ArrowRight" ? -15 : 15));
-    } else if (e.key === "Escape" && open) setOpenId(undefined);
+    } else if (!e.ctrlKey && !e.metaKey && (e.key === "+" || e.key === "=" || e.key === "-")) zoomTo(zoom.current * (e.key === "-" ? 1 / 1.25 : 1.25));
+    else if (e.key === "0" && near) zoomTo(1);
+    else if (e.key === "Escape" && open) setOpenId(undefined);
   };
 
   const money = (n: number) => formatMoneyShort(n, currency);
@@ -131,9 +162,9 @@ export function MilkyWay({ below, rows, transactions, colors, state, fill, dayOf
   return (
     <div className="relative flex w-full flex-col items-center gap-3">
       <div
-        ref={scene} role="group" aria-label="Milky Way: this month's categories around today's money. Arrow keys turn it." data-still={still} data-jig={jig} data-open={Boolean(open)}
+        ref={scene} role="group" aria-label="Milky Way: this month's categories around today's money. Arrow keys turn it, plus and minus zoom." data-still={still} data-jig={jig} data-open={Boolean(open)} data-near={near}
         className="milky" style={{ width, height, "--pitch": "64deg", "--turn": "-12deg" } as CSSProperties}
-        onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => { drag.current = null; }} onKeyDown={onKeyDown}
+        onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={(e) => { lift(e); drag.current = null; }} onPointerLeave={(e) => { if (!e.currentTarget.hasPointerCapture?.(e.pointerId)) lift(e); }} onKeyDown={onKeyDown}
         onAnimationEnd={(e) => e.animationName === "milky-jig" && setJig(false)}
       >
         <div className="milky-sky" aria-hidden="true">
@@ -176,6 +207,7 @@ export function MilkyWay({ below, rows, transactions, colors, state, fill, dayOf
           })}
         </div>
       </div>
+      {near && <button type="button" className="btn btn-text" onClick={() => { zoomTo(1); scene.current?.querySelector<HTMLElement>(".planet")?.focus(); }}>Back to full view</button>}
       {card}
       {list.length === 0 && <p className="text-center text-[13px] text-text2">Nothing orbiting yet. Each category you spend on becomes a planet.</p>}
     </div>

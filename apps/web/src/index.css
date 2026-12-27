@@ -200,7 +200,8 @@ body {
 .milky-band { position: absolute; left: -10%; right: -10%; top: 38%; height: 26%; background: radial-gradient(50% 50% at 50% 50%, var(--band), transparent 70%); transform: rotate(-14deg); filter: blur(10px); }
 .star { position: absolute; left: 0; top: 0; width: 1px; height: 1px; border-radius: 9px; animation: twinkle 5s ease-in-out infinite; }
 @keyframes twinkle { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
-.milky-plane { position: absolute; left: 50%; top: 50%; width: 0; height: 0; --lean: 0deg; --tilt: calc(var(--pitch) - var(--lean)); transform: rotateX(var(--tilt)) rotateZ(var(--turn)); transition: --tilt 0.4s var(--ease-standard); animation: milky-bob 7s ease-in-out infinite; }
+.milky[data-near="true"] { overflow: clip; border-radius: var(--radius-lg); }
+.milky-plane { scale: var(--zoom, 1); position: absolute; left: 50%; top: 50%; width: 0; height: 0; --lean: 0deg; --tilt: calc(var(--pitch) - var(--lean)); transform: rotateX(var(--tilt)) rotateZ(var(--turn)); transition: --tilt 0.4s var(--ease-standard); animation: milky-bob 7s ease-in-out infinite; }
 .milky-plane, .milky-plane :is(div) { transform-style: preserve-3d; }
 @media (hover: hover) { .milky:hover .milky-plane { --lean: 14deg; } }
 .milky:active .milky-plane { transition: none; }

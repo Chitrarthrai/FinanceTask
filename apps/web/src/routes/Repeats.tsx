@@ -1,5 +1,5 @@
 import { useBudget, useCategories, useChangeRepeat, useRepeats, type Repeat, type RepeatChange } from "@financetask/api";
-import { addDays, amountAdvice, errorText, formatMoney, fromMinor, longDate, nearDate, nextOccurrence, nth, parseAmount, shortDate, type Frequency, type LocalDate } from "@financetask/core";
+import { addDays, amountAdvice, errorText, EVERY, formatMoney, fromMinor, howOften, nearDate, nextOccurrence, parseAmount, type Frequency, type LocalDate } from "@financetask/core";
 import { useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { categoryColor } from "../lib/format";
@@ -17,10 +17,6 @@ import { Shell } from "../ui/Shell";
 import { Empty, LoadFailed, LoadingRows } from "../ui/States";
 import { TransactionPanel } from "../ui/TransactionPanel";
 
-const EVERY: Record<Frequency, string> = { daily: "Every day", weekly: "Every week", monthly: "Every month", yearly: "Every year" };
-const weekday = (d: LocalDate) => longDate(d).split(",")[0].split(" ")[0];
-/** "Every month on the 19th" */
-const how = (every: Frequency, d: LocalDate) => `${EVERY[every]}${every === "daily" ? "" : every === "weekly" ? ` on ${weekday(d)}` : every === "monthly" ? ` on the ${nth(Number(d.slice(8)))}` : ` on ${shortDate(d)}`}`;
 const small = (s: string) => s[0].toLowerCase() + s.slice(1);
 /** A change that isn't saved yet. `date` only when it was picked. */
 interface Draft { amount: string; frequency: Frequency; date: LocalDate | null }
@@ -90,7 +86,7 @@ export function Repeats() {
                     <span className="bead size-7" style={{ "--c": categoryColor(categories.data?.find((c) => c.id === r.categoryId)?.color ?? null) } as CSSProperties} aria-hidden="true" />
                     <span className="flex min-w-0 flex-1 basis-[150px] flex-col">
                       <span className="wrap-anywhere text-small font-semibold">{r.title}</span>
-                      <span className="text-caption text-text2">{how(every(r), r.anchorDate)}{r.active && ` · next ${nearDate(r.nextDate, b.today)}`}{drafts[r.id] && <span className="text-warning"> · not saved</span>}</span>
+                      <span className="text-caption text-text2">{howOften(every(r), r.anchorDate)}{r.active && ` · next ${nearDate(r.nextDate, b.today)}`}{drafts[r.id] && <span className="text-warning"> · not saved</span>}</span>
                     </span>
                     {!r.active && <span className="tag" style={{ "--tone": "var(--color-warning)" } as CSSProperties}>Paused</span>}
                     <span className={`num amt ml-auto text-small font-semibold ${r.type === "income" ? "text-success" : ""}`}>{r.type === "income" ? "+" : ""}{money(r.amount)}</span>
@@ -144,7 +140,7 @@ function ChangeForm({ r, draft, onDraft, stopping, today, currency, inline, busy
             {minor !== null && minor !== r.amount && <p className="amt -mt-2 text-caption text-warning">● Changed · was {money(r.amount)}</p>}
             <label className="label">How often<select className="field" value={frequency} onChange={(e) => set({ frequency: e.target.value as Frequency })}>{Object.entries(EVERY).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
             <DateField label="Next one on" min={addDays(today, 1)} value={next} tried={tried} onChange={(d) => set({ date: d })} onWrong={setHalf} />
-            <p className="rounded-2xl border border-border p-3 text-caption text-text2"><b className="block text-small font-semibold text-text">Only future ones change</b>{wrong ? "" : <>From {nearDate(next, today)} it adds <span className="amt">{money(minor!)}</span>, {small(how(frequency, anchor))}. </>}What it already added stays as it is. Your budget doesn't change with it.</p>
+            <p className="rounded-2xl border border-border p-3 text-caption text-text2"><b className="block text-small font-semibold text-text">Only future ones change</b>{wrong ? "" : <>From {nearDate(next, today)} it adds <span className="amt">{money(minor!)}</span>, {small(howOften(frequency, anchor))}. </>}What it already added stays as it is. Your budget doesn't change with it.</p>
             {tried && wrong && <p role="alert" className="text-caption text-danger">{wrong}</p>}
           </>
         )}

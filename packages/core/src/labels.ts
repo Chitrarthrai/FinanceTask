@@ -1,3 +1,4 @@
+import type { Frequency } from "./recurrence";
 import { addMonthsClamped, toLocalDate, toLocalTime, type LocalDate } from "./dates";
 
 /** LocalDates carry no zone, so they are formatted as UTC midnight in UTC. */
@@ -101,3 +102,7 @@ export function groupByDay<T extends Dated>(list: T[]): { date: LocalDate; items
       total: items.reduce((s, t) => s + (t.reviewStatus === "approved" ? (t.type === "income" ? t.amount : -t.amount) : 0), 0),
     }));
 }
+
+export const EVERY: Record<Frequency, string> = { daily: "Every day", weekly: "Every week", monthly: "Every month", yearly: "Every year" };
+/** "Every month on the 19th" */
+export const howOften = (every: Frequency, d: LocalDate) => `${EVERY[every]}${every === "daily" ? "" : every === "weekly" ? ` on ${longDate(d).split(",")[0].split(" ")[0]}` : every === "monthly" ? ` on the ${nth(Number(d.slice(8)))}` : ` on ${shortDate(d)}`}`;

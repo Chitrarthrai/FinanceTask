@@ -1,6 +1,6 @@
 import type { CategorySpend, Transaction } from "@financetask/api";
-import { armStars, formatMoneyShort, percentOf, planets, planetSpot, skyStars, type CurrencyCode, type HeroState, type Planet } from "@financetask/core";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { armStars, formatMoneyShort, percentOf, planets, planetSpot, skyStars, type CurrencyCode, type HeroState, type Planet, type Star } from "@financetask/core";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Easing, PanResponder, StyleSheet, View, type GestureResponderEvent } from "react-native";
 import Svg, { Circle, Defs, Ellipse, G, Path, RadialGradient, Stop } from "react-native-svg";
 import { hideAmounts, usePrivacy } from "../lib/prefs";
@@ -19,6 +19,16 @@ const START = { turn: -12 / 360, tilt: 64 };
 const REACH = 16;
 const centred = (r: number) => ({ position: "absolute" as const, left: -r, top: -r, width: 2 * r, height: 2 * r });
 
+/** Stars of one size and colour as one line of dots: a phone draws a few shapes much faster than two hundred. */
+function dots(stars: Star[]) {
+  const groups = new Map<string, { size: number; color: string | undefined; d: string }>();
+  for (const s of stars) {
+    const key = `${s.size}|${s.color}`, g = groups.get(key) ?? { size: s.size, color: s.color, d: "" };
+    g.d += `M${s.x.toFixed(1)} ${s.y.toFixed(1)}h.01`;
+    groups.set(key, g);
+  }
+  return [...groups.values()];
+}
 /** A spiral arm as one soft line. */
 const spiral = (R: number, arm: number) => Array.from({ length: 25 }, (_, i) => {
   const along = i / 24, angle = (arm * Math.PI) / 2 + along * 4.2, r = R * (0.34 + along * 0.72);
@@ -33,7 +43,9 @@ const arc = (r: number, from: number, to: number) => {
  * The month as a Milky Way: today's orb in the centre, categories as planets, transactions as stars.
  * The phone's own animation thread does the turning. Drag sideways to turn or tip it, tap a planet for its numbers.
  */
-export function MilkyWay({ rows, transactions, colors, state, fill, dayOfMonth, currency, width, height = 260, onCategory }: {
+export const MilkyWay = memo(function MilkyWay({ active = true, rows, transactions, colors, state, fill, dayOfMonth, currency, width, height = 260, onCategory }: {
+  /** False while it waits out of sight: it stands still then. */
+  active?: boolean;
   rows: CategorySpend[];
   transactions: Transaction[];
   /** Colour of each category, by id. */
@@ -85,13 +97,13 @@ export function MilkyWay({ rows, transactions, colors, state, fill, dayOfMonth, 
     });
   }, [clock, turn]);
 
-  const isOpen = Boolean(open);
+  const isOpen = Boolean(open), stopped = still || isOpen || !active;
   const rest = useRef<(push?: number) => void>(() => undefined);
-  rest.current = (push) => { if (!still && !isOpen) spin(push); };
+  rest.current = (push) => { if (!stopped) spin(push); };
   useEffect(() => {
-    if (still || isOpen) hold(); else spin();
+    if (stopped) hold(); else spin();
     return hold;
-  }, [still, isOpen, spin, hold]);
+  }, [stopped, spin, hold]);
 
   // A tap: the finger holds everything still, so the planet under it is where the numbers say.
   const down = useRef({ x: 0, y: 0 });
@@ -141,8 +153,9 @@ export function MilkyWay({ rows, transactions, colors, state, fill, dayOfMonth, 
   const disc = useMemo(() => [{ rotate: Animated.add(clock, turn).interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] }) }], [clock, turn]);
 
   const flat = FLAT[scheme];
-  const sky = useMemo(() => skyStars(width, height), [width, height]);
-  const arms = useMemo(() => armStars(R, transactions.filter((t) => t.type === "expense").slice(0, 120).map((t) => colors.get(t.categoryId ?? "") ?? "")), [R, transactions, colors]);
+  const spirals = useMemo(() => [0, 1, 2, 3].map((a) => spiral(R, a)).join(" "), [R]);
+  const sky = useMemo(() => dots(skyStars(width, height)), [width, height]);
+  const arms = useMemo(() => dots(armStars(R, transactions.filter((t) => t.type === "expense").slice(0, 120).map((t) => colors.get(t.categoryId ?? "") ?? ""))), [R, transactions, colors]);
 
   const money = (n: number) => { const text = formatMoneyShort(n, currency); return hidden ? hideAmounts(text) : text; };
   const use = (p: Planet) => (p.share === null ? "no limit set" : `${percentOf(p.amount, p.limit!)}% of ${money(p.limit!)}${p.share > 1 ? " · over limit" : p.share >= 0.85 ? " · near limit" : ""}`);
@@ -178,7 +191,7 @@ export function MilkyWay({ rows, transactions, colors, state, fill, dayOfMonth, 
               <Svg width={width} height={height}>
                 <Defs><RadialGradient id="band"><Stop offset="0" stopColor={flat.band} stopOpacity={0.2 * flat.much} /><Stop offset="1" stopColor={flat.band} stopOpacity={0} /></RadialGradient></Defs>
                 <Ellipse cx={width / 2} cy={height / 2} rx={width * 0.6} ry={height * 0.2} fill="url(#band)" transform={`rotate(-14 ${width / 2} ${height / 2})`} />
-                {sky.map((s, i) => <Circle key={i} cx={s.x} cy={s.y} r={s.size / 2} fill={flat.star} opacity={0.7} />)}
+                {sky.map((s) => <Path key={s.size} d={s.d} stroke={flat.star} strokeWidth={s.size} strokeLinecap="round" opacity={0.7} />)}
               </Svg>
             </View>
             <View style={{ position: "absolute", left: width / 2, top: height / 2, width: 0, height: 0 }}>
@@ -188,18 +201,23 @@ export function MilkyWay({ rows, transactions, colors, state, fill, dayOfMonth, 
                 <Svg width={2 * big} height={2 * big} viewBox={`${-big} ${-big} ${2 * big} ${2 * big}`}>
                   <Defs><RadialGradient id="core"><Stop offset="0" stopColor={flat.core} stopOpacity={0.3 * flat.much} /><Stop offset="1" stopColor={flat.core} stopOpacity={0} /></RadialGradient></Defs>
                   <Circle r={R * 0.75} fill="url(#core)" />
-                  {[0, 1, 2, 3].map((a) => <G key={a} fill="none" stroke={flat.band} strokeLinecap="round" strokeLinejoin="round">{[0.36, 0.3, 0.24, 0.18, 0.12, 0.06].map((w) => <Path key={w} d={spiral(R, a)} strokeWidth={R * w} strokeOpacity={0.026 * flat.much} />)}</G>)}
+                  <G fill="none" stroke={flat.band} strokeLinecap="round" strokeLinejoin="round">{[0.34, 0.22, 0.1].map((w) => <Path key={w} d={spirals} strokeWidth={R * w} strokeOpacity={0.05 * flat.much} />)}</G>
                   {[0.42, 0.58, 0.74, 0.9].map((f) => <Circle key={f} r={R * f} fill="none" stroke={color("borderStrong")} strokeOpacity={0.5} />)}
                   <Circle r={R * 1.06} fill="none" stroke={color("borderStrong")} strokeOpacity={0.5} strokeDasharray={[4, 5]} />
-                  {arms.map((s, i) => <Circle key={i} cx={s.x} cy={s.y} r={s.size / 2} fill={s.color === undefined ? flat.dim : paint(s.color || null)} opacity={s.color === undefined ? 0.6 : 1} />)}
+                  {arms.map((s) => <Path key={`${s.size}|${s.color}`} d={s.d} stroke={s.color === undefined ? flat.dim : paint(s.color || null)} strokeWidth={s.size} strokeLinecap="round" opacity={s.color === undefined ? 0.6 : 1} />)}
                 </Svg>
               </Animated.View>
-              {list.map((p, i) => {
-                const r = p.radius + 2, sweep = Math.min(200, (p.days / dayOfMonth) * 200);
+              {/* Two planets share a ring and its speed, so their trails are one picture. */}
+              {list.map((first, i) => {
+                if (i % 2) return null;
+                const r = first.radius + 2;
                 return (
-                  <Animated.View key={`t${p.id}`} style={[centred(r), { transform: moves[i].trail }]}>
+                  <Animated.View key={`t${first.ring}`} style={[centred(r), { transform: moves[i].trail }]}>
                     <Svg width={2 * r} height={2 * r} viewBox={`${-r} ${-r} ${2 * r} ${2 * r}`}>
-                      {sweep > 0 && [1, 2, 3, 4, 5, 6].map((n) => <Path key={n} d={arc(p.radius, (-sweep * n) / 6, (-sweep * (n - 1)) / 6)} fill="none" stroke={paint(p.color)} strokeWidth={3} strokeOpacity={0.85 * (1 - (n - 1) / 6)} />)}
+                      {list.slice(i, i + 2).map((p) => {
+                        const sweep = Math.min(200, (p.days / dayOfMonth) * 200), at = p.start - first.start;
+                        return sweep > 0 && [1, 2, 3, 4].map((n) => <Path key={`${p.id}${n}`} d={arc(p.radius, at - (sweep * n) / 4, at - (sweep * (n - 1)) / 4)} fill="none" stroke={paint(p.color)} strokeWidth={3} strokeOpacity={0.85 * (1 - (n - 1) / 4)} />);
+                      })}
                     </Svg>
                   </Animated.View>
                 );
@@ -246,4 +264,4 @@ export function MilkyWay({ rows, transactions, colors, state, fill, dayOfMonth, 
       )}
     </View>
   );
-}
+});

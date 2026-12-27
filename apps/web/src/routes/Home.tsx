@@ -1,6 +1,6 @@
 import { type CSSProperties, useMemo, useRef, useState } from "react";
-import { lineCategory, pocketSpendByCategory, statusOf, useBudget, useCategories, useOpenTasks, useProfile, useRepeats, useTransactions, useUpdateTask, type BudgetData, type Task, type Transaction } from "@financetask/api";
-import { addDays, addMonthsClamped, billsAhead, budgetOn, dayTitle, daysInMonth, dueLabel, errorText, formatMoney, formatMoneyShort, greeting, heroView, longDate, monthName, monthTitle, nth, percentOf, ranOutOn, settingsOn, shortDate, waitingBudget, weekdayDate, type HeroState, type LocalDate } from "@financetask/core";
+import { billsOf, pocketSpendByCategory, statusOf, useBudget, useCategories, useOpenTasks, useProfile, useRepeats, useTransactions, useUpdateTask, type BudgetData, type Task, type Transaction } from "@financetask/api";
+import { addDays, addMonthsClamped, budgetOn, dayTitle, daysInMonth, dueLabel, errorText, formatMoney, formatMoneyShort, greeting, heroView, longDate, monthName, monthTitle, nth, percentOf, ranOutOn, shortDate, waitingBudget, weekdayDate, type HeroState, type LocalDate } from "@financetask/core";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { categoryColor, quoted } from "../lib/format";
@@ -273,18 +273,7 @@ function BillsAhead({ b }: { b: BudgetData }) {
   const transactions = useTransactions(b.today.slice(0, 7));
   const categories = useCategories();
   const repeats = useRepeats();
-  const { fixed, variable } = settingsOn(b.plan, b.today);
-  const bills = useMemo(() => {
-    if (!transactions.data || !categories.data || !repeats.data) return null;
-    const filed = [...fixed, ...variable].map((line) => lineCategory(line, categories.data)?.id ?? null);
-    const costs = [...fixed.map((line) => ({ line, estimate: false })), ...variable.map((line) => ({ line, estimate: true }))].map((c, i) => {
-      const id = filed[i];
-      // Two costs in one category can't tell whose payment it was.
-      const own = id !== null && filed.filter((x) => x === id).length === 1;
-      return { ...c, categoryId: id, payments: own ? transactions.data.filter((t) => t.categoryId === id && t.type === "expense" && t.reviewStatus === "approved" && t.localDate <= b.today) : null };
-    });
-    return billsAhead(costs, repeats.data.flatMap((r) => (r.active && r.type === "expense" && r.frequency !== "none" ? [{ ...r, frequency: r.frequency }] : [])), b.today);
-  }, [transactions.data, categories.data, repeats.data, fixed, variable, b.today]);
+  const bills = useMemo(() => (transactions.data && categories.data && repeats.data ? billsOf(b, transactions.data, categories.data, repeats.data) : null), [b, transactions.data, categories.data, repeats.data]);
   const color = (id: string | null) => categoryColor(categories.data?.find((c) => c.id === id)?.color ?? null);
   const failed = [transactions, categories, repeats].some((q) => q.isError && !q.data);
   return (

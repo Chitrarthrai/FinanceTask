@@ -11,6 +11,7 @@ import { YearPart } from "../ui/YearPart";
 import { ShareButtons } from "../ui/ShareButtons";
 import { shareCsv } from "../lib/share";
 import { InsightsPart } from "../ui/InsightsPart";
+import { RepeatsPart } from "../ui/RepeatsPart";
 import { ReviewPart } from "../ui/ReviewPart";
 import { UndoBar, useUndoBar } from "../ui/UndoBar";
 import { TransactionRow } from "../ui/TransactionRow";
@@ -18,7 +19,7 @@ import { TransactionSheet } from "../ui/TransactionSheet";
 
 const SOURCES = { manual: "Added by hand", shared_sms: "Shared SMS", recurring: "Repeats", ai: "AI" } as const;
 
-type Part = "list" | "review" | "categories" | "insights";
+type Part = "list" | "review" | "categories" | "insights" | "repeats";
 /** `first`: where the + button or a search sent you. */
 export function MoneyScreen({ b, first }: { b: BudgetData; first?: { part?: Part; open?: Transaction; shared?: string; /** "none" is what has no category. */ category?: string } }) {
   const thisMonth = b.today.slice(0, 7);
@@ -56,9 +57,9 @@ export function MoneyScreen({ b, first }: { b: BudgetData; first?: { part?: Part
           <LeftToday b={b} />
           <T font="display" accessibilityRole="header" className="text-h2 text-text">Money</T>
         </View>
-        <Choice line options={[{ value: "list", label: "Transactions" }, { value: "review", label: waiting ? `Review · ${waiting}` : "Review" }, { value: "categories", label: "Categories" }, { value: "insights", label: "Analytics" }]} value={part} onChange={setPart} />
+        <Choice line options={[{ value: "list", label: "Transactions" }, { value: "review", label: waiting ? `Review · ${waiting}` : "Review" }, { value: "categories", label: "Categories" }, { value: "insights", label: "Analytics" }, { value: "repeats", label: "Repeats" }]} value={part} onChange={setPart} />
         {part === "insights" && <Choice options={[{ value: "month", label: "Month" }, { value: "year", label: "Year" }]} value={yearly ? "year" : "month"} onChange={(v) => setYearly(v === "year")} />}
-        {part !== "review" && !(part === "insights" && yearly) && <>
+        {part !== "review" && part !== "repeats" && !(part === "insights" && yearly) && <>
         <View className="flex-row items-center justify-between rounded-full border border-border bg-surface1/80">
           <IconButton icon="back" label="Previous month" onPress={() => setMonth(shiftMonth(month, -1))} />
           <T font="semibold" accessibilityLiveRegion="polite">{monthTitle(month)}</T>
@@ -86,7 +87,7 @@ export function MoneyScreen({ b, first }: { b: BudgetData; first?: { part?: Part
         </>}
         {remove.isError && <T accessibilityRole="alert" className="text-small text-danger">{`Couldn't delete it. ${errorText(remove.error, "Try again.")}`}</T>}
       </View>
-      {part === "insights" ? <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 150 }}>{yearly ? <YearPart b={b} /> : <InsightsPart key={month} b={b} month={month} />}</ScrollView> : part === "categories" ? <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 150 }}><CategoriesPart b={b} month={month} /></ScrollView> : part === "review" ? <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: 150 }}><ReviewPart shared={first?.shared} b={b} onUndo={undo.offer} /></ScrollView> : <Loaded query={list} what="your transactions">
+      {part === "insights" ? <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 150 }}>{yearly ? <YearPart b={b} /> : <InsightsPart key={month} b={b} month={month} />}</ScrollView> : part === "categories" ? <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 150 }}><CategoriesPart b={b} month={month} /></ScrollView> : part === "repeats" ? <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 150 }}><RepeatsPart b={b} onUndo={undo.offer} /></ScrollView> : part === "review" ? <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: 150 }}><ReviewPart shared={first?.shared} b={b} onUndo={undo.offer} /></ScrollView> : <Loaded query={list} what="your transactions">
         {(data) => (
           <FlatList
             data={groupByDay(data.filter(matches))}

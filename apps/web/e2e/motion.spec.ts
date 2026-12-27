@@ -16,7 +16,8 @@ test("a new theme opens as a circle, and nothing moves when motion is off", asyn
   await theme(page, "Still");
   await theme(page, "Dark");
   await expect(page.locator("html")).toHaveClass(/dark/);
-  expect(await moving(page)).toBe(0);
+  // What was already fading when motion went off may finish.
+  await expect.poll(() => moving(page), { timeout: 1500 }).toBe(0);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await theme(page, "Full");
   await page.goto("/");

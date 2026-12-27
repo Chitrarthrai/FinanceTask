@@ -170,7 +170,7 @@ export function Shell({ kicker, title, actions, home, back, onAdd, onNew, childr
         )}
         <Header as="header" className="flex flex-wrap items-center gap-x-4 gap-y-3 lg:flex-nowrap">
           {back && <Link to={back.to} aria-label={back.label} className="at-top round -mr-2"><Icon name="back" /></Link>}
-          <div className="page-title min-w-0 flex-1 lg:min-w-[220px] lg:max-w-[40%] lg:flex-none">
+          <div className="page-title min-w-0 flex-1 lg:min-w-[220px] lg:max-w-[40%] lg:flex-initial">
             {kicker && <p className="text-[13px] text-text2">{kicker}</p>}
             <h1 className="wrap-anywhere font-display text-[24px] font-semibold tracking-tight lg:text-[26px]">{title}</h1>
           </div>

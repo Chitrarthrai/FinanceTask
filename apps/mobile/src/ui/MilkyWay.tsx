@@ -201,7 +201,7 @@ export const MilkyWay = memo(function MilkyWay({ active = true, rows, transactio
                 <Svg width={2 * big} height={2 * big} viewBox={`${-big} ${-big} ${2 * big} ${2 * big}`}>
                   <Defs><RadialGradient id="core"><Stop offset="0" stopColor={flat.core} stopOpacity={0.3 * flat.much} /><Stop offset="1" stopColor={flat.core} stopOpacity={0} /></RadialGradient></Defs>
                   <Circle r={R * 0.75} fill="url(#core)" />
-                  <G fill="none" stroke={flat.band} strokeLinecap="round" strokeLinejoin="round">{[0.34, 0.22, 0.1].map((w) => <Path key={w} d={spirals} strokeWidth={R * w} strokeOpacity={0.05 * flat.much} />)}</G>
+                  <G fill="none" stroke={flat.band} strokeLinecap="round" strokeLinejoin="round">{[0.36, 0.3, 0.24, 0.18, 0.12, 0.06].map((w) => <Path key={w} d={spirals} strokeWidth={R * w} strokeOpacity={0.026 * flat.much} />)}</G>
                   {[0.42, 0.58, 0.74, 0.9].map((f) => <Circle key={f} r={R * f} fill="none" stroke={color("borderStrong")} strokeOpacity={0.5} />)}
                   <Circle r={R * 1.06} fill="none" stroke={color("borderStrong")} strokeOpacity={0.5} strokeDasharray={[4, 5]} />
                   {arms.map((s) => <Path key={`${s.size}|${s.color}`} d={s.d} stroke={s.color === undefined ? flat.dim : paint(s.color || null)} strokeWidth={s.size} strokeLinecap="round" opacity={s.color === undefined ? 0.6 : 1} />)}

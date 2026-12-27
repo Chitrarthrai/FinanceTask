@@ -97,18 +97,19 @@ function Modules({ b, onSeeAll, onRepeats, onCategory, onTasks, onSetup, onAdd }
 /** The orb or the Milky Way, with the switch between them. */
 function Visual({ b, state, fill, onCategory }: { b: BudgetData; state: HeroState; fill: number; onCategory: Go["onCategory"] }) {
   const chosen = useHero();
-  const shown = useDeferredValue(chosen); // the switch moves at once, also when the picture still has to be drawn
+  const later = useDeferredValue(chosen);
   // Drawing the Milky Way takes a phone a moment. It happens out of sight once Home is there, so switching only shows it.
   const [drawn, setDrawn] = useState(false);
   useEffect(() => { const timer = setTimeout(() => setDrawn(true), 1200); return () => clearTimeout(timer); }, []);
-  const galaxy = shown === "galaxy";
+  // Drawn already: shown together with the switch, and starts turning just after. Otherwise the switch moves first.
+  const galaxy = (drawn ? chosen : later) === "galaxy";
   return (
     <View className="w-full items-center gap-s3">
       <Choice options={[{ value: "orb", label: "Orb" }, { value: "galaxy", label: "Milky Way" }]} value={chosen} onChange={setHero} />
       <View className="w-full items-center">
         {!galaxy && <Orb state={state} fill={fill} />}
         {/* Not quite 0: at 0 Android doesn't draw it. */}
-        {(galaxy || drawn) && <View className="w-full" pointerEvents={galaxy ? "auto" : "none"} importantForAccessibility={galaxy ? "auto" : "no-hide-descendants"} accessibilityElementsHidden={!galaxy} style={galaxy ? undefined : { position: "absolute", top: 0, opacity: 0.004 }}><Galaxy active={galaxy} b={b} state={state} fill={fill} onCategory={onCategory} /></View>}
+        {(galaxy || drawn) && <View className="w-full" pointerEvents={galaxy ? "auto" : "none"} importantForAccessibility={galaxy ? "auto" : "no-hide-descendants"} accessibilityElementsHidden={!galaxy} style={galaxy ? undefined : { position: "absolute", top: 0, opacity: 0.004 }}><Galaxy active={later === "galaxy"} b={b} state={state} fill={fill} onCategory={onCategory} /></View>}
       </View>
     </View>
   );

@@ -41,11 +41,11 @@ export function Button({ label, kind = "primary", busy, ...rest }: PressableProp
   );
 }
 
-export function Field({ label, error, ...rest }: TextInputProps & { label: string; error?: string | null }) {
+export function Field({ label, error, bare, ...rest }: TextInputProps & { label: string; /** Without the words above it; a screen reader still says them. */ bare?: boolean; error?: string | null }) {
   const color = useColor();
   return (
     <View className="gap-s1">
-      <T font="medium" className="text-small text-text2">{label}</T>
+      {!bare && <T font="medium" className="text-small text-text2">{label}</T>}
       <TextInput accessibilityLabel={label} placeholderTextColor={color("muted")} {...rest} className={`min-h-[52px] rounded-md border bg-bg/60 px-s4 text-body text-text ${error ? "border-danger" : "border-borderStrong"}`} style={{ fontFamily: FONT.regular }} />
       {error ? <T accessibilityRole="alert" className="text-small text-danger">{error}</T> : null}
     </View>
@@ -93,6 +93,7 @@ const PATHS = {
   close: "M6 6l12 12M18 6 6 18",
   ai: "M12 2.500c.6 5.200 4.300 8.900 9.500 9.500-5.200.6-8.900 4.300-9.500 9.500-.6-5.200-4.300-8.900-9.500-9.500 5.200-.6 8.900-4.300 9.500-9.500Z",
   scan: "M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 9h8M8 12h8M8 15h5",
+  filter: "M4 6h16M7 12h10M10 18h4",
   search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM20 20l-4-4",
   in: "M17 7 7 17M7 9v8h8",
   out: "M7 17 17 7M9 7h8v8",

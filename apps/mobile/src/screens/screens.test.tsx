@@ -194,10 +194,16 @@ describe("Money search", () => {
   it("narrows the month, and says when nothing matches", async () => {
     await render(<MainScreen />);
     await fireEvent.press(screen.getByText("Money"));
-    await fireEvent.changeText(screen.getByLabelText("Search this month"), "chai");
+    expect(screen.queryByPlaceholderText("Title or note")).toBeNull();
+    await fireEvent.press(screen.getByLabelText("Search this month"));
+    await fireEvent.changeText(screen.getByPlaceholderText("Title or note"), "chai");
     expect(screen.getByLabelText(/^Chai/)).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText("Filters"));
     await fireEvent.press(screen.getByText("Income"));
+    await fireEvent.press(screen.getByText("Show results"));
     expect(screen.getByText("Nothing in December 2026 matches.")).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText("Remove filter Income"));
+    expect(screen.getByLabelText(/^Chai/)).toBeTruthy();
   });
 });
 
@@ -518,7 +524,7 @@ describe("The add sheet", () => {
   it("narrows by category and source, and says so", async () => {
     await render(<MainScreen />);
     await fireEvent.press(screen.getByText("Money"));
-    await fireEvent.press(screen.getByText("More filters"));
+    await fireEvent.press(screen.getByLabelText("Filters"));
     await fireEvent.press(screen.getByText("Shared SMS"));
     expect(screen.queryByLabelText(/^Chai/)).toBeNull();
     expect(screen.getByText(/Nothing in .* matches/)).toBeTruthy();

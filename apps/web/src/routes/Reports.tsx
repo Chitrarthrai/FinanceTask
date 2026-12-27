@@ -76,8 +76,8 @@ function Monthly({ tabs }: { tabs: React.ReactNode }) {
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">{tabs}{now ? <MonthNav month={month} thisMonth={m.thisMonth} onGo={m.go} /> : !m.failed && <span className="skeleton h-[52px] w-full rounded-full! lg:w-[344px]" aria-hidden="true" />}</div>
       {!b || !made ? (m.failed || !online ? <LoadFailed what="this report" error={m.error} onRetry={m.retry} /> : <LoadingRows what="this report" />) : (
-        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_360px]">
-          <section className={card} aria-labelledby="report">
+        <div className="grid grid-cols-1 items-start gap-5 lg:items-stretch lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_360px]">
+          <section className={`${card} flex flex-col`} aria-labelledby="report">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-3"><h2 id="report" className="font-semibold">{monthTitle(month)}{!past && <span className="font-normal text-text2"> so far</span>}</h2><Exports name={file} rows={csv} /></div>
             <table className="w-full text-small">
               <caption className="sr-only">What was planned and what happened in {monthTitle(month)}</caption>
@@ -105,7 +105,7 @@ function Monthly({ tabs }: { tabs: React.ReactNode }) {
 }
 
 const Breakdown = ({ rows, total, money }: { rows: { id: string | null; name: string; color: string | null; amount: number }[]; total: number; money: (v: number) => string }) => (
-  <ul className="grid grid-cols-[minmax(0,104px)_minmax(0,1fr)_auto_auto] gap-3">{rows.map((r) => (
+  <ul className="grid flex-1 content-between grid-cols-[minmax(0,104px)_minmax(0,1fr)_auto_auto] gap-3">{rows.map((r) => (
     <li key={r.id ?? "none"} className="col-span-full grid grid-cols-subgrid items-center text-[13px]">
       <span className="flex min-w-0 items-center gap-2"><span className="bead size-3" style={{ "--c": categoryColor(r.color) } as React.CSSProperties} aria-hidden="true" /><span className="truncate font-medium" title={r.name}>{r.name}</span></span>
       <span className="h-2 overflow-hidden rounded-r-[4px] bg-(--track)" aria-hidden="true"><span className="block h-full rounded-r-[4px]" style={{ width: `${(r.amount / rows[0].amount) * 100}%`, background: categoryColor(r.color) }} /></span>
@@ -148,8 +148,8 @@ function Yearly({ tabs }: { tabs: React.ReactNode }) {
             <div key={k} className="glass flex min-w-0 flex-col gap-1 p-4 lg:p-5"><dt className="text-[13px] text-text2">{k}</dt><dd className="flex flex-col gap-1"><span className="amt wrap-anywhere font-display text-[20px] font-semibold tracking-tight lg:text-[26px]">{v}</span>{n && <span className="text-caption text-text2">{n}</span>}</dd></div>
           ))}
         </dl>
-        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_360px]">
-          <div className="flex min-w-0 flex-col gap-5">
+        <div className="grid grid-cols-1 items-start gap-5 lg:items-stretch lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_360px]">
+          <div className="flex min-w-0 flex-col gap-5 lg:[&>:last-child]:flex-1">
             <section className={card} aria-labelledby="per-month">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-3"><h2 id="per-month" className="font-semibold">Spent each month</h2><Exports name={`FinanceTask ${year}`} rows={() => rows.map((m) => ({ Month: monthTitle(m.month), Income: fromMinor(m.income), Spent: fromMinor(m.spent), Saved: fromMinor(m.saved), "Pocket money left": m.left === null ? "" : fromMinor(m.left) }))} /></div>
               <MonthBars months={y.months} className="amt w-full" money={money} />
@@ -168,7 +168,7 @@ function Yearly({ tabs }: { tabs: React.ReactNode }) {
                 ))}</tbody>
               </table>
             </section>
-            <section className={card} aria-labelledby="year-categories"><h2 id="year-categories" className="mb-3 font-semibold">Categories over the year</h2>{y.categories.length ? <Breakdown rows={y.categories} total={y.spent} money={money} /> : <p className="text-small text-text2">Nothing spent.</p>}</section>
+            <section className={`${card} flex flex-col`} aria-labelledby="year-categories"><h2 id="year-categories" className="mb-3 font-semibold">Categories over the year</h2>{y.categories.length ? <Breakdown rows={y.categories} total={y.spent} money={money} /> : <p className="text-small text-text2">Nothing spent.</p>}</section>
           </div>
           <div ref={side} className="side flex min-w-0 flex-col gap-5">
             {picks && ([["Best month", picks.best], ["Hardest month", picks.hardest]] as const).map(([k, m]) => (

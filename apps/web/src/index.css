@@ -288,6 +288,13 @@ main :is(a, button, input, select, textarea, [tabindex]):not(.topbar *) { scroll
 .topbar[data-compact] input { text-overflow: ellipsis; }
 @media (min-width: 1024px) { .topbar[data-compact] > div { width: 100%; } }
 
+/* The filters stay within reach under the floating bar. See stuck() in lib/side.ts. */
+.filters { position: sticky; top: var(--under-bar); z-index: 8; }
+.filters::before { content: ""; position: absolute; inset: -8px; z-index: -1; border: 1px solid transparent; border-radius: 24px; pointer-events: none; }
+.filters[data-stuck]::before { background: var(--fill-raised); border-color: var(--glass-overlay-edge); box-shadow: 0 12px 32px rgb(var(--shade) / calc(0.5 * var(--shade-strength))); }
+/* On a phone only the chips stay: the search row above them goes under the bar. */
+@media (max-width: 1023px) { .filters { top: calc(var(--under-bar) - 60px); } .filters[data-stuck] > label { visibility: hidden; } .filters::before { inset: 52px -8px -4px; } }
+
 /* See lib/side.ts. */
 @media (min-width: 1024px) { .side { align-self: start; position: sticky; top: min(var(--under-bar), calc(100dvh - var(--h, 0px) - 24px)); } .side .side { position: static; align-self: auto; } }
 

@@ -16,6 +16,7 @@ import { DemoBanner, OffInDemo, useDemo } from "../ui/Demo";
 import { Icon } from "../ui/Icon";
 import { monthIn, MonthNav } from "../ui/MonthNav";
 import { Notice } from "../ui/Notice";
+import { stuck, toFirstRow } from "../lib/side";
 import { PickSelect } from "../ui/Pick";
 import { ReceiptViewer } from "../ui/Receipt";
 import { RepeatFailed, type FailedRepeat } from "../ui/RepeatFailed";
@@ -197,6 +198,9 @@ export function Transactions() {
   const wanted: TransactionSearch = { text: search.trim(), type: type === "all" ? undefined : type, categoryId: !category ? undefined : category === "none" ? null : category, source: (source || undefined) as Transaction["source"] | undefined };
   const monthRow = (t: Transaction) => <TransactionRow key={t.id} t={t} category={byId.get(t.categoryId ?? "")} currency={b!.currency} timeZone={b!.timezone} when={`${shortDate(t.localDate)} ${t.localDate.slice(0, 4)}`} onOpen={() => { navigate(pathname + query, { replace: true, state: { restore: { search, type, category, source, everywhere: everywhere === search } satisfies Filters } }); clear(); go(t.localDate.slice(0, 7)); open(t); setSeek(t.id); }} />;
 
+  const filters = `${search}|${type}|${category}|${source}`, shownFor = useRef(filters);
+  useEffect(() => { if (shownFor.current !== filters) { shownFor.current = filters; toFirstRow(); } }, [filters]);
+
   const addLine = roomy && b && (
     <AddLine
       start={start} onStarted={onStarted} categories={categories.data ?? []} past={history} spent={spent} defaultDate={past ? lastDay : undefined}
@@ -230,7 +234,7 @@ export function Transactions() {
         {/* One place in the tree for every width, so turning a tablet keeps what was typed. */}
         {addLine ? <div className="min-w-0">{addLine}</div> : roomy && !b && !loadError && !cut && <span className="skeleton h-[212px] rounded-[26px]! lg:h-[174px]" aria-hidden="true" />}
         <section className="flex min-w-0 flex-col gap-3.5 outline-none max-lg:order-1 lg:col-start-1" aria-label="Transactions" id="transactions" tabIndex={-1}>
-          <div className="flex flex-wrap items-center gap-2">
+          <div ref={stuck} className="filters flex flex-wrap items-center gap-2">
             <label className="field flex min-h-12! min-w-[200px] flex-1 items-center gap-2 max-lg:basis-full xl:min-w-[130px]">
               <span className="text-text2"><Icon name="search" /></span>
               <input id="search" type="search" aria-label="Search transactions" placeholder="Search title, note or amount" className="w-full min-w-0 bg-transparent text-[16px] outline-none lg:text-small" value={search} onChange={(e) => setSearch(e.target.value)} />

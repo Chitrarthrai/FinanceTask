@@ -35,6 +35,7 @@ const WORD = "DELETE";
 export function DeletePart({ p, onCancel }: { p: Profile; onCancel: () => void }) {
   const client = useApiClient();
   const [word, setWord] = useState("");
+  const [password, setPassword] = useState("");
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -42,11 +43,11 @@ export function DeletePart({ p, onCancel }: { p: Profile; onCancel: () => void }
   const remove = async () => {
     setBusy(true); setError(null);
     let clean: boolean;
-    try { clean = await deleteAccount(client); } catch (e) {
+    try { clean = await deleteAccount(client, password); } catch (e) {
       setBusy(false);
       // Only an answer from the server proves that nothing happened.
       const { status, code } = e as { status?: number; code?: string };
-      return setError(code === "not_started" || Number(status) >= 400 ? "Nothing was removed and you're still signed in. Try again in a few minutes." : `We couldn't tell whether it worked. ${errorText(e, "Check your connection.")} Close the app and open it again: if you can still see your data, nothing was removed.`);
+      return setError(code === "invalid_credentials" ? "That password is wrong. Nothing was removed." : code === "not_started" || Number(status) >= 400 ? "Nothing was removed and you're still signed in. Try again in a few minutes." : `We couldn't tell whether it worked. ${errorText(e, "Check your connection.")} Close the app and open it again: if you can still see your data, nothing was removed.`);
     }
     forgetWaiting();
     try { await signOut(client); await forgetLock(); } catch { /* the account is gone; the phone's sign-in ends by itself */ }
@@ -67,8 +68,9 @@ export function DeletePart({ p, onCancel }: { p: Profile; onCancel: () => void }
         <>
           <T font="semibold">Delete your account now?</T>
           <T className="text-small text-text2">{`This is ${p.email ?? "your account"}. It can't be undone, and we can't restore anything later.`}</T>
+          <Field label="Your password" secureTextEntry autoCapitalize="none" autoComplete="current-password" value={password} onChangeText={setPassword} />
           {error && <T accessibilityRole="alert" className="text-small text-danger">{error}</T>}
-          <Button kind="danger" label={busy ? "Deleting…" : "Delete my account"} busy={busy} disabled={busy} onPress={() => void remove()} />
+          <Button kind="danger" label={busy ? "Deleting…" : "Delete my account"} busy={busy} disabled={busy || !password} onPress={() => void remove()} />
           <Button kind="outline" label="Keep my account" disabled={busy} onPress={onCancel} />
         </>
       )}

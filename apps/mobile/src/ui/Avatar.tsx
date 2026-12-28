@@ -31,6 +31,7 @@ export function PhotoButtons({ p }: { p: Profile }) {
     } catch (e) { setError(`Not saved. ${errorText(e, "Try again.")}`); }
     setBusy(false);
   };
+  if (p.isDemo) return <T className="text-small text-text2">Photos are off in the demo: everyone trying it would see yours.</T>;
   return (
     <View className="gap-s2">
       <View className="flex-row flex-wrap gap-s2">

@@ -33,6 +33,7 @@ it("asks for the exact word, then once more, before anything is deleted", async 
   expect(next()).toBe(false);
   press("Continue");
   expect(api.deleteAccount).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByLabelText("Your password"), { target: { value: "pw" } });
   press("Delete my account");
   await waitFor(() => expect(api.signOut).toHaveBeenCalled());
   expect(accountGone()).toEqual({ clean: true });
@@ -41,6 +42,7 @@ it("says nothing was removed only when the server answered", async () => {
   api.deleteAccount.mockRejectedValueOnce(Object.assign(new Error("x"), { status: 500 })).mockRejectedValueOnce(new TypeError("Failed to fetch"));
   show(me());
   toLast();
+  fireEvent.change(screen.getByLabelText("Your password"), { target: { value: "pw" } });
   press("Delete my account");
   expect((await screen.findByRole("alert")).textContent).toMatch(/Nothing was removed/);
   press("Delete my account");

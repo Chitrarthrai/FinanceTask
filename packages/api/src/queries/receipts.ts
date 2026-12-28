@@ -1,5 +1,5 @@
 import type { ApiClient } from "../client";
-import { ApiError, unwrap } from "../errors";
+import { ApiError, unwrap, refused } from "../errors";
 import type { Transaction } from "../mappers";
 import { bodyOf, fileId, type PhoneFile } from "./files";
 
@@ -35,7 +35,8 @@ export async function replaceReceipt(client: ApiClient, userId: string, tx: Pick
     const res = await client.from("transactions").update({ receipt_path: path }).eq("id", tx.id).select("id");
     if (unwrap(res).length === 0) throw new ApiError("Transaction not found", { code: "PGRST116", status: 404 });
   } catch (e) {
-    if (path) await bucket(client).remove([path]); // nothing points at it; the first error is the one to report
+    // Nothing points at it. When only the answer got lost the row may, so then the file stays.
+    if (path && refused(e)) await bucket(client).remove([path]);
     throw e;
   }
   if (!tx.receiptPath) return true;

@@ -24,13 +24,13 @@ const PRIVACY: Doc = {
   kicker: "Privacy", title: "What happens to your data",
   short: [["eye", "We see only what you add", "No bank logins, no card numbers."], ["sms", "SMS is read on your device", "Only the entry you approve is saved."], ["close", "No selling, no ads", "And no tracking tools on this site."], ["lock", "Only you can open it", "Each account can read only its own rows."]],
   parts: [
-    ["What we collect", "Your email address, your name if you add one, and what you enter: transactions, categories, budget, tasks, notes, notes on your reports, pictures of receipts you attach, and a profile photo if you add one. If you approve an SMS paid to a UPI ID, we keep that UPI ID with the name and category you gave it, to fill them in next time. We also store your currency and time zone, and your reminder settings.", "Only what you type, paste or attach."],
+    ["What we collect", "Your email address, your name if you add one, and what you enter: transactions, categories, budget, tasks, notes, notes on your reports, pictures of receipts you attach, and a profile photo if you add one. If you approve an SMS paid to a UPI ID, we keep that UPI ID with the name and category you gave it, to fill them in next time. We also store your currency and time zone, and your reminder settings. If you allow notifications, we store the address your browser gives us for sending them.", "Only what you type, paste or attach."],
     ["What we never collect", "We don't ask for bank passwords or card numbers, and we don't read your contacts, your location or your messages.", "If a bank message contains an account number, it isn't saved."],
     ["How bank SMS is read", "You paste a message yourself. Your browser picks out the amount, the date and the shop. You check them, and only then is the entry saved.", "The text of the message stays on your device."],
     ...(aiOn() ? [
       ["AI features", "They are used only when you ask for them. The assistant sends your question and this month's summary: totals, category names, open tasks and your latest transactions. A receipt you scan or a note you use AI on is sent as it is. It goes through our server to Google Gemini; we don't add your name or email. Google handles it under its terms for the Gemini API, which on some plans let it use what it receives to improve its products.", "Don't scan or ask about anything you wouldn't want Google to have. Nothing is saved until you confirm it."],
     ] as Part[] : [["AI features", "There are none in the website at the moment, so nothing you enter goes to an AI model. If that changes, this page changes first."]] as Part[]),
-    ["Where it is kept", "Your data is stored with Supabase, the company that runs our database and sign-in. It travels encrypted. Your password is stored only in a scrambled form that we can't read back. Supabase also keeps technical logs, such as the network address of a request."],
+    ["Where it is kept", "Your data is stored with Supabase, the company that runs our database and sign-in. It travels encrypted. Your password is stored only in a scrambled form that we can't read back. Supabase also keeps technical logs, such as the network address of a request. Notifications for a closed page are delivered by your browser's own service: Google, Mozilla, Microsoft or Apple."],
     ["What stays in your browser", "Your sign-in, your display choices, and this month's entries, so that the app can show them without internet. Also notes that couldn't be saved yet, answers of a budget setup you haven't finished, and which reminders you have seen. Signing out removes the sign-in and the entries.", "On a shared computer, untick “Keep me signed in”, or sign out when you're done."],
     ["Deleting your data", "Entries you delete are removed from the database soon after, normally within two days. Settings, Data has a button that deletes the whole account with everything in it, at once. Our database provider's own backups can hold a copy for a while longer.", "You can do both yourself, at any time."],
   ],
@@ -45,7 +45,7 @@ function Legal({ doc }: { doc: Doc }) {
         <div className="flex flex-col items-start gap-2">
           <p className="font-mono text-[11px] font-semibold uppercase tracking-[.06em] text-text2">{doc.kicker}</p>
           <h1 className="font-display text-[32px] font-bold leading-tight tracking-tight lg:text-[40px]">{doc.title}</h1>
-          <p className="text-[13px] text-text2">Last updated 26 December 2026</p>
+          <p className="text-[13px] text-text2">Last updated 28 December 2026</p>
           <span className="tag" style={{ "--tone": "var(--color-warning)" } as React.CSSProperties}>Draft · not legal advice</span>
         </div>
         <section aria-labelledby="short" className="glass p-5">

@@ -15,7 +15,7 @@ export interface Message { id: string; role: "user" | "assistant"; text: string;
 
 export function useAiUsage() {
   const client = useApiClient(), today = useBudget().data?.today, demo = useProfile().data?.isDemo;
-  return useQuery({ queryKey: ["ai-usage", today, demo], enabled: today !== undefined && demo !== undefined, queryFn: () => fetchAiUsage(client, today!, demo!) });
+  return useQuery({ queryKey: ["ai-usage", today, demo], enabled: today !== undefined && demo !== undefined, queryFn: () => fetchAiUsage(client, demo!) });
 }
 
 /** Turns proposals into cards, leaving out what couldn't be saved anyway. */

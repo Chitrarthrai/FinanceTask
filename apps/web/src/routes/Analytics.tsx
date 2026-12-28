@@ -1,5 +1,5 @@
 import { pocketSpendByCategory, topShop, useTransactions } from "@financetask/api";
-import { compareSpending, daysUnderBudget, formatMoneyShort, heroView, insights, monthName, nth, percentOf, settingsOn, shiftMonth, type LocalDate } from "@financetask/core";
+import { compareSpending, daysUnderBudget, formatMoneyShort, heroView, insights, monthName, nth, percentOf, settingsOn, shiftMonth, type LocalDate, spentBeforeBudget } from "@financetask/core";
 import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { categoryColor } from "../lib/format";
 import { usePrefs } from "../lib/prefs";
@@ -40,7 +40,8 @@ export function Analytics() {
     const money = (v: number) => formatMoneyShort(v, b.currency);
     const name = monthName(month), prevName = monthName(prev);
     const spent = b.spentBeforeToday + b.spentToday, n = Number(day.slice(8));
-    const closed = b.timeline.filter((d) => (past ? true : d.date < day)), under = daysUnderBudget(closed);
+    const closed = b.timeline.filter((d) => !d.noBudget && (past || d.date < day)), under = daysUnderBudget(closed);
+    const gone = spentBeforeBudget(b.plan, b.today);
     const active = b.timeline.filter((d) => (d.spent ?? 0) > 0).length, few = active < 3;
     const compared = Boolean(last.data?.some((t) => t.type === "expense" && t.reviewStatus === "approved"));
     const pending = !last.data && !last.isError && online, missing = !last.data && !pending;
@@ -76,6 +77,7 @@ export function Analytics() {
               <span className="num amt text-right font-semibold">{money(r.amount)}</span>
             </li>
           ))}</ul>}
+        {gone > 0 && <p className="mt-3 text-caption text-text2"><span className="amt">{money(gone)}</span> more was spent before you set up your budget. It has no category.</p>}
         {!planets && rows.length > 8 && <p className="mt-3 text-caption text-text2">And {rows.length - 8} smaller ones.</p>}
       </section>
     );

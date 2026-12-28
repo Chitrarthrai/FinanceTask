@@ -12,7 +12,8 @@ export async function listTransactions(client: ApiClient, month: string): Promis
     .gte("local_date", start)
     .lte("local_date", end)
     .is("deleted_at", null)
-    .order("occurred_at", { ascending: false });
+    .order("occurred_at", { ascending: false })
+    .order("created_at", { ascending: false }); // times are kept to the minute
   return unwrap(res).map(toTransaction);
 }
 
@@ -34,7 +35,7 @@ export async function searchTransactions(client: ApiClient, { text, type, catego
   if (type) q = q.eq("type", type);
   if (source) q = q.eq("source", source);
   if (categoryId !== undefined) q = categoryId === null ? q.is("category_id", null) : q.eq("category_id", categoryId);
-  return unwrap(await q.order("occurred_at", { ascending: false }).limit(SEARCH_LIMIT)).map(toTransaction);
+  return unwrap(await q.order("occurred_at", { ascending: false }).order("created_at", { ascending: false }).limit(SEARCH_LIMIT)).map(toTransaction);
 }
 
 // local_date is required by the generated Insert type, but the
@@ -83,6 +84,7 @@ export async function updateTransaction(client: ApiClient, id: string, input: Tr
     .update({ ...toColumns(v), ...(v.receiptPath === undefined ? {} : { receipt_path: v.receiptPath }) })
     .eq("id", id)
     .select("*");
+  if (res.error?.code === "23505") throw new ApiError("That day already has this repeating entry. Pick another day.", { code: "23505", status: res.status, plain: true });
   const row = unwrap(res)[0];
   if (!row) throw new ApiError("Transaction not found", { code: "PGRST116", status: 404 });
   return toTransaction(row);

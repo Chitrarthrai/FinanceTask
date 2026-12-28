@@ -50,17 +50,21 @@ export function Notes() {
     void navigate(`/notes?note=${id}`, { state: { newNote: true } });
   };
   const keep = useCallback((id: string, n: NoteInput | undefined) => { keepNoteDraft(storedUser(), id, n); setDrafts(noteDrafts(storedUser())); }, []);
+  // The note that had the focus is gone.
+  const focusPage = () => requestAnimationFrame(() => document.querySelector<HTMLElement>("main h1")?.focus({ preventScroll: true }));
   const onDelete = async (n: NoteInput) => {
     setError(null);
     const title = `Deleted ${quoted(nameOf(n))}`, detail = "Undo brings it back with its text";
     if (!saved?.some((x) => x.id === n.id)) {
       void navigate("/notes", { replace: true });
+      focusPage();
       if (n.title.trim() || n.body.trim()) undo.offer({ title, detail, run: async () => { keep(n.id, n); } });
       return;
     }
     try {
       await remove.mutateAsync({ id: n.id, deleted: true });
       void navigate("/notes", { replace: true });
+      focusPage();
       undo.offer({ title, detail, run: () => remove.mutateAsync({ id: n.id, deleted: false }) });
     } catch (e) { setError(`Couldn't delete ${quoted(nameOf(n))}. ${errorText(e, "Try again.")}`); }
   };

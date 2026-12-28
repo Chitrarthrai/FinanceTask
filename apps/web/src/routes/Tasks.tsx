@@ -46,7 +46,7 @@ export function Tasks() {
   const notDone = useNotDone();
   const remove = useDeleteTask();
   const undo = useUndo();
-  const { shown, flush } = useTaskEdits();
+  const { shown, flush, adding, dropped } = useTaskEdits();
   const [picked, setPicked] = useState<string>(); // the calendar's day
 
   const [panel, setPanel] = useState<{ task: Task } | { draft: TaskDraft; n: number } | null>(null);
@@ -64,7 +64,9 @@ export function Tasks() {
   const tasks = all.filter(fits);
   const filtered = Boolean(q || priority || due);
   const hidden = filtered && tasks.length === 0 ? all.filter(bySearch) : [];
-  const [added, setAdded] = useState<{ id: string; title: string } | null>(null);
+  const [newest, setAdded] = useState<{ id: string; title: string } | null>(null);
+  const onItsWay = newest && adding.find((a) => a.id === newest.id);
+  const added = newest && !onItsWay && !dropped.includes(newest.id) ? newest : null; // only once the server has it
   const unseen = added && filtered && all.some((t) => t.id === added.id) && !tasks.some((t) => t.id === added.id) ? added : null;
   const clear = () => { setSearch(""); setPriority(""); setDue(""); };
 
@@ -206,6 +208,8 @@ export function Tasks() {
       {asking && <NotDone key={asking.id} task={asking} zone={zone} pending={notDone.isPending} error={notDone.error} onSave={(r, d) => void saveNotDone(r, d)} onClose={() => { notDone.reset(); back(); setAsking(null); }} />}
       {spending && b && <TransactionPanel currency={b.currency} timeZone={b.timezone} onClose={() => setSpending(false)} />}
       {unseen && !error && <Notice raised={undo.open} action="Show it" onAction={() => { clear(); setAdded(null); }} onClose={() => setAdded(null)}>Added “{unseen.title}”. Your {q ? "search" : "filters"} {q ? "hides" : "hide"} it.</Notice>}
+      {newest && onItsWay && !onItsWay.failed && !wide && !error && <Notice raised={undo.open} onClose={() => setAdded(null)}>Adding “{newest.title}”…</Notice>}
+      {added && !unseen && !wide && !error && <Notice raised={undo.open} onClose={() => setAdded(null)}>Added “{added.title}”.</Notice>}
       {error && <Notice wrong raised={undo.open} onClose={() => setError(null)}>{error}</Notice>}
     </Shell>
   );

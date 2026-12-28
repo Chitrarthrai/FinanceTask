@@ -1,5 +1,5 @@
 import type { BudgetData, CategorySpend } from "@financetask/api";
-import { clock, daysUnderBudget, formatMoneyShort, monthName, monthTitle, percentOf, settingsOn, shortDate, weekdayDate, type BudgetLine, type TimelineDay, type YearMonth } from "@financetask/core";
+import { clock, daysUnderBudget, formatMoneyShort, monthName, monthTitle, percentOf, settingsOn, shortDate, weekdayDate, type BudgetLine, type TimelineDay, type YearMonth, spentBeforeBudget } from "@financetask/core";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { categoryColor } from "../../lib/format";
@@ -65,7 +65,7 @@ function Days({ days }: { days: TimelineDay[] }) {
 export function MonthPaper({ b, month, past, name, lines, rows, note }: { b: BudgetData; month: string; past: boolean; name: string | null; lines: Line[]; rows: CategorySpend[]; note: string }) {
   const money = (v: number) => formatMoneyShort(v, b.currency), s = settingsOn(b.plan, b.today), budgeted = b.health !== "unconfigured";
   const n = Number(b.today.slice(8)), spent = b.spentBeforeToday + b.spentToday, income = lines[0].actual ?? 0;
-  const closed = b.timeline.filter((d) => past || d.date < b.today), sum = rows.reduce((t, r) => t + r.amount, 0), limits = rows.reduce((t, r) => t + (r.limit ?? 0), 0);
+  const closed = b.timeline.filter((d) => !d.noBudget && (past || d.date < b.today)), gone = spentBeforeBudget(b.plan, b.today), sum = rows.reduce((t, r) => t + r.amount, 0), limits = rows.reduce((t, r) => t + (r.limit ?? 0), 0);
   const named = (ls: BudgetLine[]) => ls.map((l) => `${l.name} ${money(l.amount)}`).join(" · ");
   const now = new Date().toISOString();
   return (
@@ -75,7 +75,7 @@ export function MonthPaper({ b, month, past, name, lines, rows, note }: { b: Bud
       <section className="keep mb-5"><h2>Spending per day</h2><Days days={b.timeline} />{budgeted && <p className="soft mt-1 text-[10.5px]">Striped: over that day's allowance. Dashed line: the allowance. {daysUnderBudget(closed)} of {closed.length} closed days were under budget.</p>}</section>
       <div className="grid grid-cols-2 items-start gap-7">
         <section><h2>Summary</h2><table><thead><tr><th>Line</th><th>Planned</th><th>Actual</th></tr></thead><tbody>{lines.map((l) => <tr key={l.name}><td>{l.name}{l.name === "Fixed costs" && s.fixed.length > 0 ? <span className="soft block text-[10px]">{named(s.fixed)}</span> : l.name === "Changing bills" && s.variable.length > 0 ? <span className="soft block text-[10px]">{named(s.variable)}</span> : null}</td><td>{l.planned === null ? "—" : money(l.planned)}</td><td>{l.actual === null ? "—" : money(l.actual)}</td></tr>)}</tbody></table></section>
-        <section><h2>Pocket money by category</h2><table><thead><tr><th>Category</th><th>Spent</th><th>Limit</th><th>Used</th></tr></thead><tbody>{rows.map((r) => <tr key={r.id ?? "none"}><td><Dot color={r.color} />{r.name}</td><td>{money(r.amount)}</td><td>{r.limit ? money(r.limit) : "—"}</td><td>{r.limit ? `${percentOf(r.amount, r.limit)}%` : "—"}</td></tr>)}<tr className="font-semibold"><td>Total</td><td>{money(sum)}</td><td>{limits ? money(limits) : "—"}</td><td /></tr></tbody></table></section>
+        <section><h2>Pocket money by category</h2><table><thead><tr><th>Category</th><th>Spent</th><th>Limit</th><th>Used</th></tr></thead><tbody>{rows.map((r) => <tr key={r.id ?? "none"}><td><Dot color={r.color} />{r.name}</td><td>{money(r.amount)}</td><td>{r.limit ? money(r.limit) : "—"}</td><td>{r.limit ? `${percentOf(r.amount, r.limit)}%` : "—"}</td></tr>)}{gone > 0 && <tr><td>Before the budget was set up</td><td>{money(gone)}</td><td>—</td><td>—</td></tr>}<tr className="font-semibold"><td>Total</td><td>{money(sum + gone)}</td><td>{limits ? money(limits) : "—"}</td><td /></tr></tbody></table></section>
       </div>
       {note.trim() && <section className="mt-5"><h2>Notes</h2><p className="wrap-anywhere whitespace-pre-wrap">{note.trim()}</p></section>}
       <Foot>Amounts in {b.currency}. Pocket money is salary minus fixed costs, estimates for changing bills, and savings.</Foot>

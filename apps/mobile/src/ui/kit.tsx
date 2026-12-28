@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode, useState } from "react";
 import { errorText } from "@financetask/core";
 import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View, type PressableProps, type TextInputProps, type TextProps, type ViewProps } from "react-native";
 import Svg, { Path } from "react-native-svg";
@@ -43,10 +43,12 @@ export function Button({ label, kind = "primary", busy, ...rest }: PressableProp
 
 export function Field({ label, error, bare, ...rest }: TextInputProps & { label: string; /** Without the words above it; a screen reader still says them. */ bare?: boolean; error?: string | null }) {
   const color = useColor();
+  const [shown, setShown] = useState(false); // a password someone wants to check
+  const secret = rest.secureTextEntry;
   return (
     <View className="gap-s1">
-      {!bare && <T font="medium" className="text-small text-text2">{label}</T>}
-      <TextInput accessibilityLabel={label} placeholderTextColor={color("muted")} {...rest} className={`min-h-[52px] rounded-md border bg-bg/60 px-s4 text-body text-text ${error ? "border-danger" : "border-borderStrong"}`} style={{ fontFamily: FONT.regular }} />
+      {!bare && <View className="flex-row items-center justify-between"><T font="medium" className="text-small text-text2">{label}</T>{secret && <Pressable accessibilityRole="button" accessibilityLabel={`${shown ? "Hide" : "Show"} ${label.toLowerCase()}`} hitSlop={14} onPress={() => setShown(!shown)}><T font="semibold" className="text-small text-primary">{shown ? "Hide" : "Show"}</T></Pressable>}</View>}
+      <TextInput accessibilityLabel={label} placeholderTextColor={color("muted")} {...rest} secureTextEntry={secret && !shown} className={`min-h-[52px] rounded-md border bg-bg/60 px-s4 text-body text-text ${error ? "border-danger" : "border-borderStrong"}`} style={{ fontFamily: FONT.regular }} />
       {error ? <T accessibilityRole="alert" className="text-small text-danger">{error}</T> : null}
     </View>
   );

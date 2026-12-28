@@ -70,16 +70,6 @@ export function addMonthsClamped(anchor: LocalDate, n: number): LocalDate {
   return `${p4(ty)}-${p2(tm)}-${p2(Math.min(day, dim(ty, tm)))}`;
 }
 
-export function lastNMonths(today: LocalDate, n: number): string[] {
-  const { y, m } = parseDate(today);
-  const out: string[] = [];
-  for (let i = n - 1; i >= 0; i--) {
-    const idx = y * 12 + (m - 1) - i;
-    out.push(`${p4(Math.floor(idx / 12))}-${p2(idx % 12 + 1)}`);
-  }
-  return out;
-}
-
 /** True when `d` is a real calendar date in `YYYY-MM-DD` form (rejects 2026-02-30). */
 export function isLocalDate(d: unknown): d is LocalDate {
   if (typeof d !== "string") return false;

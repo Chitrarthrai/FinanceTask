@@ -21,7 +21,7 @@ export function widgetData(b: BudgetData, tasks: Task[], list: Transaction[] | u
   return {
     zone: b.timezone, setup: b.health === "unconfigured", days,
     // Days are written out: "today" would be wrong tomorrow.
-    tasks: tasks.slice(0, 3).map((t) => { const { date, time } = dueParts(t.dueAt, b.timezone); return { title: t.title, due: date ? `${weekdayDate(date)}${time ? ` · ${clock(t.dueAt!, b.timezone)}` : ""}` : "No date" }; }),
+    tasks: tasks.slice(0, 3).map((t) => { const { date, time } = dueParts(t.dueAt, b.timezone); return { title: hidden ? hideAmounts(t.title) : t.title, due: date ? `${weekdayDate(date)}${time ? ` · ${clock(t.dueAt!, b.timezone)}` : ""}` : "No date" }; }),
     ...(income !== undefined && { month: {
       title: `${monthName(b.today.slice(0, 7))} so far`, range: `until ${shortDate(b.today)}`, income: money(income), spent: money(b.spentBeforeToday + b.spentToday), saved: money(b.savings),
       bars: b.timeline.map((d) => (d.spent === null ? -1 : d.spent / top)), over: b.timeline.map((d) => d.spent !== null && d.spent > d.allowance),

@@ -14,6 +14,9 @@ export class ApiError extends Error {
   }
 }
 
+/** The server said no, so nothing was saved. Without an answer, or with one from a server in trouble, that isn't known. */
+export const refused = (e: unknown): boolean => { const { status = 0, code } = (e ?? {}) as { status?: number; code?: string }; return code === "cancelled" || (status >= 400 && status < 500 && status !== 408); };
+
 /** Returns `data` or throws `ApiError`. Every supabase-js call goes through this. */
 export function unwrap<T>(res: {
   data: T | null;

@@ -59,7 +59,7 @@ export function BudgetSection({ b, form, change, state, onSave, onDiscard, onDon
   return (
     <form onSubmit={onSubmit} noValidate className="contents">
       <Head title="Budget"><span className="text-caption text-text2">Nothing changes until you press Save</span></Head>
-      <div className="grid grid-cols-1 items-start gap-x-6 gap-y-3.5 xl:grid-cols-[minmax(0,1fr)_minmax(0,400px)]">
+      <div className="grid grid-cols-1 items-start gap-x-6 gap-y-3.5 min-[1440px]:grid-cols-[minmax(0,1fr)_minmax(0,400px)]">
       <fieldset disabled={state.at === "saving"} className="flex min-w-0 flex-col gap-3.5 disabled:opacity-60">
         <Money label="Salary, after tax" sign={sign} value={form.salary} was={changes.salary ? money(saved.monthlySalary) : undefined} onChange={(salary) => change({ salary })} />
         <label className={`label ${changes.payday ? "border-l-4 border-warning pl-2" : ""}`}>Credited on

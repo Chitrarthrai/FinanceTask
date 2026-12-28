@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from "react";
-import { updatePassword, useApiClient, useProfile } from "@financetask/api";
+import { signOut, updatePassword, useApiClient, useProfile } from "@financetask/api";
 import { useNavigate } from "react-router-dom";
 import { errorText } from "@financetask/core";
+import { linkRefused } from "../lib/ownLink";
 import { startPush } from "../lib/push";
 import { useTitle } from "../lib/useTitle";
 import { Aurora } from "../ui/Shell";
@@ -20,6 +21,15 @@ export function ResetPassword() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [other] = useState(linkRefused);
+  const signOutFirst = async () => {
+    const link = location.href;
+    setBusy(true);
+    try { await signOut(client); } catch (err) { setError(errorText(err, "Couldn't sign out. Try again.")); return setBusy(false); }
+    history.replaceState(null, "", link);
+    location.reload(); // now the link signs in
+  };
+
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!goodPassword(password, email)) return setError(`${PASSWORD_HINT}.`);
@@ -36,6 +46,19 @@ export function ResetPassword() {
     }
   };
 
+  // Without this, the form below would change the password of whoever is signed in here.
+  if (other) return (
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center p-4">
+      <Aurora />
+      <section className="glass-raised flex flex-col gap-4 p-7">
+        <h1 className="font-display text-h2 font-semibold">This link is for another account</h1>
+        <p className="wrap-anywhere text-text2">You're signed in here{email ? ` as ${email}` : ""}. Sign out to choose a new password for the account the link belongs to.</p>
+        {error && <p role="alert" className="text-[13px] text-danger">{error}</p>}
+        <button type="button" className="btn" disabled={busy} onClick={() => void signOutFirst()}>{busy ? "Signing out…" : "Sign out and continue"}</button>
+        <button type="button" className="btn btn-outline" disabled={busy} onClick={() => void navigate("/", { replace: true })}>Stay signed in</button>
+      </section>
+    </main>
+  );
   if (done) return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center p-4">
       <Aurora />

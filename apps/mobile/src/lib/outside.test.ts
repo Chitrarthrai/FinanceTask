@@ -31,6 +31,11 @@ describe("planning reminders", () => {
     expect(at(plan([task("e", { dueAt: evening }), task("n", { dueAt: night }), task("u", { dueAt: evening, priority: "urgent" })], zone, quiet, now)))
       .toEqual(["u 2026-12-21T17:30:00.000Z", "e 2026-12-22T01:30:00.000Z", "n 2026-12-22T01:30:00.000Z"]);
   });
+  it("covers amounts in a title when they are hidden", () => {
+    const rent = task("r", { title: "Pay rent ₹25,000" });
+    expect(plan([rent], zone, null, now, true)[0].title).toBe("Pay rent ₹••••");
+    expect(plan([rent], zone, null, now)[0].title).toBe("Pay rent ₹25,000");
+  });
   it("two changes in a row leave only the last set", async () => {
     const [a, b] = [plan([task("a", {}), task("b", {})], zone, null, now), plan([task("b", {})], zone, null, now)];
     await Promise.all([planReminders(a), planReminders(b)]);

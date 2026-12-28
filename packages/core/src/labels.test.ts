@@ -20,6 +20,7 @@ describe("errorText", () => {
   it("never shows a server's own words for a refusal either", () => {
     const api = (message: string, more: object) => Object.assign(new Error(message), { name: "ApiError" }, more);
     expect(errorText(api('new row violates check constraint "x"', { code: "23514", status: 400 }), "x")).toMatch(/didn't accept/);
+    expect(errorText(api("This account has reached its limit of 5000 payee names", { code: "23514", status: 400 }), "x")).toBe("This account has reached its limit of 5000 payee names. Delete some you no longer need.");
     expect(errorText(api("JWT expired", { code: "PGRST303", status: 401 }), "x")).toBe("Your sign-in has ended. Sign in again.");
     expect(errorText(api("Transaction not found", { code: "PGRST116", status: 404 }), "x")).toBe("It isn't there any more. Reload the page.");
     expect(errorText(api("Request rate limit reached", { code: "over_request_rate_limit", status: 429 }), "x")).toMatch(/Too many tries/);

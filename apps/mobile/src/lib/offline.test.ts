@@ -6,17 +6,25 @@ import { finishWaiting, isWaiting, noConnection, putAside, saveOrWait, send, sta
 import { nameOf } from "./waiting";
 
 jest.mock("expo-file-system", () => jest.requireActual("./files.mock"));
-const mockServer = { rows: [] as string[], down: false, refuse: null as string | null };
+const mockServer = { rows: [] as string[], titles: [] as string[], down: false, refuse: null as string | null, status: 409, note: null as unknown };
+const mockDrop = async (id: string) => {
+  if (mockServer.down) throw Object.assign(new Error("TypeError: Network request failed"), { status: 0 });
+  if (!mockServer.rows.includes(id)) throw Object.assign(new Error("not found"), { status: 404, code: "PGRST116" });
+  mockServer.rows = mockServer.rows.filter((r) => r !== id);
+};
 const mockAnswer = async (id: string) => {
   if (mockServer.down) throw Object.assign(new Error("TypeError: Network request failed"), { status: 0 });
-  if (mockServer.refuse === id) throw Object.assign(new Error("no such category"), { status: 409 });
+  if (mockServer.refuse === id) throw Object.assign(new Error("no such category"), { status: mockServer.status });
   mockServer.rows.push(id);
 };
 jest.mock("@financetask/api", () => ({
   allowRenewal: () => undefined,
   createTransaction: (_c: unknown, i: { id: string }) => mockAnswer(i.id),
   createTask: (_c: unknown, _u: string, id: string) => mockAnswer(id),
-  saveNote: (_c: unknown, _u: string, n: { id: string }) => mockAnswer(n.id),
+  saveNote: async (_c: unknown, _u: string, n: { id: string; title: string }) => { await mockAnswer(n.id); mockServer.titles.push(n.title); return { ...n, updatedAt: "saved" }; },
+  noteOnServer: async () => mockServer.note,
+  softDeleteTransaction: (_c: unknown, id: string) => mockDrop(id), setTaskDeleted: (_c: unknown, id: string, d: boolean) => (d ? mockDrop(id) : mockAnswer(`${id} back`)),
+  setNoteDeleted: (_c: unknown, id: string) => mockDrop(id), restoreTransaction: (_c: unknown, id: string) => mockAnswer(`${id} back`),
   sortNotes: (n: unknown[]) => n,
   toSpendEntry: (t: { amount: number; localDate: string; type: string }) => ({ amount: t.amount, localDate: t.localDate, countsAgainstPocket: t.type === "expense" }),
 }));
@@ -37,7 +45,7 @@ const ids = () => qc.getQueryData<Transaction[]>(["transactions", "2026-12"])!.m
 beforeEach(async () => {
   jest.useFakeTimers({ now: new Date("2026-12-15T08:00:00Z") });
   mockFiles.clear();
-  Object.assign(mockServer, { rows: [], down: false, refuse: null });
+  Object.assign(mockServer, { rows: [], titles: [], down: false, refuse: null, status: 409, note: null });
   start();
   tell("INITIAL_SESSION", { user: { id: "me" } });
   await jest.advanceTimersByTimeAsync(1);
@@ -138,5 +146,95 @@ describe("whose it is", () => {
       expect(qc.getQueryData<BudgetData>(["budget", "auto"])).toMatchObject({ today: day, remainingToday: budget(day).remainingToday });
       stop();
     }
+  });
+});
+
+describe("what may have reached the server without an answer", () => {
+  const lost = async () => { await saveOrWait(tea, async () => { mockServer.rows.push("tea"); throw Object.assign(new Error("Network request failed"), { status: 0 }); }); };
+  it("deletes it there too", async () => {
+    await lost();
+    takeBack("tea");
+    await jest.advanceTimersByTimeAsync(10);
+    expect(mockServer.rows).toEqual([]);
+    expect(ids()).toEqual(["old"]);
+  });
+  it("deletes it later when there is no connection, also after a restart", async () => {
+    await lost();
+    mockServer.down = true;
+    takeBack("tea");
+    await jest.advanceTimersByTimeAsync(10);
+    stop(); start(); tell("INITIAL_SESSION", { user: { id: "me" } });
+    await jest.advanceTimersByTimeAsync(10);
+    expect(mockServer.rows).toEqual(["tea"]);
+    mockServer.down = false;
+    await send();
+    expect(mockServer.rows).toEqual([]);
+  });
+  it("brings it back with Undo", async () => {
+    await lost();
+    const was = takeBack("tea")!;
+    await jest.advanceTimersByTimeAsync(10);
+    putAside(was);
+    await send();
+    expect(mockServer.rows).toEqual(["tea", "tea back"]);
+  });
+});
+
+it("keeps trying when the server is in trouble, and doesn't call the entry wrong", async () => {
+  putAside(tea);
+  Object.assign(mockServer, { refuse: "tea", status: 503 });
+  await send();
+  expect(isWaiting("tea")).toBe(true);
+  mockServer.refuse = null;
+  await send();
+  expect(mockServer.rows).toEqual(["tea"]);
+});
+
+it("one the server keeps failing on doesn't hold up the rest", async () => {
+  putAside(tea);
+  putAside({ ...tea, id: "bus", input: { ...tea.input } });
+  Object.assign(mockServer, { refuse: "tea", status: 500 });
+  await send();
+  expect(mockServer.rows).toEqual(["bus"]);
+  expect(isWaiting("tea")).toBe(true);
+});
+
+describe("a note changed without a connection", () => {
+  const note = (over = {}) => ({ id: "n", title: "Trip", body: "old", pinned: false, taskId: null, updatedAt: "1", ...over });
+  const edit = async (there: unknown) => {
+    await load(["notes"], [note()]);
+    mockServer.down = true;
+    await saveOrWait({ kind: "note", id: "n", input: { id: "n", title: "Trip", body: "mine", pinned: false, taskId: null } }, () => mockAnswer("n"));
+    Object.assign(mockServer, { down: false, note: there });
+    await send();
+    expect(isWaiting("n")).toBe(false);
+  };
+  it("is saved when nothing else changed", async () => { await edit({ note: note(), deleted: false }); expect(mockServer.rows).toEqual(["n"]); });
+  it.each([["changed", { note: note({ body: "theirs", updatedAt: "2" }), deleted: false }], ["deleted", { note: note({ updatedAt: "2" }), deleted: true }]])("becomes a second note when it was %s elsewhere", async (_what, there) => {
+    await edit(there);
+    expect(mockServer.rows).toHaveLength(1);
+    expect(mockServer.rows).not.toContain("n");
+    expect(mockServer.titles).toEqual(["Trip (from this phone)"]);
+  });
+  const mine = (body: string) => ({ kind: "note" as const, id: "n", input: { id: "n", title: "Trip", body, pinned: false, taskId: null } });
+  it("stays one note when it is edited again while the first change is on its way", async () => {
+    await load(["notes"], [note()]);
+    putAside(mine("first"));
+    mockServer.note = { note: note(), deleted: false };
+    const sending = send();
+    putAside(mine("second"));
+    await sending;
+    mockServer.note = { note: note({ body: "first", updatedAt: "saved" }), deleted: false };
+    await send();
+    expect(mockServer.titles).toEqual(["Trip", "Trip"]);
+  });
+  it.each([[false, "Trip"], [true, "Trip (from this phone)"]])("knows its own change when only the answer got lost (deleted since: %s)", async (deleted, title) => {
+    await load(["notes"], [note()]);
+    mockServer.down = true;
+    await saveOrWait(mine("first"), () => mockAnswer("n"));
+    putAside(mine("second"));
+    Object.assign(mockServer, { down: false, note: { note: note({ body: "first", updatedAt: "2" }), deleted } });
+    await send();
+    expect(mockServer.titles).toEqual([title]);
   });
 });

@@ -26,6 +26,11 @@ it("says what stands out against last month, today not counted as closed", () =>
     { tone: "good", title: "Shopping is down 20%", detail: "₹860 less than November so far." },
   ]);
 });
+it("days before the first budget are not counted as days under it", () => {
+  const some = days([1, 1, 1, 1, 1, 1, null]).map((d, i) => ({ ...d, ...(i < 2 ? { noBudget: true as const } : {}) }));
+  const out = insights({ month: "2026-12", open: true, days: some, compared: false, currency: "INR", changes: [], topShop: () => null });
+  expect(out[0].title).toBe("3 of 3 days closed under budget");
+});
 it("in a first month it looks at limits and weekends instead", () => {
   const out = insights({ month: "2026-12", open: true, days: [...days([1000, 1000, 1000, 1000, 90000, 90000, 1000]), ...days(Array(9).fill(null))], compared: false, currency: "INR", changes: compareSpending([s("Food", 516000, 600000)], []), topShop: () => null });
   expect(out.map((i) => i.title)).toEqual(["Food is at 86% of its limit", "6 of 6 days closed under budget", "Weekends took 97% of your spending"]);

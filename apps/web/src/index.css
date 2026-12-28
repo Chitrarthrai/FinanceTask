@@ -300,13 +300,6 @@ main :is(a, button, input, select, textarea, [tabindex]):not(.topbar *) { scroll
 
 /* The form panel: a side panel on desktop, a sheet on phones. */
 aside.panel { padding: 20px; position: sticky; top: var(--under-bar); max-height: calc(100dvh - var(--under-bar) - 24px); overflow-y: auto; scrollbar-width: thin; }
-@media (min-width: 1024px) {
-  .sheet-lg {
-    padding: 16px 20px; border-radius: var(--radius-lg); border: 1px solid var(--glass-base-edge);
-    background: color-mix(in srgb, var(--color-surface1) calc(var(--glass-base-opacity) * 100%), transparent);
-    box-shadow: 0 8px 24px rgb(var(--shade) / calc(0.35 * var(--shade-strength)));
-  }
-}
 dialog.panel { margin: 0; color: var(--color-text); padding: 20px; overflow-y: auto; }
 dialog.panel::backdrop { background: var(--scrim); }
 dialog.bell { margin: 0; inset: 10px 10px auto; width: auto; max-width: none; max-height: calc(100dvh - 20px); padding: 14px 16px; overflow-y: auto; color: var(--color-text); }

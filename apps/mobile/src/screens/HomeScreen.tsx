@@ -258,7 +258,7 @@ function Recent({ b, onSeeAll }: { b: BudgetData; onSeeAll: () => void }) {
           <Pressable accessibilityRole="button" hitSlop={12} onPress={onSeeAll}><T font="semibold" className="text-small text-primary">All transactions</T></Pressable>
         </View>
         <Loaded query={query} what="your transactions">
-          {({ list, cats }) => list.length === 0 ? <T className="text-small text-text2">Nothing logged this month yet.</T> : list.slice(0, 5).map((t) => (
+          {({ list, cats }) => list.length === 0 ? <T className="text-small text-text2">Nothing logged this month yet.</T> : list.filter((t) => t.reviewStatus !== "rejected").slice(0, 5).map((t) => (
             <TransactionRow key={t.id} t={t} category={cats.find((c) => c.id === t.categoryId)} currency={b.currency} timeZone={b.timezone} when={t.localDate === b.today ? undefined : dayTitle(t.localDate, b.today).split(" · ")[0]} />
           ))}
         </Loaded>

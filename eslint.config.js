@@ -11,6 +11,8 @@ export default tseslint.config(
       "**/coverage/**",
       "**/.expo/**",
       "docs/**",
+      "reports/**",
+      "scripts/*.mjs", // local tools, not part of the app
       ".superpowers/**",
       "apps/mobile/android/**",
     ],

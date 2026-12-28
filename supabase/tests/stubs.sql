@@ -27,6 +27,7 @@ create table auth.users (
   email text,
   encrypted_password text,
   raw_user_meta_data jsonb not null default '{}'::jsonb,
+  email_change text default '',
   created_at timestamptz not null default now()
 );
 
@@ -36,6 +37,12 @@ language sql stable
 as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
 
 grant execute on function auth.uid() to anon, authenticated, service_role;
+
+create table auth.sessions (id uuid primary key, user_id uuid not null references auth.users (id) on delete cascade);
+create function auth.jwt() returns jsonb
+language sql stable
+as $$ select coalesce(nullif(current_setting('test.jwt', true), ''), '{}')::jsonb $$;
+grant execute on function auth.jwt() to anon, authenticated, service_role;
 
 -- storage
 create schema storage;

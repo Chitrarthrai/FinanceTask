@@ -48,7 +48,7 @@ export function Timeline({ days, today, selected, onSelect, currency, size, chil
     <section className="glass flex min-w-0 flex-col gap-2.5 p-5" aria-labelledby="timeline-title">
       <div className="flex min-h-8 items-center justify-between gap-3">
         <h2 id="timeline-title" className="font-semibold">{monthName(today.slice(0, 7))}{(wide || !past || size) && " timeline"}</h2>
-        <span className="text-caption text-text2">{size && !wide ? "Drag to look back" : !past || size ? "Drag to scrub · arrow keys move a day" : `${shortDate(selected)} selected${wide ? " · ← → move · T today" : ""}`}</span>
+        <span className="text-caption text-text2">{!wide && (size || !past) ? "Drag to look back" : !past || size ? "Drag to scrub · arrow keys move a day" : `${shortDate(selected)} selected${wide ? " · ← → move · T today" : ""}`}</span>
       </div>
       <svg
         viewBox={`0 0 ${W} ${H}`} className="block w-full cursor-ew-resize touch-pan-y overflow-visible rounded-md"

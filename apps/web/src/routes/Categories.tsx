@@ -1,5 +1,5 @@
 import { side } from "../lib/side";
-import { categoryUse, pocketSpendByCategory, useBudget, useCategories, useDeleteCategory, useSaveCategory, useTransactions, type BudgetData, type Category, type CategoryUse } from "@financetask/api";
+import { categoryUse, plannedCosts, pocketSpendByCategory, useBudget, useCategories, useDeleteCategory, useSaveCategory, useTransactions, type BudgetData, type Category, type CategoryUse } from "@financetask/api";
 import { costStatus, formatMoney, formatMoneyShort, monthName, monthRange, monthTitle, nearDate, percentOf, settingsOn, shortDate, type LocalDate } from "@financetask/core";
 import { useMemo, useState, type CSSProperties } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -136,7 +136,7 @@ export function Categories() {
     );
   };
   const summary = (kind: CategoryUse["kind"], rows: CategoryUse[]) => {
-    const total = rows.reduce((s, u) => s + u.spent, 0), held = kind === "fixed" || kind === "variable" ? settingsOn(b!.plan, day!)[kind] : [], planned = held.reduce((s, l) => s + l.amount, 0); // as in Reports
+    const total = rows.reduce((s, u) => s + u.spent, 0), held = kind === "fixed" || kind === "variable" ? settingsOn(b!.plan, day!)[kind] : [], planned = plannedCosts(held, rows); // as in Reports
     if (kind === "pocket") return spent === null ? null : <><span className="amt">{money(spent)}</span>{pool !== null && <> of <span className="amt">{money(pool)}</span></>}</>;
     if (kind === "income" || planned === 0) return <span className="amt">{money(total)}</span>;
     return <><span className="amt">{money(total)}</span> of <span className="amt">{money(planned)}</span>{kind === "variable" && " est."}</>;

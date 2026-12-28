@@ -52,7 +52,7 @@ export function Repeats() {
   const editing = list.find((r) => r.id === open?.id);
   /** Back to the button that was used, or to the list when its row is gone. */
   const focus = (selector: string) => requestAnimationFrame(() => (document.querySelector<HTMLElement>(selector) ?? section.current)?.focus());
-  const shut = () => { const id = open?.id; setOpen(null); focus(`[data-repeat="${id}"]`); };
+  const shut = () => { const id = open?.id, by = open?.stopping ? "stop" : "repeat"; setOpen(null); focus(`[data-${by}="${id}"]`); };
 
   const act = async (r: Repeat, to: RepeatChange | null, title: string, detail: string) => {
     setError(null);
@@ -93,7 +93,7 @@ export function Repeats() {
                     <span className="flex max-sm:basis-full max-sm:justify-end">
                       <button type="button" data-repeat={r.id} className="btn btn-text" aria-label={`Change ${r.title}`} onClick={() => { setError(null); setOpen({ id: r.id, stopping: false }); }}>Change</button>
                       <button type="button" data-pause={r.id} className="btn btn-text" aria-label={`${r.active ? "Pause" : "Resume"} ${r.title}`} disabled={change.isPending} onClick={() => void pause(r)}>{r.active ? "Pause" : "Resume"}</button>
-                      <button type="button" className="btn btn-text text-danger!" aria-label={`Stop ${r.title}`} onClick={() => { setError(null); setOpen({ id: r.id, stopping: true }); }}>Stop</button>
+                      <button type="button" data-stop={r.id} className="btn btn-text text-danger!" aria-label={`Stop ${r.title}`} onClick={() => { setError(null); setOpen({ id: r.id, stopping: true }); }}>Stop</button>
                     </span>
                   </li>
                 ))}

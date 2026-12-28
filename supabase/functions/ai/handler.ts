@@ -124,6 +124,19 @@ async function answer(res: Response): Promise<Record<string, unknown>> {
   throw new Refused(502, "no_answer", "The AI gave no usable answer. Try asking in another way.");
 }
 
+/** Stops reading at the limit: a request doesn't have to say how large it is. */
+async function readUpTo(req: Request, most: number): Promise<string> {
+  const parts = new TextDecoder(), reader = req.body?.getReader();
+  let text = "", size = 0;
+  for (;;) {
+    const { done, value } = (await reader?.read()) ?? { done: true };
+    if (done || !value) return text + parts.decode();
+    size += value.byteLength;
+    if (size > most) { await reader!.cancel(); throw new Refused(413, "too_large", "That is too large."); }
+    text += parts.decode(value, { stream: true });
+  }
+}
+
 export async function handle(req: Request, deps: Deps): Promise<Response> {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   let usage: Usage | undefined;
@@ -134,8 +147,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     if (!user) throw new Refused(401, "signed_out", "Sign in again to use the assistant.");
     if (!deps.gemini) throw new Refused(503, "off", "The AI isn't switched on yet.");
     if (Number(req.headers.get("content-length") ?? 0) > MAX.body) throw new Refused(413, "too_large", "That is too large.");
-    const raw = await req.text();
-    if (raw.length > MAX.body) throw new Refused(413, "too_large", "That is too large.");
+    const raw = await readUpTo(req, MAX.body);
     let body: unknown;
     try { body = JSON.parse(raw); } catch { throw bad("The request isn't JSON"); }
     if (!body || typeof body !== "object") throw bad("The request isn't an object");
@@ -155,6 +167,8 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     if (!res?.ok) {
       // Why goes to the function's log, without the request: that holds the user's own text.
       if (res) console.error("gemini", res.status, (await res.text().catch(() => "")).slice(0, 300));
+      // What the AI refuses counts, or one account could use up everyone's share of the key. A wrong key or model is our fault, so that doesn't.
+      if (res && res.status < 500 && ![401, 403, 404].includes(res.status)) throw new Refused(502, "unreachable", "The AI couldn't take this one. Try it again in a minute, or in another way.", usage);
       await deps.giveBack(user);
       usage = { ...usage, used: usage.used - 1 };
       throw new Refused(502, "unreachable", "The AI didn't answer. This one didn't count. Try again in a minute.", usage);

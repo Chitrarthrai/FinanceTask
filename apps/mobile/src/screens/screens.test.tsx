@@ -1,7 +1,7 @@
 import { computeBudget, monthTimeline, type BudgetSettings, type SpendEntry } from "@financetask/core";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { LoginScreen } from "./LoginScreen";
-import { Appearance, Text } from "react-native";
+import { Appearance, AppState, Text } from "react-native";
 import { LockGate } from "../ui/LockGate";
 import { setAccent, setTheme } from "../lib/prefs";
 import { MainScreen } from "./MainScreen";
@@ -10,7 +10,7 @@ let mockAi = false;
 jest.mock("../lib/ai", () => ({ aiOn: () => mockAi, toBase64: () => "eA==" }));
 const mockEntry: { run?: (e: object) => void } = {};
 jest.mock("../lib/entry", () => ({ useEntry: (run: (e: object) => void) => { mockEntry.run = run; } }));
-jest.mock("../lib/reminders", () => ({ plan: () => [], planReminders: async () => undefined, allowReminders: async () => null }));
+jest.mock("../lib/reminders", () => ({ plan: () => [], planReminders: async () => undefined, turnOnReminders: async () => { jest.requireActual("../lib/prefs").setRemindersOn(true); return null; } }));
 jest.mock("expo-screen-capture", () => ({ preventScreenCaptureAsync: async () => undefined, allowScreenCaptureAsync: async () => undefined }));
 const mockLock = { success: true, level: 3 };
 jest.mock("expo-local-authentication", () => ({ SecurityLevel: { NONE: 0 }, getEnrolledLevelAsync: async () => mockLock.level, authenticateAsync: async () => ({ success: mockLock.success }) }));
@@ -394,6 +394,26 @@ describe("App lock", () => {
     await fireEvent.press(screen.getByText("Unlock"));
     expect(await screen.findByText("Secret")).toBeTruthy();
   });
+  it("opens nothing on top of the lock from a widget, only after it", async () => {
+    const heard: ((s: string) => void)[] = [];
+    const spy = jest.spyOn(AppState, "addEventListener").mockImplementation(((_e: string, f: (s: string) => void) => { heard.push(f); return { remove: () => undefined }; }) as never);
+    const clock = jest.spyOn(Date, "now");
+    mockStore["financetask.lock"] = "1"; mockLock.success = true;
+    await render(<LockGate><MainScreen /></LockGate>);
+    await screen.findByText("Settings");
+    const t = 1_800_000_000_000;
+    mockLock.success = false;
+    clock.mockReturnValue(t); await act(async () => heard.forEach((f) => f("background")));
+    clock.mockReturnValue(t + 61_000); await act(async () => heard.forEach((f) => f("active")));
+    clock.mockRestore();
+    expect(await screen.findByText("Not unlocked. Try again.")).toBeTruthy();
+    await act(async () => mockEntry.run!({ open: "add/expense" }));
+    expect(screen.queryByLabelText("Amount")).toBeNull();
+    mockLock.success = true;
+    await fireEvent.press(screen.getByText("Unlock"));
+    expect(await screen.findByLabelText("Amount")).toBeTruthy();
+    spy.mockRestore(); delete mockStore["financetask.lock"];
+  });
 });
 
 describe("Settings pages", () => {
@@ -455,6 +475,7 @@ describe("Settings pages", () => {
     await fireEvent.press(screen.getByText("Continue"));
     expect(mockApi.deleteAccount).not.toHaveBeenCalled();
     mockApi.deleteAccount.mockRejectedValueOnce(Object.assign(new Error("no"), { status: 500 }));
+    await fireEvent.changeText(screen.getByLabelText("Your password"), "pw");
     await fireEvent.press(screen.getByText("Delete my account"));
     expect(screen.getByText(/^Nothing was removed and you're still signed in/)).toBeTruthy();
     await fireEvent.press(screen.getByText("Delete my account"));

@@ -8,7 +8,8 @@ import { applyTheme, useScheme } from "./theme";
 import tokens from "@financetask/ui-tokens/tokens.json";
 
 const CURRENCIES: Record<CurrencyCode, string> = { INR: "₹ Rupee", USD: "$ US dollar", EUR: "€ Euro", GBP: "£ Pound", JPY: "¥ Yen", AUD: "A$ Australian dollar" };
-const known = (zone: string) => { try { new Intl.DateTimeFormat("en", { timeZone: zone }); return true; } catch { return false; } };
+/** The database only takes names like Asia/Kolkata, UTC and GMT. */
+const known = (zone: string) => { if (!/^(UTC|GMT)$|\//.test(zone)) return false; try { new Intl.DateTimeFormat("en", { timeZone: zone }); return true; } catch { return false; } };
 
 const LOOKS = { system: "Like the phone", light: "Light", dark: "Dark", money: "Money" };
 

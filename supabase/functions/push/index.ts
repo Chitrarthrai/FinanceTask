@@ -1,7 +1,7 @@
 // Deno entry point. Needs the secrets PUSH_PUBLIC_KEY and PUSH_PRIVATE_KEY; the
 // public one is also in apps/web/src/lib/push.ts.
 // SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are there by themselves.
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.121.0";
 import webpush from "npm:web-push@3.6.7";
 import { handle, type Push } from "./handler.ts";
 

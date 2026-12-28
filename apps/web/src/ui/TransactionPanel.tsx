@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { useCategories, useCreateTransaction, useRepeats, useSetRepeat, useTransactions, useUpdateTransaction, type Transaction } from "@financetask/api";
+import { useCategories, useCreateTransaction, useRepeats, useSetRepeat, useTransactions, useUpdateTransaction, type Transaction, useProfile } from "@financetask/api";
 import { clock, errorText, formatMoney, fromMinor, guessCategory, nearDate, nextOccurrence, parseAmount, PAYMENT_METHODS, paymentLabel, shortDate, toLocalDate, toLocalTime, type CurrencyCode, type Frequency, type LocalDate } from "@financetask/core";
 import { dayName, forType, ordinal, symbolOf, toInput, type Draft, type Fields } from "./entry";
 import { Link } from "react-router-dom";
@@ -7,6 +7,7 @@ import { Icon } from "./Icon";
 import { CategoryChips, PickSelect, PickTime, TypeSwitch } from "./Pick";
 import { ReceiptSlot } from "./Receipt";
 import { RepeatFailed, type FailedRepeat } from "./RepeatFailed";
+import { MAC, notSaved } from "../lib/words";
 
 export type EditValues = Omit<Fields, "categoryId"> & { categoryId: string | null | undefined; repeat: Frequency | null | undefined };
 
@@ -35,7 +36,7 @@ export function TransactionPanel({ editing, draft, kept, inline, defaultDate, cu
   const heading = useRef<HTMLHeadingElement>(null);
   const amountRef = useRef<HTMLInputElement>(null);
   const entryId = useRef<string>(undefined); // the same for every try at saving one entry
-  const categories = useCategories();
+  const categories = useCategories(), demo = useProfile().data?.isDemo;
   const repeats = useRepeats();
   const recent = useTransactions(today.slice(0, 7));
   const create = useCreateTransaction({ timeZone });
@@ -60,6 +61,7 @@ export function TransactionPanel({ editing, draft, kept, inline, defaultDate, cu
   const current = rule && rule.frequency !== "none" ? rule.frequency : null;
   const [changes, setChanges] = useState<Partial<EditValues>>(() => (kept ? kept : {}));
   const v = { ...base, ...changes };
+  const latest = useRef(changes);
   const [tried, setTried] = useState(false);
   const [saved, setSaved] = useState(false);
   const [failed, setFailed] = useState<FailedRepeat | null>(null);
@@ -69,7 +71,8 @@ export function TransactionPanel({ editing, draft, kept, inline, defaultDate, cu
     a.categoryId === b.categoryId && a.date === b.date && a.time === b.time && a.method === b.method && a.notes.trim() === b.notes.trim() && (a.repeat === undefined || a.repeat === current);
   const dirty = Boolean(editing) && !same(v, base);
   const set = (c: Partial<EditValues>) => {
-    const next = { ...changes, ...c };
+    const next = { ...latest.current, ...c };
+    latest.current = next;
     setChanges(next);
     setSaved(false);
     const full = { ...base, ...next };
@@ -102,7 +105,7 @@ export function TransactionPanel({ editing, draft, kept, inline, defaultDate, cu
     if (busy) return;
     setTried(true);
     if (!("input" in checked)) return;
-    const { input } = checked;
+    const { input } = checked, sent = changes;
     const date = v.date;
     let tx: Transaction;
     try {
@@ -110,21 +113,26 @@ export function TransactionPanel({ editing, draft, kept, inline, defaultDate, cu
     } catch {
       return; // shown below; the form keeps what was typed
     }
+    // What was typed while it was being saved isn't saved yet, so it stays.
+    const typedSince = () => Object.fromEntries(Object.entries(latest.current).filter(([k, x]) => x !== sent[k as keyof EditValues])) as Partial<EditValues>;
     if (every !== current) {
       try {
         await repeat.mutateAsync({ tx, input, date, today, every });
       } catch {
         if (!editing && every) return setFailed({ tx, input, date, every });
         // The rest is saved; only the repeat stays as an unsaved change.
-        setChanges({ repeat: every });
+        latest.current = { repeat: every, ...typedSince() };
+        setChanges(latest.current);
         onSaved?.(tx);
         return;
       }
     }
-    setChanges({});
+    const left = typedSince();
+    latest.current = left;
+    setChanges(left);
     setTried(false);
     setSaved(true);
-    onKeep?.(null);
+    if (Object.keys(left).length === 0) onKeep?.(null);
     onSaved?.(tx);
     if (!editing) onClose();
   };
@@ -137,7 +145,7 @@ export function TransactionPanel({ editing, draft, kept, inline, defaultDate, cu
   const from = editing && FROM[editing.source];
   const status = busy ? "Saving…" : dirty ? "Edited · not saved" : saved ? "✓ Saved" : "";
   const form = failed ? <RepeatFailed failed={failed} today={today} currency={currency} onDone={onClose} /> : (
-    <form onSubmit={submit} onKeyDown={onKeyDown} noValidate className="flex flex-col gap-3.5">
+    <form onSubmit={submit} onKeyDown={onKeyDown} noValidate inert={adding && busy} className="flex flex-col gap-3.5">
       <div className="flex min-h-8 items-center gap-2">
         <h2 ref={heading} tabIndex={-1} id={`${id}-title`} className="mr-auto font-semibold">{editing ? "Edit transaction" : `New ${noun}`}</h2>
         <span role="status" className={`text-caption ${status.startsWith("✓") ? "text-success" : "text-text2"}`}>{status}</span>
@@ -190,7 +198,8 @@ export function TransactionPanel({ editing, draft, kept, inline, defaultDate, cu
       )}
       {wrong?.date && <p role="alert" className="text-[13px] text-danger">{wrong.date}</p>}
 
-      {editing && onViewReceipt && <ReceiptSlot tx={editing} onView={() => onViewReceipt(editing)} />}
+      {editing && demo && <p className="text-caption text-text2">Receipts are off in the demo: everyone trying it would see yours.</p>}
+      {editing && !demo && onViewReceipt && <ReceiptSlot tx={editing} onView={() => onViewReceipt(editing)} />}
 
       <div className="flex flex-col gap-1.5">
         <label className="label">
@@ -207,16 +216,16 @@ export function TransactionPanel({ editing, draft, kept, inline, defaultDate, cu
       {editing && <label className="label">Notes<textarea className="field" rows={2} maxLength={500} placeholder="Optional" value={v.notes} onChange={(e) => set({ notes: e.target.value })} /></label>}
 
       {repeat.isError && dirty && <p role="alert" className="text-[13px] text-danger">Everything else is saved, but the repeat didn't change. {errorText(repeat.error, "Try again.")}</p>}
-      {(create.error ?? update.error) && <p role="alert" className="text-[13px] text-danger">Not saved. {errorText(create.error ?? update.error, "Check your connection and try again.")}</p>}
+      {(create.error ?? update.error) && <p role="alert" className="text-[13px] text-danger">{notSaved(create.error ?? update.error)}</p>}
       {/* On a phone the header has scrolled away by now. */}
       {!inline && saved && !dirty && !busy && <p aria-hidden="true" className="text-center text-small font-semibold text-success">✓ Saved</p>}
       <div className="flex gap-2">
         <button type="submit" className="btn min-w-0 flex-1" disabled={busy}>
-          {busy ? "Saving…" : editing ? <>Save changes{inline && <kbd className="kbd h-[22px]! border-current! px-1.5! text-current!" aria-hidden="true">⌘↵</kbd>}</> : minor ? <span className="amt truncate">Add {formatMoney(minor, currency)}{every ? ` · ${every}` : category ? ` to ${category.name}` : ""}</span> : `Add ${noun}`}
+          {busy ? "Saving…" : editing ? <>Save changes{inline && <kbd className="kbd h-[22px]! border-current! px-1.5! text-current!" aria-hidden="true">{MAC ? "⌘" : "Ctrl "}↵</kbd>}</> : minor ? <span className="amt truncate">Add {formatMoney(minor, currency)}{every ? ` · ${every}` : category ? ` to ${category.name}` : ""}</span> : `Add ${noun}`}
         </button>
         {editing && onDelete && <button type="button" className="btn btn-outline text-danger!" disabled={busy} onClick={() => onDelete(editing)}>Delete</button>}
       </div>
-      {editing && (inline || rule) && <p className="text-caption text-text2">{inline && "Delete works straight away, with a 6-second Undo while you stay on this page. Esc closes and keeps an unsaved edit as a draft on this row. "}{rule && "Deleting this one doesn't stop its repeat: set Repeat to “Doesn't repeat” first."}</p>}
+      {editing && (inline || rule) && <p className="text-caption text-text2">{inline && "Delete works straight away, with a 6-second Undo. Esc closes and keeps an unsaved edit as a draft on this row. "}{rule && "Deleting this one doesn't stop its repeat: set Repeat to “Doesn't repeat” first."}</p>}
     </form>
   );
   if (inline) return <aside className="panel glass-overlay" aria-labelledby={`${id}-title`}>{form}</aside>;

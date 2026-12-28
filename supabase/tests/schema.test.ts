@@ -459,7 +459,6 @@ describe("account deletion", () => {
          on conflict (user_id) do update set monthly_salary = excluded.monthly_salary`,
         [A],
       );
-      await tx.query("insert into public.budget_history (user_id, month, snapshot) values ($1, '2026-11-01', '{}')", [A]);
       await tx.query(
         `insert into public.recurring_rules (user_id, template, frequency, anchor_date, next_date)
          values ($1, '{}', 'monthly', '2026-01-01', '2026-01-01')`,
@@ -469,6 +468,7 @@ describe("account deletion", () => {
     });
     await db.query("insert into public.notifications (user_id, kind, dedupe_key) values ($1, 'budget', 'k')", [A]);
     await db.query("insert into public.ai_usage (user_id, day, count) values ($1, '2026-12-21', 1)", [A]);
+    await db.query("insert into public.budget_history (user_id, month, snapshot) values ($1, '2026-11-01', '{}')", [A]);
     await db.query("insert into public.month_notes (user_id, month, body) values ($1, '2026-12-01', 'x')", [A]);
     await db.query("insert into public.push_sent (user_id, key) values ($1, 'k')", [A]);
     await db.query("insert into public.payee_names (user_id, upi_id, name) values ($1, 'x@upi', 'X')", [A]);

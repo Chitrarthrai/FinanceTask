@@ -1,6 +1,6 @@
 import { formatMoneyShort, settingsOn } from "@financetask/core";
 import type { BudgetData } from "./hooks";
-import { categoryUse, type Category, type Transaction } from "./mappers";
+import { categoryUse, plannedCosts, type Category, type Transaction } from "./mappers";
 
 export interface ReportLine { name: string; planned: number | null; actual: number | null; diff: string; tone?: "good" | "bad" }
 
@@ -10,10 +10,9 @@ export function reportLines(b: BudgetData, categories: Category[], transactions:
   const uses = categoryUse(categories, transactions.filter((t) => t.localDate <= b.today), s, b.today);
   const paid = (kind: "fixed" | "variable") => uses.filter((u) => u.kind === kind).reduce((t, u) => t + u.spent, 0);
   const income = transactions.filter((t) => t.type === "income" && t.reviewStatus === "approved" && t.localDate <= b.today).reduce((t, x) => t + x.amount, 0);
-  const total = (ls: { amount: number }[]) => ls.reduce((t, l) => t + l.amount, 0);
   const plan = (v: number) => (budgeted ? v : null);
   const cost = (planned: number, actual: number): Pick<ReportLine, "diff" | "tone"> => (!budgeted || planned === actual ? { diff: "—" } : actual < planned ? { diff: `${money(planned - actual)} ${past ? "less" : "to come"}` } : { diff: `${money(actual - planned)} more`, tone: "bad" });
-  const spent = b.spentBeforeToday + b.spentToday, fixed = total(s.fixed), variable = total(s.variable);
+  const spent = b.spentBeforeToday + b.spentToday, fixed = plannedCosts(s.fixed, uses), variable = plannedCosts(s.variable, uses);
   return [
     { name: "Income", planned: plan(s.monthlySalary), actual: income, ...(!budgeted || income === s.monthlySalary ? { diff: "—" } : income > s.monthlySalary ? { diff: `${money(income - s.monthlySalary)} more`, tone: "good" as const } : { diff: `${money(s.monthlySalary - income)} ${past ? "less" : "to come"}` }) },
     { name: "Fixed costs", planned: plan(fixed), actual: paid("fixed"), ...cost(fixed, paid("fixed")) },

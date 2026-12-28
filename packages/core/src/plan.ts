@@ -32,17 +32,21 @@ export function planAfter(plan: BudgetVersion[], settings: BudgetSettings, today
   return { startsOn, plan: [...plan.filter((v) => v.startsOn < startsOn), { startsOn, settings, alreadySpent }] };
 }
 
+/** Pocket money that was gone before a first budget, in the month that budget began. It has no entries of its own. */
+export function spentBeforeBudget(plan: BudgetVersion[], day: LocalDate): Minor {
+  const first = plan.filter((v) => v.settings.monthlySalary > 0).map((v) => v.startsOn).sort()[0];
+  // On the 1st there is no earlier part of the month to have spent in.
+  return !first || day < first || monthOf(first) !== monthOf(day) || first.endsWith("-01") ? 0 : (versionOn(plan, day)?.alreadySpent ?? 0);
+}
+
 /** The spends as they counted on `day`: a category may have changed group since. */
 function spendsOn(plan: BudgetVersion[], spends: SpendEntry[], day: LocalDate): SpendEntry[] {
   const seen = spends.map((s) => {
     const then = s.countedBefore?.filter((c) => c.until >= day).sort((a, b) => (a.until < b.until ? -1 : 1))[0];
     return then ? { ...s, countsAgainstPocket: then.counts } : s;
   });
-  const first = plan.filter((v) => v.settings.monthlySalary > 0).map((v) => v.startsOn).sort()[0];
-  const gone = versionOn(plan, day)?.alreadySpent ?? 0;
-  // On the 1st there is no earlier part of the month to have spent in.
-  if (!first || gone === 0 || day < first || monthOf(first) !== monthOf(day) || first.endsWith("-01")) return seen;
-  return [...seen, { localDate: monthRange(monthOf(day)).start, amount: gone, countsAgainstPocket: true }];
+  const gone = spentBeforeBudget(plan, day);
+  return gone === 0 ? seen : [...seen, { localDate: monthRange(monthOf(day)).start, amount: gone, countsAgainstPocket: true }];
 }
 
 /** The budget as it stood on `day`. Changes made later never reach back into it. */

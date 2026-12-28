@@ -1,11 +1,14 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useCreateTransaction, useSetRepeat, type Category, type Transaction } from "@financetask/api";
-import { errorText, formatMoney, formatMoneyShort, fromMinor, guessCategory, nextOccurrence, PAYMENT_METHODS, paymentLabel, shortDate, toLocalDate, toLocalTime, type CurrencyCode, type Frequency, type LocalDate } from "@financetask/core";
+import { formatMoney, formatMoneyShort, fromMinor, guessCategory, nextOccurrence, PAYMENT_METHODS, paymentLabel, shortDate, toLocalDate, toLocalTime, type CurrencyCode, type Frequency, type LocalDate } from "@financetask/core";
 import { categoryColor } from "../lib/format";
 import { dayName, forType, ordinal, symbolOf, toInput, type Draft, type EntryType } from "./entry";
 import { Icon } from "./Icon";
 import { CategoryChips, PickSelect, PickTime, TypeSwitch } from "./Pick";
 import type { FailedRepeat } from "./RepeatFailed";
+import { useLostEntries, type Lost, type Typed } from "../lib/lostEntries";
+import { useLeaveWarning } from "../lib/useLeaveWarning";
+import { notSaved } from "../lib/words";
 
 export interface Start { type: EntryType; draft?: Draft }
 
@@ -43,6 +46,7 @@ export function AddLine({ start, onStarted, categories, past, spent, defaultDate
   const [panel, setPanel] = useState<"category" | "repeat" | null>(null);
   const [tried, setTried] = useState(false);
   const [added, setAdded] = useState("");
+  const [problem, setProblem] = useState<unknown>(null); // why the entry on the line didn't get through
 
   const [seen, setSeen] = useState<Start | null>(null);
   if (start !== seen) {
@@ -81,24 +85,46 @@ export function AddLine({ start, onStarted, categories, past, spent, defaultDate
   const wrong = tried && !("input" in checked) ? checked : null;
   const next = (frequency: Frequency) => nextOccurrence({ frequency, anchorDate: date }, today);
 
-  const clear = () => { entryId.current = undefined; setDate(undefined); setAmount(""); setTitle(""); setPicked(undefined); setEvery(null); setPanel(null); setTried(false); create.reset(); };
+  const clear = () => { entryId.current = undefined; setDate(undefined); setAmount(""); setTitle(""); setPicked(undefined); setEvery(null); setPanel(null); setTried(false); setProblem(null); };
+  const typed = useRef(false);
+  useEffect(() => { typed.current = started; }, [started]);
+  const [lost, setLost] = useLostEntries();
+  const putBack = ({ entry: x, why }: Lost) => { entryId.current = x.id; setType(x.type); setMethod(x.method); setDate(x.date); setAmount(x.amount); setTitle(x.title); setPicked(x.picked); setEvery(x.every); setProblem(why ?? null); };
+  const onLine = (): Typed => ({ id: (entryId.current ??= crypto.randomUUID()), type, method, date: pickedDate, amount, title, picked, every });
+  // One that failed and is back on the line goes with the others when the page is left.
+  const left = useRef<Lost | null>(null), here = useRef(true);
+  useEffect(() => { left.current = problem != null && started ? { entry: onLine(), why: problem } : null; });
+  useEffect(() => {
+    here.current = true;
+    return () => { here.current = false; const x = left.current; if (x) setLost((l) => [...l, x]); };
+  }, [setLost]);
+  useLeaveWarning(problem != null && started);
+  /** Changes places with what is on the line now, so neither is lost. */
+  const bringBack = (x: Lost) => {
+    const now: Lost[] = started ? [{ entry: onLine(), why: problem ?? undefined }] : [];
+    setLost(lost.flatMap((l) => (l === x ? now : [l])));
+    putBack(x);
+    amountRef.current?.focus();
+  };
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (busy) return;
     setTried(true);
     setAdded("");
     if (!("input" in checked)) return;
-    const input = { ...checked.input, id: (entryId.current ??= crypto.randomUUID()) };
+    const sent = onLine(), input = { ...checked.input, id: sent.id };
+    // The line is free for the next one at once, so nothing typed while this one is saved is lost.
+    clear();
+    amountRef.current?.focus();
     let tx: Transaction;
     try {
       tx = await create.mutateAsync(input);
-    } catch {
-      return; // shown below; what was typed stays
+    } catch (why) {
+      if (typed.current || !here.current) setLost((l) => [...l, { entry: sent, why }]); else putBack({ entry: sent, why });
+      return; // shown below
     }
     onAdded(tx);
-    clear();
     setAdded(`Added ${tx.title} · ${formatMoney(tx.amount, currency)}`);
-    amountRef.current?.focus();
     if (!every) return;
     try {
       await repeat.mutateAsync({ tx, input, date, today, every });
@@ -166,7 +192,8 @@ export function AddLine({ start, onStarted, categories, past, spent, defaultDate
       )}
 
       {wrong && <p id={`${id}-wrong`} role="alert" className="flex items-center gap-1.5 text-[13px] text-danger"><Icon name="warn" size={16} />{wrong.amount ?? wrong.title ?? wrong.date}</p>}
-      {create.isError && <p role="alert" className="text-[13px] text-danger">Not saved. {errorText(create.error, "Check your connection and try again.")}</p>}
+      {problem != null && <p role="alert" className="text-[13px] text-danger">{notSaved(problem)}</p>}
+      {lost.map((l) => <p key={l.entry.id} role="alert" className="text-[13px] text-danger">“{l.entry.title}” · <span className="amt">{symbolOf(currency)}{l.entry.amount}</span>: {l.why === undefined ? "Not added yet." : notSaved(l.why)} <button type="button" className="link" disabled={busy} onClick={() => bringBack(l)}>Bring it back</button></p>)}
       <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-caption text-text2">
         {added && !started ? <span role="status" className="font-semibold text-success">✓ <span className="amt">{added}</span></span> : null}
         {[["N", "new expense"], ["I", "new income"], ["↵", "adds"], ["Esc", "clears"]].map(([k, l]) => <span key={k} className="flex items-center gap-1.5 max-lg:hidden"><kbd className="kbd h-[22px]! px-1.5! text-[11px]!">{k}</kbd>{l}</span>)}

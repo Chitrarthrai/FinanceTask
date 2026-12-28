@@ -1,10 +1,14 @@
 import { signOut, useApiClient } from "@financetask/api";
 import { errorText } from "@financetask/core";
 import { allowScreenCaptureAsync, preventScreenCaptureAsync } from "expo-screen-capture";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { ActivityIndicator, BackHandler, Modal, View } from "react-native";
 import { forgetLock, unlock, useLocked, useLockOn } from "../lib/lock";
 import { Button, T } from "./kit";
+
+/** Whether the lock is showing. A form is a window of its own and would open on top of it, so nothing may open one meanwhile. */
+const Behind = createContext(false);
+export const useBehindLock = () => useContext(Behind);
 
 /** Shows nothing of the account until it is unlocked. What was open before stays as it was, behind the lock. */
 export function LockGate({ children }: { children: ReactNode }) {
@@ -16,7 +20,7 @@ export function LockGate({ children }: { children: ReactNode }) {
   // With the lock on, the app switcher shows an empty page, and screenshots are blocked with it.
   useEffect(() => { if (on !== null) void (on ? preventScreenCaptureAsync("lock") : allowScreenCaptureAsync("lock")).catch(() => undefined); }, [on]);
   if (on === null) return <ActivityIndicator className="flex-1" accessibilityLabel="Loading" />;
-  return <>{(seen || !locked) && children}{locked && <Locked onOpen={open} />}</>;
+  return <><Behind.Provider value={locked}>{(seen || !locked) && children}</Behind.Provider>{locked && <Locked onOpen={open} />}</>;
 }
 
 function Locked({ onOpen }: { onOpen: () => void }) {

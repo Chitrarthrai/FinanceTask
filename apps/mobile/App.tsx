@@ -22,6 +22,7 @@ import { MainScreen } from "./src/screens/MainScreen";
 import { LockGate } from "./src/ui/LockGate";
 import { Aurora } from "./src/ui/Aurora";
 import { theme } from "./src/lib/prefs";
+import { dropShared } from "./src/lib/share";
 import { applyTheme, useVariables } from "./src/ui/theme";
 
 // Nothing waits silently without a connection: it fails at once, and the last copy or the waiting list takes over.
@@ -43,7 +44,7 @@ function Root() {
   const kept = useOffline().user !== null;
   // Signed out: nothing of the account stays on the home screen, and no reminder comes any more.
   const out = session.status === "signedOut" && !kept;
-  useEffect(() => { if (out) { setWidgets(null); void planReminders([]).catch(() => undefined); } }, [out]);
+  useEffect(() => { if (out) { try { dropShared(); } catch { /* it goes with the next file */ } setWidgets(null); void planReminders([]).catch(() => undefined); } }, [out]);
   const [loaded, fontError] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, SpaceGrotesk_400Regular, SpaceGrotesk_600SemiBold, SpaceGrotesk_700Bold });
   // If a font fails to load the system font is used instead.
   if ((session.status === "loading" && !kept) || (!loaded && !fontError)) return <ActivityIndicator className="flex-1" accessibilityLabel="Loading" />;

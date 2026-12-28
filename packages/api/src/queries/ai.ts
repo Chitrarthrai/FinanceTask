@@ -1,4 +1,4 @@
-import type { Proposal } from "@financetask/core";
+import { toLocalDate, type Proposal } from "@financetask/core";
 import type { ApiClient } from "../client";
 import { ApiError, unwrap } from "../errors";
 
@@ -24,8 +24,9 @@ export async function askAi(client: ApiClient, body: AiRequest): Promise<AiAnswe
   throw new ApiError("No connection. The assistant needs internet.", { plain: true });
 }
 
-export async function fetchAiUsage(client: ApiClient, today: string, demo: boolean): Promise<{ used: number; allowed: number }> {
-  const { data, error } = await client.from("ai_usage").select("count").eq("day", today).maybeSingle();
+/** The server counts by the day in India for everyone, whatever the profile's time zone. */
+export async function fetchAiUsage(client: ApiClient, demo: boolean): Promise<{ used: number; allowed: number }> {
+  const { data, error } = await client.from("ai_usage").select("count").eq("day", toLocalDate(new Date(), "Asia/Kolkata")).maybeSingle();
   if (error) unwrap({ data: null, error });
   return { used: data?.count ?? 0, allowed: demo ? 5 : 30 };
 }

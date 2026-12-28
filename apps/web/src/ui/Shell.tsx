@@ -11,6 +11,7 @@ import { Bell } from "./Bell";
 import { Brand } from "./Brand";
 import { CommandBar } from "./CommandBar";
 import { Icon } from "./Icon";
+import { EntriesWaiting } from "./EntriesWaiting";
 import { NotesWaiting } from "./NotesWaiting";
 import { TasksWaiting } from "./TasksWaiting";
 import { DOCK, PAGES, RAIL, tabsOf, type Page } from "./pages";
@@ -172,7 +173,7 @@ export function Shell({ kicker, title, actions, home, back, onAdd, onNew, childr
           {back && <Link to={back.to} aria-label={back.label} className="at-top round -mr-2"><Icon name="back" /></Link>}
           <div className="page-title min-w-0 flex-1 lg:min-w-[220px] lg:max-w-[40%] lg:flex-initial">
             {kicker && <p className="text-[13px] text-text2">{kicker}</p>}
-            <h1 className="wrap-anywhere font-display text-[24px] font-semibold tracking-tight lg:text-[26px]">{title}</h1>
+            <h1 tabIndex={-1} className="wrap-anywhere font-display text-[24px] outline-none font-semibold tracking-tight lg:text-[26px]">{title}</h1>
           </div>
           {wide && <div className="flex flex-1 justify-center"><CommandBar /></div>}
           {!home && b && hero && hero.state !== "setup" && (
@@ -189,6 +190,7 @@ export function Shell({ kicker, title, actions, home, back, onAdd, onNew, childr
           {actions && <div className="at-top contents">{actions}</div>}
         </Header>
         <Tabs />
+        <EntriesWaiting />
         <TasksWaiting />
         <NotesWaiting />
         {children}

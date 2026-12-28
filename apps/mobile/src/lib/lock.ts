@@ -51,7 +51,7 @@ export function useLocked(): { locked: boolean; open: () => void } {
     let left: number | null = null;
     const sub = AppState.addEventListener("change", (state) => {
       if (state === "background") left ??= Date.now();
-      else if (state === "active") { if (left !== null && Date.now() - left > AWAY) setLocked(true); left = null; }
+      else if (state === "active") { if (left !== null && (Date.now() - left > AWAY || Date.now() < left)) setLocked(true); /* or the clock was set back */ left = null; }
     });
     return () => sub.remove();
   }, []);

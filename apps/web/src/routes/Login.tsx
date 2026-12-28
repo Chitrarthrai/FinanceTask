@@ -47,6 +47,7 @@ export function Login({ demo }: { demo: { email?: string; password?: string } })
   if (seen !== asked) { setSeen(asked); setMode(asked); }
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [show, setShow] = useState(false);
   const [keep, setKeep] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ text: string; code?: string } | null>(null);
@@ -135,8 +136,9 @@ export function Login({ demo }: { demo: { email?: string; password?: string } })
               <label className="label">Email<input className="field" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
               {mode === "signin" && (
                 <div className="label">
-                  <span className="flex min-h-6 items-center justify-between"><label htmlFor="password">Password</label><button type="button" className="link no-underline!" onClick={() => go("forgot")}>Forgot password?</button></span>
-                  <input id="password" className="field" type="password" autoComplete="current-password" required value={password} aria-invalid={error?.code === "invalid_credentials"} onChange={(e) => setPassword(e.target.value)} />
+                  <span className="flex min-h-6 items-center justify-between"><label htmlFor="password">Password</label><button type="button" className="link min-h-8 no-underline!" onClick={() => go("forgot")}>Forgot password?</button></span>
+                  <span className="flex gap-2"><input id="password" className="field min-w-0 flex-1" type={show ? "text" : "password"} autoComplete="current-password" required value={password} aria-invalid={error?.code === "invalid_credentials"} onChange={(e) => setPassword(e.target.value)} />
+                    <button type="button" className="btn btn-outline min-h-[52px]!" aria-pressed={show} aria-label="Show password" onClick={() => setShow(!show)}>{show ? "Hide" : "Show"}</button></span>
                 </div>
               )}
               {mode === "signup" && <NewPassword label="Password" value={password} email={email} onChange={setPassword} />}

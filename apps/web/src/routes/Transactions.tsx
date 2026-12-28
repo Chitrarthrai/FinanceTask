@@ -237,7 +237,7 @@ export function Transactions() {
           <div ref={stuck} className="filters flex flex-wrap items-center gap-2">
             <label className="field flex min-h-12! min-w-[200px] flex-1 items-center gap-2 max-lg:basis-full xl:min-w-[130px]">
               <span className="text-text2"><Icon name="search" /></span>
-              <input id="search" type="search" aria-label="Search transactions" placeholder="Search title, note or amount" className="w-full min-w-0 bg-transparent text-[16px] outline-none lg:text-small" value={search} onChange={(e) => setSearch(e.target.value)} />
+              <input id="search" type="search" aria-label="Search transactions" placeholder="Search" className="w-full min-w-0 bg-transparent text-[16px] outline-none lg:text-small" value={search} onChange={(e) => setSearch(e.target.value)} />
             </label>
             <div className="contents max-lg:strip max-lg:-mx-4 max-lg:flex max-lg:w-[calc(100%+32px)] max-lg:gap-2 max-lg:px-4 max-lg:py-1">
               <fieldset className="seg glass flex-none" style={{ borderRadius: 999 }}>

@@ -1,6 +1,6 @@
 import { signedOutOnPurpose, useSession } from "@financetask/api";
-import { useEffect, useRef } from "react";
-import { Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { useEffect, useRef, useLayoutEffect } from "react";
+import { Navigate, Route, Routes, useLocation, useNavigationType } from "react-router-dom";
 import { AssistantProvider } from "./lib/assistant";
 import { BudgetDraftProvider } from "./lib/budgetDraft";
 import { demo } from "./lib/api";
@@ -48,7 +48,10 @@ export function App() {
   // A sign-in that can't be renewed without internet is still a sign-in: show the app, which offers the copy it kept.
   const opened = useRef(false);
   const been = useRef(false);
+  const how = useNavigationType();
   const { pathname, search, hash, state } = useLocation();
+  // A new page starts at its top; Back returns to where it was.
+  useLayoutEffect(() => { if (how !== "POP") window.scrollTo(0, 0); }, [pathname]);
   const waiting = !useOnline() || session.status === "signedOut";
   // Once open it stays open while the sign-in is renewed, or edits made offline would be lost.
   const kept = session.status !== "signedIn" && (waiting || opened.current) && storedUser() !== null;

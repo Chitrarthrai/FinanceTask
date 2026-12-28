@@ -3,12 +3,13 @@ import { beforeEach, expect, it, vi } from "vitest";
 const { save, sendTest } = vi.hoisted(() => ({ save: vi.fn(), sendTest: vi.fn() }));
 vi.mock("@financetask/api", () => ({ savePushBrowser: save, sendTestPush: sendTest }));
 vi.mock("./notices", () => ({ permission: () => allowed }));
+vi.mock("./keepSignedIn", () => ({ untilClosed: () => closes }));
 import { startPush, stopPush, testPush } from "./push";
 
-let allowed = "granted", kept: { toJSON: () => object; unsubscribe: () => Promise<void> } | null = null, made = 0;
+let closes = false, allowed = "granted", kept: { toJSON: () => object; unsubscribe: () => Promise<void> } | null = null, made = 0;
 const subscribe = vi.fn(async () => { const endpoint = `e${++made}`; kept = { toJSON: () => ({ endpoint }), unsubscribe: async () => { kept = null; } }; return kept; });
 beforeEach(() => {
-  allowed = "granted"; kept = null; made = 0; save.mockReset(); subscribe.mockClear();
+  closes = false; allowed = "granted"; kept = null; made = 0; save.mockReset(); subscribe.mockClear();
   Object.defineProperty(navigator, "serviceWorker", { configurable: true, value: { getRegistration: async () => ({ pushManager: { getSubscription: async () => kept, subscribe } }) } });
 });
 const client = {} as never;
@@ -23,6 +24,14 @@ it("signs this browser up only once notifications are allowed, and stops after s
   expect(subscribe).toHaveBeenCalledTimes(1);
   await stopPush();
   expect(kept).toBeNull();
+});
+it("a sign-in that ends with the window gets nothing afterwards", async () => {
+  save.mockResolvedValue(true);
+  await startPush(client);
+  closes = true;
+  expect(await startPush(client)).toBe(false);
+  expect(kept).toBeNull();
+  await expect(testPush(client)).rejects.toThrow("Keep me signed in");
 });
 it("takes a new address when the old one belongs to another account", async () => {
   save.mockResolvedValueOnce(false).mockResolvedValueOnce(true);

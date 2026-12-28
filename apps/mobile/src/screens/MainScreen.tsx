@@ -16,6 +16,7 @@ import { AssistantSheet } from "../ui/AssistantSheet";
 import { CommandSheet, type Place } from "../ui/CommandSheet";
 import { QuickAdd, type QuickAction } from "../ui/QuickAdd";
 import { TransactionSheet, type EntryStart } from "../ui/TransactionSheet";
+import { useBehindLock } from "../ui/LockGate";
 import { HomeScreen } from "./HomeScreen";
 import { MoneyScreen } from "./MoneyScreen";
 import { SetupScreen } from "./SetupScreen";
@@ -62,9 +63,10 @@ export function MainScreen() {
     else go(p);
   };
 
-  const [entry, setEntry] = useState<Entry | null>(null); // it waits until the budget is there
+  const [entry, setEntry] = useState<Entry | null>(null); // it waits until the budget is there and the app is unlocked
+  const behindLock = useBehindLock();
   useEntry(useCallback((e: Entry) => setEntry(e), []));
-  if (entry && b) {
+  if (entry && b && !behindLock) {
     setEntry(null);
     setAdding(null);
     if ("shared" in entry) go("money", { money: { part: "review", shared: entry.shared } });
@@ -126,8 +128,8 @@ function Outside({ b }: { b: BudgetData }) {
   const on = useRemindersOn(), tasks = useTasks().data, quiet = useProfile().data?.quietHours;
   useEffect(() => {
     if (on && (!tasks || quiet === undefined)) return; // not known yet: what was planned stays
-    const timer = setTimeout(() => void planReminders(on ? plan(tasks!, b.timezone, quiet ?? null, new Date()) : []).catch(() => undefined), 500);
+    const timer = setTimeout(() => void planReminders(on ? plan(tasks!, b.timezone, quiet ?? null, new Date(), hidden) : []).catch(() => undefined), 500);
     return () => clearTimeout(timer);
-  }, [on, tasks, quiet, b.timezone]);
+  }, [on, tasks, quiet, b.timezone, hidden]);
   return null;
 }

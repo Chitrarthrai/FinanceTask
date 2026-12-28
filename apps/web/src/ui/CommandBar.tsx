@@ -10,13 +10,14 @@ import { useWide } from "../lib/useWide";
 import { forType, toInput } from "./entry";
 import { Icon, type IconName } from "./Icon";
 import { findPlaces, PLACES } from "./places";
+import { MAC } from "../lib/words";
 
 /** `stay`: it doesn't close the bar by itself. */
 interface Item { key: string; icon: IconName; label: ReactNode; about: ReactNode; right?: ReactNode; go: () => void; stay?: boolean }
 interface Group { name: string; note?: ReactNode; items: Item[] }
 interface Live { items: Item[]; /** Tab, on a draft. */ tab?: () => void }
 
-const KEYS = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘K" : "Ctrl K";
+const KEYS = MAC ? "⌘K" : "Ctrl K";
 const EXAMPLES = ["spent 120 on chai", "go to reports", "₹450"];
 const MOVE = <><kbd className="kbd h-[22px]! px-1.5!">↑</kbd><kbd className="kbd h-[22px]! px-1.5!">↓</kbd></>;
 

@@ -231,7 +231,7 @@ function Income({ b }: { b: BudgetData }) {
 
 const card = "glass col-span-2 flex flex-col p-5 md:max-lg:col-span-1 lg:col-span-6";
 const Head = ({ title, to, link }: { title: string; to?: string; link?: string }) => (
-  <div className="flex min-h-9 items-center justify-between"><h2 className="font-semibold">{title}</h2>{to && <Link className="link" to={to}>{link}</Link>}</div>
+  <div className="flex min-h-9 items-center justify-between"><h2 className="font-semibold">{title}</h2>{to && <Link className="link flex min-h-9 items-center" to={to}>{link}</Link>}</div>
 );
 const Note = ({ children }: { children: React.ReactNode }) => <p className="border-t border-border py-4 text-small text-text2">{children}</p>;
 const Wait = ({ what }: { what: string }) => <LoadingRows what={what} rows={3} className="border-t border-border py-3" />;
@@ -301,17 +301,19 @@ function NextUp({ b }: { b: BudgetData }) {
   const tasks = useOpenTasks(3);
   const { shown } = useTaskEdits();
   const complete = useUpdateTask();
+  const section = useRef<HTMLElement>(null);
   const undo = useUndo();
   const navigate = useNavigate();
   const busy = complete.isPending ? complete.variables.id : null;
   const finish = async (t: Task) => {
     try {
       await complete.mutateAsync({ id: t.id, patch: { status: "done" } });
+      section.current?.focus({ preventScroll: true }); // its row is gone
       undo.offer({ title: `Done: “${t.title}”`, detail: t.repeat === "none" ? "It's off your list" : "The next one is on your list", run: async () => { await complete.mutateAsync({ id: t.id, patch: statusOf(t) }); } });
-    } catch { /* shown below */ }
+    } catch { requestAnimationFrame(() => section.current?.focus({ preventScroll: true })); /* shown below */ }
   };
   return (
-    <section className={`${card} md:max-lg:col-start-2 md:max-lg:row-start-3`}>
+    <section ref={section} tabIndex={-1} aria-label="Next up" className={`${card} outline-none md:max-lg:col-start-2 md:max-lg:row-start-3`}>
       <Head title="Next up" to="/tasks" link="Tasks" />
       {tasks.isError && !tasks.data ? <Note>Couldn't load your tasks.</Note> : !tasks.data ? <Wait what="your tasks" /> : tasks.data.length === 0 ? <Note>Nothing waiting. Enjoy it.</Note> : tasks.data.map(shown).map((t) => (
         <div key={t.id} className="flex min-h-[60px] items-center gap-1 border-t border-border">
@@ -340,7 +342,7 @@ function Recent({ b }: { b: BudgetData }) {
   return (
     <section className={`${card} md:max-lg:col-span-2!`}>
       <Head title="Recent" to="/transactions" link="Transactions" />
-      {transactions.isError && !transactions.data ? <Note>Couldn't load your transactions.</Note> : !transactions.data ? <Wait what="your transactions" /> : transactions.data.length === 0 ? <Note>Nothing logged this month yet.</Note> : transactions.data.slice(0, 5).map((t) => (
+      {transactions.isError && !transactions.data ? <Note>Couldn't load your transactions.</Note> : !transactions.data ? <Wait what="your transactions" /> : transactions.data.length === 0 ? <Note>Nothing logged this month yet.</Note> : transactions.data.filter((t) => t.reviewStatus !== "rejected").slice(0, 5).map((t) => (
         <TransactionRow key={t.id} t={t} category={categories.data?.find((c) => c.id === t.categoryId)} currency={b.currency} timeZone={b.timezone} when={t.localDate === b.today ? undefined : dayTitle(t.localDate, b.today).split(" · ")[0]} />
       ))}
     </section>

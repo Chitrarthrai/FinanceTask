@@ -2,10 +2,10 @@ import { sortNotes, toSpendEntry, type BudgetData, type Category, type Note, typ
 import { budgetOn, planTimeline, toLocalDate, type TaskInput, type TransactionInput } from "@financetask/core";
 
 /** Something added or written on the phone that the server doesn't have yet. Its id is made here, so sending it twice can't make two. */
-export type Waiting = { id: string; at: string; /** Why the server refused it. */ error?: string } & (
+export type Waiting = { id: string; at: string; /** Why the server refused it. */ error?: string; /** It was deleted here, and then that was undone. */ back?: boolean } & (
   | { kind: "transaction"; input: TransactionInput; source: "manual" | "shared_sms" }
   | { kind: "task"; input: TaskInput }
-  | { kind: "note"; input: NoteInput }
+  | { kind: "note"; input: NoteInput; /** When the server's version it was written on was saved; none for a new note. */ base?: string; /** What was sent without an answer: the server may have one of these, and it is this phone's own. */ tried?: { title: string; body: string }[] }
 );
 
 export const nameOf = (w: Waiting): string => w.input.title.trim() || (w.kind === "note" ? w.input.body.trim().split("\n")[0] || "Untitled note" : "Untitled");

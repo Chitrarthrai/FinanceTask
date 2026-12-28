@@ -52,9 +52,10 @@ export function insights({ month, open, days, changes, compared, topShop, curren
   }
   const near = changes.filter((c) => c.limit && c.amount / c.limit >= 0.85).sort((a, b) => b.amount / b.limit! - a.amount / a.limit!)[0];
   if (out.length === 0 && near) out.push({ tone: "warn", title: `${near.name} is at ${percentOf(near.amount, near.limit!)}% of its limit`, detail: `${money(near.amount)} of ${money(near.limit!)}${open ? `, with ${days.length - seen.length} ${days.length - seen.length === 1 ? "day" : "days"} to come` : ""}.` });
-  if (closed.length >= 3 && closed.some((d) => !d.noBudget)) {
-    const under = daysUnderBudget(closed), run = bestRun(closed);
-    out.push({ tone: under * 2 >= closed.length ? "good" : "plain", title: `${under} of ${closed.length} days closed under budget`, detail: run && run.days > 1 ? `Best run: ${run.days} days, ${shortDate(run.from)} to ${shortDate(run.to)}.` : "No two days in a row yet." });
+  const planned = closed.filter((d) => !d.noBudget); // days before the first budget had nothing to stay under
+  if (planned.length >= 3) {
+    const under = daysUnderBudget(planned), run = bestRun(planned);
+    out.push({ tone: under * 2 >= planned.length ? "good" : "plain", title: `${under} of ${planned.length} days closed under budget`, detail: run && run.days > 1 ? `Best run: ${run.days} days, ${shortDate(run.from)} to ${shortDate(run.to)}.` : "No two days in a row yet." });
   }
   if (compared) {
     const down = changes.filter((c) => c.percent !== null && c.percent <= -10 && big(c)).sort((a, b) => a.amount - a.before - (b.amount - b.before))[0];

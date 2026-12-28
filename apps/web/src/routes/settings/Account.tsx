@@ -114,7 +114,7 @@ export function DevicesSection({ demo }: { demo: boolean }) {
       {!demo && (
         <div className={`${panel} mt-1.5`} style={toned("bad")}>
           <b className="text-small font-semibold">Something feels wrong?</b>
-          <p className="text-small text-text2">Sign out everywhere ends every session, including this one. A device that's open right now can take up to an hour to lose access. If you think someone else got in, change your password next.</p>
+          <p className="text-small text-text2">Sign out everywhere ends every session, including this one. A device that's open right now can take up to an hour to lose access. Reminders already planned on a phone stay until the app is opened there. If you think someone else got in, change your password next.</p>
           <div className="flex flex-wrap gap-2">
             <button type="button" className="btn min-h-11! bg-danger! text-bg!" disabled={at !== null} onClick={() => void run("all", () => signOutEverywhere(client), "Couldn't sign out")}>{at === "all" ? "Signing out…" : "Sign out everywhere"}</button>
             <Link className="btn btn-text" to="/settings/security">Change password</Link>

@@ -1,4 +1,4 @@
-import { useCategories, type Task, type TaskPatch } from "@financetask/api";
+import { useCategories, type Task, type TaskPatch, useProfile } from "@financetask/api";
 import { addDays, dueParts, reminderAt, reminderChoices, toDue, weekdayDate, type TaskInput } from "@financetask/core";
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { useTaskEdits } from "../../lib/taskEdits";
@@ -6,7 +6,9 @@ import { AskNotify } from "../../ui/AskNotify";
 import { DateField } from "../../ui/DateField";
 import { Icon } from "../../ui/Icon";
 import { PanelFrame } from "../../ui/PanelFrame";
-import { PRIORITIES, PRIORITY_NAME, REPEATS, type Status, type Zone } from "./parts";
+import { PRIORITIES, PRIORITY_NAME, REPEATS, type Status, type Zone } from "./parts";
+import { permission } from "../../lib/notices";
+import { untilClosed } from "../../lib/keepSignedIn";
 
 export type TaskDraft = { title?: string; date?: string };
 type Values = { title: string; description: string; date: string; time: string; priority: Task["priority"]; status: "todo" | "in_progress"; repeat: Task["repeat"]; remind: Task["remindMinutesBefore"]; categoryId: string | null; tags: string[] };
@@ -21,7 +23,7 @@ export function TaskPanel({ task, draft, inline, zone, onAdded, onClose, onDelet
   const titleRef = useRef<HTMLInputElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const tagButton = useRef<HTMLButtonElement>(null);
-  const { edit, add, adding: unsent, flush, state } = useTaskEdits();
+  const { edit, add, adding: unsent, dropped, flush, state } = useTaskEdits();
   const categories = useCategories();
   const [v, setV] = useState<Values>(() => (task ? { ...fresh(), ...dueParts(task.dueAt, zone.timeZone), title: task.title, description: task.description ?? "", priority: task.priority, repeat: task.repeat, remind: task.remindMinutesBefore, categoryId: task.categoryId, tags: task.tags } : fresh(draft)));
   const [tag, setTag] = useState<string | null>(null);
@@ -75,6 +77,7 @@ export function TaskPanel({ task, draft, inline, zone, onAdded, onClose, onDelet
   const onKeyDown = (e: KeyboardEvent) => { if (e.key === "Escape" && inline && tag === null) { e.stopPropagation(); close(); } };
   const noTitle = !v.title.trim() && (task ? true : tried);
   const saving = task && state(task.id);
+  const demo = useProfile().data?.isDemo, away = demo === false && permission() === "granted" && !untilClosed();
   const remindsAt = reminderAt({ dueAt: toDue(v.date, v.time, zone.timeZone), remindMinutesBefore: v.remind }, zone.timeZone);
   const sending = last && unsent.find((a) => a.id === last.id);
   const quick = [["Today", zone.today], ["Tomorrow", addDays(zone.today, 1)]] as const;
@@ -112,7 +115,7 @@ export function TaskPanel({ task, draft, inline, zone, onAdded, onClose, onDelet
           <label className="label">Category<select className="field" value={v.categoryId ?? ""} onChange={(e) => set({ categoryId: e.target.value || null })}><option value="">None</option>{categories.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
         </div>
         {!v.date ? <p id={`${id}-rep`} className="-mt-2 text-caption text-text2">Pick a date to make it repeat or remind you.</p> : v.repeat !== "none" && <p className="-mt-2 text-caption text-text2">The next one appears when you finish this one.</p>}
-        {remindsAt && <p className="-mt-2 text-caption text-text2">{new Date(remindsAt) <= new Date() ? "That moment has already passed." : "Comes up while FinanceTask is open. If it's closed, the reminder waits in the bell."}</p>}
+        {remindsAt && <p className="-mt-2 text-caption text-text2">{new Date(remindsAt) <= new Date() ? "That moment has already passed." : away ? "Comes up in this browser, also when FinanceTask is closed." : "Comes up while FinanceTask is open. If it's closed, the reminder waits in the bell."}</p>}
         {remindsAt && <AskNotify />}
         <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Tags">
           {v.tags.map((t) => <button key={t} type="button" className="chip" data-on="true" aria-label={`Remove tag ${t}`} onClick={() => { set({ tags: v.tags.filter((x) => x !== t) }); endTag(); }}>#{t}<Icon name="close" size={12} /></button>)}
@@ -133,7 +136,7 @@ export function TaskPanel({ task, draft, inline, zone, onAdded, onClose, onDelet
             <button type="submit" className="btn flex-1">Add task</button>
           </div>
         )}
-        {adding && inline && <p role="status" className="text-caption text-text2">{sending ? (sending.failed ? `“${last.title}” isn't added yet. It is kept at the top of the page.` : `Adding “${last.title}”…`) : last ? `✓ Added “${last.title}”${v.date ? `. The next one is for ${weekdayDate(v.date)} too` : ""}.` : "Enter adds, and keeps this open for the next one. Esc closes."}</p>}
+        {adding && inline && <p role="status" className="text-caption text-text2">{sending ? (sending.failed ? `“${last.title}” isn't added yet. It is kept at the top of the page.` : `Adding “${last.title}”…`) : last && !dropped.includes(last.id) ? `✓ Added “${last.title}”${v.date ? `. The next one is for ${weekdayDate(v.date)} too` : ""}.` : "Enter adds, and keeps this open for the next one. Esc closes."}</p>}
       </form>
     </PanelFrame>
   );

@@ -235,6 +235,12 @@ export function categoryUse(categories: Category[], transactions: Transaction[],
   });
 }
 
+/** What costs of the budget come to in a month: a yearly one counts in full once it is being paid, as in `categoryUse`. */
+export function plannedCosts(costs: BudgetLine[], uses: CategoryUse[]): Minor {
+  const paid = new Set(uses.filter((u) => u.spent > 0).flatMap((u) => u.lines));
+  return costs.reduce((s, l) => s + (l.yearly !== undefined && paid.has(l) ? l.yearly : l.amount), 0);
+}
+
 export interface CategorySpend {
   id: string | null;
   name: string;

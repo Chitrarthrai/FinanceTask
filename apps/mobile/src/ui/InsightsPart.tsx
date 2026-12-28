@@ -29,7 +29,7 @@ export function InsightsPart({ b: now, month }: { b: BudgetData; month: string }
         // An unfinished month is compared with the same days of the one before.
         const before = last.data ? pocketSpendByCategory(past ? last.data : last.data.filter((t) => t.localDate.slice(8) <= day.slice(8)), cats, day) : [];
         const compared = Boolean(last.data?.some((t) => t.type === "expense" && t.reviewStatus === "approved"));
-        const spent = b.spentBeforeToday + b.spentToday, days = b.timeline.filter((d) => past || d.date < day), budgeted = b.health !== "unconfigured";
+        const spent = b.spentBeforeToday + b.spentToday, days = b.timeline.filter((d) => !d.noBudget && (past || d.date < day)), budgeted = b.health !== "unconfigured";
         const few = b.timeline.filter((d) => (d.spent ?? 0) > 0).length < 3;
         const changes = compareSpending(rows, before);
         const found = few || (!last.data && !last.isError) ? [] : insights({ month, open: !past, days: b.timeline, changes, compared, topShop: (id) => topShop(list, id), currency: b.currency });

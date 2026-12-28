@@ -39,6 +39,8 @@ jobs:
       TAG: ${{ github.event_name == 'push' && github.ref_name || 'v2.0.0' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false # installed packages must not be able to push
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc

@@ -4,11 +4,15 @@ import { Directory, File, Paths } from "expo-file-system";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 
-/** Opens the phone's share sheet, to save or send the file. The copy in the app's cache goes with the next one. */
+const shared = () => new Directory(Paths.cache, "shared");
+/** The last file that was shared is still in the app's cache. */
+export function dropShared(): void { const folder = shared(); if (folder.exists) folder.delete(); }
+
+/** Opens the phone's share sheet, to save or send the file. The copy in the app's cache goes with the next one, or at sign-out. */
 async function send(name: string, mimeType: string, fill: (to: File) => void | Promise<void>): Promise<void> {
   if (!(await Sharing.isAvailableAsync())) throw new Error("This phone can't share files.");
-  const folder = new Directory(Paths.cache, "shared");
-  if (folder.exists) folder.delete();
+  dropShared();
+  const folder = shared();
   folder.create();
   const file = new File(folder, name);
   await fill(file);

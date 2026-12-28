@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { budgetOn, computeBudget, greeting, groupByDay, parseAmount, planTimeline, timeOfDay, type BudgetSettings, type BudgetVersion, type SpendEntry } from "@financetask/core";
-import type { Transaction } from "@financetask/api";
+import { ApiError, type Transaction } from "@financetask/api";
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Home } from "./Home";
@@ -874,6 +874,32 @@ describe("Desktop", () => {
     expect(sent[1]!.id).toBe(sent[0]!.id);
     expect(sent[2]!.id).not.toBe(sent[0]!.id);
   });
+  it("the next entry can be typed while one is being saved, and a failure doesn't mix the two", async () => {
+    let fail: (e: Error) => void = () => {};
+    api.useCreateTransaction.mockReturnValue({ ...mutation(vi.fn(() => new Promise((_, no) => { fail = no; }))), isError: true, error: new ApiError("", { status: 0 }) });
+    show(<Transactions />);
+    const value = (label: string) => (screen.getByLabelText(label) as HTMLInputElement).value;
+    type("Amount", "10"); type("What was it?", "Tea");
+    fireEvent.click(screen.getByRole("button", { name: "Add expense" }));
+    type("Amount", "250"); type("What was it?", "Lunch");
+    await act(async () => fail(new ApiError("", { status: 0 })));
+    expect([value("Amount"), value("What was it?")]).toEqual(["250", "Lunch"]);
+    expect(screen.getByText(/No answer came back/).textContent).toContain("Tea");
+    fireEvent.click(screen.getByRole("button", { name: "Bring it back" }));
+    expect([value("Amount"), value("What was it?")]).toEqual(["10", "Tea"]);
+  });
+  it("keeps what was typed in the panel while an edit was being saved", async () => {
+    let done = () => {};
+    api.useUpdateTransaction.mockReturnValue(mutation(vi.fn(() => new Promise((yes) => { done = () => yes(tx({ id: "t2", title: "Uber", amount: 35000, categoryId: null, notes: "airport" })); }))));
+    show(<Transactions />);
+    fireEvent.click(row(/^Uber/));
+    const note = () => screen.getByLabelText(/^Notes/) as HTMLInputElement;
+    fireEvent.change(note(), { target: { value: "airport" } });
+    fireEvent.click(screen.getByRole("button", { name: /^Save/ }));
+    fireEvent.change(note(), { target: { value: "airport and back" } });
+    await act(async () => done());
+    expect(note().value).toBe("airport and back");
+  });
   it("goes back to today's date after an entry for an earlier day", async () => {
     api.useCreateTransaction.mockReturnValue(mutation(vi.fn(async () => tx({ id: "new" }))));
     show(<Transactions />);
@@ -904,7 +930,7 @@ describe("Desktop", () => {
     fireEvent.click(row(/^Uber/));
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     await screen.findByRole("button", { name: /Undo/ });
-    await new Promise((r) => requestAnimationFrame(r));
+    await waitFor(() => expect(document.activeElement?.id).toBe("transactions"));
     fireEvent.keyDown(document.activeElement!, { key: "z" });
     expect(restore.mutateAsync).toHaveBeenCalledWith("t2");
   });
@@ -990,6 +1016,7 @@ describe("Desktop", () => {
     expect(screen.queryByRole("button", { name: /Next month/ })).toBeNull();
   });
   it("a receipt uploads on its own, and a failure never touches the transaction", async () => {
+    api.useProfile.mockReturnValue(ok({ timezone: "Asia/Kolkata", currency: "INR", isDemo: false }));
     const set = mutation(vi.fn(async () => { throw new Error("offline"); })), update = mutation();
     api.useSetReceipt.mockReturnValue(set);
     api.useUpdateTransaction.mockReturnValue(update);

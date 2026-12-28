@@ -14,6 +14,12 @@ export async function listNotes(client: ApiClient): Promise<Note[]> {
   return sortNotes(unwrap(await client.from("notes").select("*").is("deleted_at", null).order("updated_at", { ascending: false })).map(toNote));
 }
 
+/** What the server has of a note, also when it was deleted; null when it doesn't know it. */
+export async function noteOnServer(client: ApiClient, id: string): Promise<{ note: Note; deleted: boolean } | null> {
+  const row = unwrap(await client.from("notes").select("*").eq("id", id))[0];
+  return row ? { note: toNote(row), deleted: row.deleted_at !== null } : null;
+}
+
 /** The page chooses the `id`, so saving a new note twice can never make two. */
 export async function saveNote(client: ApiClient, userId: string, n: NoteInput): Promise<Note> {
   return toNote(unwrap(await client.from("notes").upsert({ id: n.id, user_id: userId, title: n.title.trim(), body: n.body, is_pinned: n.pinned, task_id: n.taskId }).select("*"))[0]);

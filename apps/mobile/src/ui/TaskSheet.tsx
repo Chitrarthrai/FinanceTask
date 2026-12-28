@@ -4,6 +4,8 @@ import { addDays, clock, dayTitle, dueParts, errorText, fromLocalDateTime, remin
 import { KeyboardAvoidingView, Modal, Platform, ScrollView, View } from "react-native";
 import { isWaiting, saveOrWait } from "../lib/offline";
 import { newId } from "../lib/id";
+import { useRemindersOn } from "../lib/prefs";
+import { turnOnReminders } from "../lib/reminders";
 import { pickDate, pickTime } from "../lib/pickDate";
 import { Button, Choice, Field, IconButton, T } from "./kit";
 
@@ -32,6 +34,8 @@ export function TaskSheet({ editing, start, zone, today, onClose, onDone, onNotD
   const categories = useCategories().data ?? [];
   const closed = editing?.status === "done" || editing?.status === "not_done";
   const [tried, setTried] = useState(false);
+  const remindersOn = useRemindersOn();
+  const [remindError, setRemindError] = useState<string | null>(null);
 
   const choices = reminderChoices(time !== "");
   // Without a date nothing can remind; without a time only whole days can.
@@ -84,7 +88,10 @@ export function TaskSheet({ editing, start, zone, today, onClose, onDone, onNotD
               {date !== "" && time !== "" && <Button kind="text" label="No time" disabled={busy} onPress={() => setTime("")} />}
               {date === "" && <Button kind="text" label="Pick a day" disabled={busy} onPress={() => void pickDate(today).then((d) => { if (d) setDate(d); })} />}
             </View>
-            {date !== "" && <View className="gap-s2"><T font="medium" className="text-small text-text2">Reminder</T><Choice options={[{ value: "", label: "None" }, ...choices.map((c) => ({ value: String(c.minutes), label: c.label }))]} value={reminder === null ? "" : String(reminder)} onChange={(v) => setRemind(v === "" ? null : (Number(v) as 0 | 10 | 60 | 1440))} /></View>}
+            {date !== "" && <View className="gap-s2"><T font="medium" className="text-small text-text2">Reminder</T><Choice options={[{ value: "", label: "None" }, ...choices.map((c) => ({ value: String(c.minutes), label: c.label }))]} value={reminder === null ? "" : String(reminder)} onChange={(v) => setRemind(v === "" ? null : (Number(v) as 0 | 10 | 60 | 1440))} />
+              {reminder !== null && !remindersOn && <View className="flex-row items-center gap-s2"><T className="min-w-0 flex-1 text-small text-text2">Reminders are off on this phone, so this one won't come.</T><Button kind="text" label="Turn on" accessibilityLabel="Turn on reminders" onPress={() => void turnOnReminders().then(setRemindError)} /></View>}
+              {remindError && <T accessibilityRole="alert" className="text-small text-danger">{remindError}</T>}
+            </View>}
             {editing && !closed && <View className="gap-s2"><T font="medium" className="text-small text-text2">Status</T><Choice options={[{ value: "todo", label: "To do" }, { value: "in_progress", label: "In progress" }]} value={status} onChange={setStatus} /></View>}
             <View className="gap-s2"><T font="medium" className="text-small text-text2">Priority</T><Choice options={[...PRIORITIES]} value={priority} onChange={setPriority} /></View>
             {date !== "" && <View className="gap-s2"><T font="medium" className="text-small text-text2">Repeat</T><Choice options={[...REPEATS]} value={repeat} onChange={setRepeat} /></View>}

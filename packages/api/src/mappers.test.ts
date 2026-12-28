@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ApiError, unwrap } from "./errors";
-import { kindOn, lineCategory, pocketSpendByCategory, toBudgetSettings, toSpendEntry, toTransaction, type Category, type Transaction, type CategoryKind, type TransactionRow } from "./mappers";
+import { kindOn, lineCategory, plannedCosts, categoryUse, pocketSpendByCategory, toBudgetSettings, toSpendEntry, toTransaction, type Category, type Transaction, type CategoryKind, type TransactionRow } from "./mappers";
 
 describe("unwrap", () => {
   it("throws ApiError carrying the PostgREST code", () => {
@@ -101,4 +101,10 @@ describe("pocketSpendByCategory", () => {
     );
     expect(out.map((c) => [c.name, c.amount, c.limit])).toEqual([["No category", 400, null], ["food", 150, 600000]]);
   });
+});
+it("a yearly cost is planned in full in the month it is paid, in the total as in its row", () => {
+  const line = { name: "Insurance", amount: 100000, yearly: 1200000, categoryId: "ins" }, cats = [{ id: "ins", name: "Insurance", kind: "fixed", kindHistory: [], monthlyLimit: null }] as unknown as Category[];
+  const paid = [{ type: "expense", reviewStatus: "approved", categoryId: "ins", amount: 1200000, localDate: "2026-12-05" }] as unknown as Transaction[];
+  const total = (list: Transaction[]) => plannedCosts([line], categoryUse(cats, list, { fixed: [line], variable: [] }, "2026-12-27"));
+  expect([total([]), total(paid)]).toEqual([100000, 1200000]);
 });

@@ -56,7 +56,7 @@ export function Review() {
     const to = items[i + 1] ?? items[i - 1];
     setChosen(to?.id ?? null);
     setFailed(null);
-    setTimeout(() => (to ? heading.current : box.current)?.focus({ preventScroll: true }), 0);
+    setTimeout(() => (heading.current ?? box.current)?.focus({ preventScroll: true }), 0);
   };
   const back = (i: Item, changed?: Changes) => {
     if (!i.waiting) setPasted((l) => [i, ...l.filter((x) => x.id !== i.id)]);
@@ -165,7 +165,7 @@ export function Review() {
             ) : (
               <section className="glass flex h-full flex-col items-start gap-2 p-[22px] lg:p-9">
                 <span className="text-success"><Icon name="check" size={28} /></span>
-                <h2 className="font-display text-h2 font-semibold">Nothing to review</h2>
+                <h2 ref={heading} tabIndex={-1} className="font-display text-h2 font-semibold">Nothing to review</h2>
                 <p className="text-small text-text2">Paste a bank SMS and it is read into a transaction for you to check. Nothing is added to your money without you.</p>
               </section>
             )}

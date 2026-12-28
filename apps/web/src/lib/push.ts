@@ -1,4 +1,5 @@
 import { savePushBrowser, sendTestPush, type ApiClient } from "@financetask/api";
+import { untilClosed } from "./keepSignedIn";
 import { permission } from "./notices";
 
 /** Public by design. The private half is a secret of the `push` server function. */
@@ -11,6 +12,8 @@ const subscribe = (push: PushManager) => push.subscribe({ userVisibleOnly: true,
 /** True when this browser can be reached while FinanceTask is closed. Asks for nothing: only once notifications are allowed. */
 export async function startPush(client: ApiClient): Promise<boolean> {
   if (permission() !== "granted") return false;
+  // The sign-in ends with this browser window, so nothing of the account may come up here afterwards.
+  if (untilClosed()) { await stopPush(); return false; }
   try {
     const push = await worker();
     if (!push) return false;
@@ -25,6 +28,7 @@ export async function startPush(client: ApiClient): Promise<boolean> {
 
 /** A real message to this browser in about ten seconds, so there is time to close the page. */
 export async function testPush(client: ApiClient): Promise<void> {
+  if (untilClosed()) throw new Error("“Keep me signed in” is off in this browser, so nothing comes once it is closed.");
   const push = await worker();
   if (!push) throw new Error("This browser can't be reached when the page is closed.");
   await sendTestPush(client, ((await push.getSubscription()) ?? (await subscribe(push))).toJSON());

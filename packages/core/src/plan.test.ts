@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { computeBudget, type BudgetSettings, type SpendEntry } from "./budget";
-import { budgetOn, costStatus, leftToday, monthlyShare, planAfter, planTimeline, ranOutOn, waitingBudget, type BudgetVersion } from "./plan";
+import { budgetOn, costStatus, leftToday, monthlyShare, planAfter, planTimeline, ranOutOn, spentBeforeBudget, waitingBudget, type BudgetVersion } from "./plan";
 import { heroView } from "./hero";
 import { nextOccurrence } from "./recurrence";
 import { daysUnderBudget, monthTimeline } from "./timeline";
@@ -151,4 +151,9 @@ it("a yearly repeat keeps its day, and 29 February comes back in leap years", ()
   const leap = { frequency: "yearly" as const, anchorDate: "2024-02-29" };
   expect(nextOccurrence(leap, "2024-02-29")).toBe("2025-02-28");
   expect(nextOccurrence(leap, "2027-12-31")).toBe("2028-02-29");
+});
+it("what was spent before the budget shows only in the month it began", () => {
+  const settings = { monthlySalary: 5000000, fixed: [], variable: [], savings: { mode: "percent" as const, value: 0 }, emergencyFund: 0 };
+  const plan = [{ startsOn: "2026-12-10", settings, alreadySpent: 90000 }];
+  expect(["2026-12-09", "2026-12-20", "2027-01-05"].map((d) => spentBeforeBudget(plan, d))).toEqual([0, 90000, 0]);
 });

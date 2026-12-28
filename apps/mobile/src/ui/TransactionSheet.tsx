@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useCategories, useCreateTransaction, useRepeats, useSetReceipt, useSetRepeat, useTwins, useUpdateTransaction, type BudgetData, type PhoneFile, type Transaction } from "@financetask/api";
+import { useCategories, useCreateTransaction, useProfile, useRepeats, useSetReceipt, useSetRepeat, useTwins, useUpdateTransaction, type BudgetData, type PhoneFile, type Transaction } from "@financetask/api";
 import { clock, dayTitle, nearDate, nextOccurrence, nth, type Frequency, errorText, fromLocalDateTime, fromMinor, parseAmount, PAYMENT_METHODS, paymentLabel, toLocalDate, toLocalTime, formatMoney, shortDate, type TransactionInput } from "@financetask/core";
 import { Alert, KeyboardAvoidingView, Modal, Platform, ScrollView, View } from "react-native";
 import { isWaiting, saveOrWait } from "../lib/offline";
@@ -48,7 +48,7 @@ export function TransactionSheet({ editing, review, start, b, onClose, onDelete 
   const [tried, setTried] = useState(false);
   const [photo, setPhoto] = useState<PhoneFile | null>(null);
   const [sending, setSending] = useState(false);
-  const receipt = useSetReceipt();
+  const receipt = useSetReceipt(), demo = useProfile().data?.isDemo;
   const saved = editing && !isWaiting(editing.id) ? editing : undefined;
 
   const minor = parseAmount(amount);
@@ -139,7 +139,7 @@ export function TransactionSheet({ editing, review, start, b, onClose, onDelete 
               </View>
             )}
             <Field label="Notes" placeholder="Optional" maxLength={500} value={notes} onChangeText={setNotes} />
-            {!review && (saved ? <Receipt key={saved.receiptPath} of={saved} /> : <Receipt picked={photo} onPick={setPhoto} />)}
+            {!review && (demo ? <T className="text-caption text-text2">Receipts are off in the demo: everyone trying it would see yours.</T> : saved ? <Receipt key={saved.receiptPath} of={saved} /> : <Receipt picked={photo} onPick={setPhoto} />)}
             {failure && <T accessibilityRole="alert" className="text-small text-danger">{`Not saved. ${errorText(failure, "Check your connection and try again.")}`}</T>}
             {review?.error && <T accessibilityRole="alert" className="text-small text-danger">{`Not saved. ${review.error}`}</T>}
             <Button label={busy ? "Saving…" : review ? "Approve" : editing ? "Save" : `Add ${noun}`} busy={busy} disabled={busy} onPress={() => void submit()} />

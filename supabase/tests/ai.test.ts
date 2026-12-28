@@ -36,9 +36,18 @@ describe("the ai function", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     gemini.mockResolvedValueOnce(new Response("busy", { status: 503 }));
     expect(await send(chat)).toMatchObject({ status: 502, body: { error: "unreachable", used: 2 } });
+    gemini.mockResolvedValueOnce(new Response("wrong key", { status: 403 }));
+    expect(await send(chat)).toMatchObject({ status: 502, body: { used: 2 } });
     gemini.mockRejectedValueOnce(new Error("timeout"));
     expect((await send(chat)).status).toBe(502);
-    expect(deps.giveBack).toHaveBeenCalledTimes(2);
+    expect(deps.giveBack).toHaveBeenCalledTimes(3);
+  });
+  it("counts what Gemini refuses, or one account could use up everyone's share", async () => {
+    const { deps, gemini, send } = setup();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    gemini.mockResolvedValueOnce(new Response("no", { status: 429 }));
+    expect(await send(chat)).toMatchObject({ status: 502, body: { error: "unreachable", used: 3 } });
+    expect(deps.giveBack).not.toHaveBeenCalled();
   });
   it("counts an answer that can't be used: it was paid for", async () => {
     const { deps, gemini, send } = setup();

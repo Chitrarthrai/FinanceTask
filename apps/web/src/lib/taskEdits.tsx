@@ -13,6 +13,8 @@ interface TaskEdits {
   add: (input: TaskInput) => string;
   /** New tasks the server hasn't confirmed yet. */
   adding: Adding[];
+  /** New tasks that were given up on. */
+  dropped: string[];
   /** Saves what is waiting now, for example because the panel closes. */
   flush: () => void;
   /** Gives up on what couldn't be saved. */
@@ -22,7 +24,7 @@ interface TaskEdits {
   state: (id: string) => "saving" | "saved" | "failed" | null;
   failed: boolean;
 }
-const Context = createContext<TaskEdits>({ edit: () => {}, add: () => "", adding: [], flush: () => {}, discard: () => {}, shown: (t) => t, state: () => null, failed: false });
+const Context = createContext<TaskEdits>({ edit: () => {}, add: () => "", adding: [], dropped: [], flush: () => {}, discard: () => {}, shown: (t) => t, state: () => null, failed: false });
 export const useTaskEdits = () => useContext(Context);
 
 /** Without internet the request would only hang for a while. */
@@ -34,6 +36,7 @@ export function TaskEditsProvider({ children }: { children: ReactNode }) {
   const { mutateAsync: create } = useCreateTask();
   const [edits, setEdits] = useState<Edits>({});
   const [adding, setAdding] = useState<Adding[]>([]);
+  const [dropped, setDropped] = useState<string[]>([]);
   const [states, setStates] = useState<Record<string, "saving" | "saved" | "failed">>({});
   const latest = useRef<Edits>({});
   const adds = useRef<Adding[]>([]);
@@ -93,6 +96,8 @@ export function TaskEditsProvider({ children }: { children: ReactNode }) {
   }, [putAdds, send]);
   const discard = useCallback(() => {
     put({});
+    const gone = adds.current.filter((a) => a.failed).map((a) => a.id);
+    setDropped((d) => [...d, ...gone]);
     putAdds(adds.current.filter((a) => !a.failed));
     setStates({});
   }, [put, putAdds]);
@@ -105,6 +110,6 @@ export function TaskEditsProvider({ children }: { children: ReactNode }) {
   const waiting = Object.keys(edits);
   useLeaveWarning(waiting.length + adding.length > 0);
   const failed = waiting.some((id) => states[id] === "failed");
-  const value = useMemo(() => ({ edit, add, adding, flush, discard, failed, shown: (t: Task) => (edits[t.id] ? ({ ...t, ...edits[t.id] } as Task) : t), state: (id: string) => states[id] ?? null }), [edit, add, adding, flush, discard, failed, edits, states]);
+  const value = useMemo(() => ({ edit, add, adding, dropped, flush, discard, failed, shown: (t: Task) => (edits[t.id] ? ({ ...t, ...edits[t.id] } as Task) : t), state: (id: string) => states[id] ?? null }), [edit, add, adding, dropped, flush, discard, failed, edits, states]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

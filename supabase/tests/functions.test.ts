@@ -453,7 +453,7 @@ describe("guard_demo_user", () => {
   });
 
   it("allows other updates to the demo user, and anything for normal users", async () => {
-    await db.query(`update auth.users set raw_user_meta_data = '{"x":1}' where id = $1`, [A]);
+    await db.query("update auth.users set created_at = now() where id = $1", [A]);
     await db.query("update auth.users set encrypted_password = 'x', email = 'b2@test.local' where id = $1", [B]);
     await db.query("delete from auth.users where id = $1", [B]);
     expect(await count(db, "select * from auth.users where id = $1", [B])).toBe(0);
@@ -625,7 +625,7 @@ describe("cron migration (against a pg_cron stub; the real extension is hosted-o
 });
 
 describe("function privileges", () => {
-  it("anon can execute no public function; authenticated only three: two run with their own rights, the third deletes only the caller", async () => {
+  it("anon can execute no public function; authenticated only what the apps and the rules on rows need", async () => {
     const callable = async (role: string) =>
       (
         await db.query<{ proname: string }>(
@@ -637,15 +637,18 @@ describe("function privileges", () => {
         )
       ).rows.map((r) => r.proname);
     expect(await callable("anon")).toEqual([]);
-    expect(await callable("authenticated")).toEqual(["delete_category", "delete_own_account", "get_month_summary"]);
+    expect(await callable("authenticated")).toEqual(["delete_category", "delete_own_account", "get_month_summary", "is_cost_list", "may_store", "session_open"]);
     expect(await callable("service_role")).toEqual([
       "claim_ai_request",
       "claim_pushes",
+      "is_cost_list",
+      "may_store",
       "process_recurring_rules",
       "purge_soft_deleted",
       "reset_demo_accounts",
       "return_ai_request",
       "seed_demo_data",
+      "session_open",
       "snapshot_budget_month",
     ]);
   });
@@ -665,14 +668,18 @@ describe("function privileges", () => {
       "categories_check_limit",
       "check_category_limit",
       "delete_own_account",
+      "guard_demo_extra",
       "guard_demo_user",
       "handle_new_user",
+      "limit_rows",
+      "may_store",
       "process_recurring_rules",
       "purge_soft_deleted",
       "record_budget_version",
       "reset_demo_accounts",
       "seed_demo_base",
       "seed_demo_data",
+      "session_open",
       "snapshot_budget_month",
       "transactions_check_limit",
     ]);

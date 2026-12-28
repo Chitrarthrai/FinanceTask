@@ -466,7 +466,7 @@ export function useSearchTransactions(search: TransactionSearch | null): UseQuer
   return useQuery({ queryKey: ["transactions", "search", search], queryFn: () => searchTransactions(client, search!), enabled: search !== null });
 }
 
-type Snapshot = { month: string; prev: Transaction[] | undefined };
+type Snapshot = { month: string; prev: Transaction[] | undefined; temp?: string };
 
 /**
  * Optimistic create. The target month is `toLocalDate(occurredAt, timeZone).slice(0, 7)`;
@@ -502,8 +502,12 @@ export function useCreateTransaction(opts: { timeZone?: string; source?: "ai" } 
         receiptPath: input.receiptPath ?? null,
         recurringRuleId: null,
       };
-      qc.setQueryData<Transaction[]>(["transactions", month], [temp, ...prev]);
-      return { month, prev };
+      qc.setQueryData<Transaction[]>(["transactions", month], [temp, ...prev.filter((t) => t.id !== input.id)]); // sent again after a lost answer, it may be listed already
+      return { month, prev, temp: temp.id };
+    },
+    // The saved row takes its place now, in case loading the list again fails.
+    onSuccess: (tx, _v, ctx) => {
+      if (ctx?.temp) qc.setQueryData<Transaction[]>(["transactions", ctx.month], (list) => list?.map((t) => (t.id === ctx.temp ? tx : t)));
     },
     onError: (_e, _v, ctx) => {
       if (ctx) qc.setQueryData(["transactions", ctx.month], ctx.prev);
@@ -563,4 +567,5 @@ const refetchMoney = (qc: ReturnType<typeof useQueryClient>) =>
   Promise.all([
     qc.invalidateQueries({ queryKey: ["budget"] }),
     qc.invalidateQueries({ queryKey: ["transactions"] }),
+    qc.invalidateQueries({ queryKey: ["alerts"] }),
   ]);

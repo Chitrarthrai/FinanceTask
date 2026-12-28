@@ -64,6 +64,8 @@ export function errorText(e: unknown, fallback: string): string {
   const { code, status, plain } = e as { code?: unknown; status?: unknown; plain?: boolean };
   if (plain || (e.name !== "ApiError" && status === undefined && code === undefined)) return e.message;
   if (Number(status) >= 500) return "The server had a problem. Try again in a minute.";
+  const full = /^This account has reached its limit of \d+ [a-z ]+$/.exec(e.message); // from limit_rows() in the database
+  if (full) return `${full[0]}. Delete some you no longer need.`;
   const known = BY_CODE.find(([codes]) => codes.test(String(code ?? "")));
   if (known) return known[1];
   if (status === 401) return "Your sign-in has ended. Sign in again.";

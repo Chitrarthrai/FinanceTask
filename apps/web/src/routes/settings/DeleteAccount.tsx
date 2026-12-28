@@ -16,6 +16,7 @@ export function DeleteAccount({ p }: { p: Profile }) {
   const id = useId();
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [word, setWord] = useState("");
+  const [password, setPassword] = useState("");
   const [at, setAt] = useState<"export" | "delete" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
@@ -46,11 +47,11 @@ export function DeleteAccount({ p }: { p: Profile }) {
   };
   const remove = async () => {
     setAt("delete"); setError(null);
-    try { markAccountGone(await deleteAccount(client)); } catch (e) {
+    try { markAccountGone(await deleteAccount(client, password)); } catch (e) {
       setAt(null);
       // Only an answer from the server proves that nothing happened.
       const { status, code } = e as { status?: number; code?: string };
-      return setError(code === "not_started" || Number(status) >= 400 ? "Nothing was removed and you're still signed in. Try again in a few minutes." : `We couldn't tell whether it worked. ${errorText(e, "Check your connection.")} Reload the page: if you can still see your money, nothing was removed.`);
+      return setError(code === "invalid_credentials" ? "That password is wrong. Nothing was removed." : code === "not_started" || Number(status) >= 400 ? "Nothing was removed and you're still signed in. Try again in a few minutes." : `We couldn't tell whether it worked. ${errorText(e, "Check your connection.")} Reload the page: if you can still see your money, nothing was removed.`);
     }
     // The account is gone, so this only clears what the browser kept.
     try { await signOut(client); } catch { location.reload(); }
@@ -90,15 +91,16 @@ export function DeleteAccount({ p }: { p: Profile }) {
         </form>
       )}
       {step === 3 && (
-        <div className={panel} style={toned("bad")}>
+        <form className={panel} style={toned("bad")} onSubmit={(e) => { e.preventDefault(); void remove(); }}>
           <h3 ref={heading} tabIndex={-1} className="font-semibold outline-none">Delete your account now?</h3>
           <p className="text-small text-text2">This is {p.email ? <b className="wrap-anywhere text-text">{p.email}</b> : "your account"}. It can't be undone, and we can't restore anything later.</p>
+          <label className="label max-w-80">Your password<input type="password" className="field" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
           {error && <div role="alert" className="text-small text-danger"><b className="block font-semibold">Couldn't delete your account</b>{error}</div>}
           <div className="flex flex-wrap gap-2">
-            <button type="button" className="btn min-h-11! bg-danger! text-bg!" disabled={at !== null} onClick={() => void remove()}>{at === "delete" ? "Deleting…" : "Delete my account"}</button>
+            <button type="submit" className="btn min-h-11! bg-danger! text-bg!" disabled={at !== null || !password}>{at === "delete" ? "Deleting…" : "Delete my account"}</button>
             <button type="button" className="btn btn-outline min-h-11!" disabled={at !== null} onClick={cancel}>Keep my account</button>
           </div>
-        </div>
+        </form>
       )}
     </>
   );

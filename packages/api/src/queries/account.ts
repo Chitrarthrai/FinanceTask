@@ -1,6 +1,6 @@
 import { EVERYTHING, type QuietHours } from "@financetask/core";
 import type { ApiClient } from "../client";
-import { ApiError, unwrap } from "../errors";
+import { ApiError, unwrap, refused } from "../errors";
 import { bodyOf, fileId, type PhoneFile } from "./files";
 
 export interface ProfileInput {
@@ -36,7 +36,7 @@ export async function saveAvatar(client: ApiClient, userId: string, old: string 
   try {
     if (unwrap(await client.from("profiles").update({ avatar_url: path }).eq("id", userId).select("id")).length === 0) throw new ApiError("Profile not found", { status: 404 });
   } catch (e) {
-    if (path) await photos(client).remove([path]);
+    if (path && refused(e)) await photos(client).remove([path]); // see replaceReceipt
     throw e;
   }
   if (old) await photos(client).remove([old]); // a leftover is private, and goes with the account
@@ -61,17 +61,28 @@ async function filesOf(client: ApiClient, bucket: string, userId: string): Promi
   }
 }
 
+async function checkPassword(client: ApiClient, password: string): Promise<void> {
+  const { data, error } = await client.auth.getUser();
+  if (error || !data.user.email) throw new ApiError(error?.message ?? "Not signed in", { status: 401 });
+  const check = await client.auth.signInWithPassword({ email: data.user.email, password });
+  if (!check.error) return;
+  const wrong = check.error.code === "invalid_credentials";
+  throw new ApiError(wrong ? "The current password is wrong" : check.error.message, { code: check.error.code, status: check.error.status, plain: wrong });
+}
+
 /**
- * Deletes the account and everything in it. The account goes first: if that fails, nothing at all is gone.
+ * Deletes the account and everything in it, once the password is right. The account goes first: if that fails, nothing at all is gone.
  * Returns false when some pictures couldn't be removed afterwards.
  */
-export async function deleteAccount(client: ApiClient): Promise<boolean> {
+export async function deleteAccount(client: ApiClient, password: string): Promise<boolean> {
   let files: { bucket: string; paths: string[] }[];
   try {
+    await checkPassword(client, password);
     const { data, error } = await client.auth.getUser();
     if (error) throw new ApiError(error.message);
     files = await Promise.all(["receipts", "avatars"].map(async (bucket) => ({ bucket, paths: await filesOf(client, bucket, data.user.id) })));
   } catch (e) {
+    if (e instanceof ApiError && e.code === "invalid_credentials") throw e;
     throw new ApiError(e instanceof Error ? e.message : "Couldn't start", { code: NOT_STARTED });
   }
   const res = await client.rpc("delete_own_account");
@@ -93,13 +104,7 @@ export async function forgetBrowsers(client: ApiClient): Promise<void> {
 
 /** Signs in with the current password first, so an unlocked screen alone can't change it. */
 export async function changePassword(client: ApiClient, current: string, next: string): Promise<void> {
-  const { data, error } = await client.auth.getUser();
-  if (error || !data.user.email) throw new ApiError(error?.message ?? "Not signed in", { status: 401 });
-  const check = await client.auth.signInWithPassword({ email: data.user.email, password: current });
-  if (check.error) {
-    const wrong = check.error.code === "invalid_credentials";
-    throw new ApiError(wrong ? "The current password is wrong" : check.error.message, { code: check.error.code, status: check.error.status, plain: wrong });
-  }
+  await checkPassword(client, current);
   const changed = await client.auth.updateUser({ password: next });
   if (changed.error) throw new ApiError(changed.error.message, { code: changed.error.code, status: changed.error.status });
   await forgetBrowsers(client).catch(() => undefined); // the password has changed: that is what is reported

@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   toLocalDate, daysInMonth, daysRemainingInclusive, monthOf, monthRange,
-  addMonthsClamped, lastNMonths,
+  addMonthsClamped,
 } from "./dates";
 
 describe("dates", () => {
@@ -26,17 +26,11 @@ describe("dates", () => {
     expect(addMonthsClamped("2026-03-15", -3)).toBe("2025-12-15");
     expect(addMonthsClamped("2026-12-31", 2)).toBe("2027-02-28");
   });
-  it("lastNMonths", () => {
-    expect(new Set(lastNMonths("2026-12-31", 12)).size).toBe(12);
-    expect(lastNMonths("2026-12-31", 12)[0]).toBe("2026-01");
-    expect(lastNMonths("2026-03-31", 3)).toEqual(["2026-01", "2026-02", "2026-03"]);
-  });
   it("throws RangeError on malformed input", () => {
     expect(() => daysInMonth("2026-13-01")).toThrow(RangeError);
     expect(() => monthOf("26-1-1")).toThrow(RangeError);
     expect(() => daysRemainingInclusive("2026-02-30")).toThrow(RangeError);
     expect(() => monthRange("2026-13")).toThrow(RangeError);
     expect(() => addMonthsClamped("bad", 1)).toThrow(RangeError);
-    expect(() => lastNMonths("2026-1-1", 2)).toThrow(RangeError);
   });
 });

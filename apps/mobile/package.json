@@ -1,0 +1,40 @@
+{
+  "name": "@financetask/mobile",
+  "version": "2.0.0",
+  "private": true,
+  "main": "index.ts",
+  "scripts": {
+    "start": "expo start",
+    "android": "expo run:android",
+    "typecheck": "tsc --noEmit",
+    "test": "jest",
+    "ios": "expo run:ios"
+  },
+  "dependencies": {
+    "@financetask/api": "*",
+    "@financetask/core": "*",
+    "@financetask/ui-tokens": "*",
+    "@tanstack/react-query": "^5.90.0",
+    "expo": "~54.0.38",
+    "expo-local-authentication": "~17.0.9",
+    "expo-secure-store": "~15.0.8",
+    "expo-status-bar": "~3.0.9",
+    "expo-system-ui": "~6.0.9",
+    "nativewind": "^4.2.7",
+    "react": "19.1.0",
+    "react-native": "0.81.5",
+    "react-native-reanimated": "~4.1.1",
+    "react-native-safe-area-context": "~5.6.0",
+    "react-native-worklets": "0.5.1"
+  },
+  "devDependencies": {
+    "@testing-library/react-native": "^14.1.1",
+    "@types/jest": "^29.5.14",
+    "@types/react": "~19.1.10",
+    "babel-preset-expo": "~54.0.9",
+    "jest": "^29.7.0",
+    "jest-expo": "~54.0.18",
+    "tailwindcss": "^3.4.19",
+    "test-renderer": "^1.2.0"
+  }
+}

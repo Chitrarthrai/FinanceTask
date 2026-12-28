@@ -1,0 +1,59 @@
+import { monthRange, TransactionInputSchema, fromMinor, type TransactionInput } from "@financetask/core";
+import type { ApiClient } from "../client";
+import type { Database } from "../database.types";
+import { ApiError, unwrap } from "../errors";
+import { toTransaction, type Transaction } from "../mappers";
+
+export async function listTransactions(client: ApiClient, month: string): Promise<Transaction[]> {
+  const { start, end } = monthRange(month);
+  const res = await client
+    .from("transactions")
+    .select("*")
+    .gte("local_date", start)
+    .lte("local_date", end)
+    .is("deleted_at", null)
+    .order("occurred_at", { ascending: false });
+  return unwrap(res).map(toTransaction);
+}
+
+// local_date is required by the generated Insert type, but the
+// transactions_set_local_date trigger always overwrites it; never sent.
+type TransactionInsert = Omit<Database["public"]["Tables"]["transactions"]["Insert"], "local_date">;
+
+export async function createTransaction(client: ApiClient, input: TransactionInput): Promise<Transaction> {
+  const v = TransactionInputSchema.parse(input); // throws ZodError before any client call
+  const { data: auth, error: authError } = await client.auth.getUser();
+  if (authError) throw new ApiError(authError.message, { code: authError.code, status: authError.status });
+  if (!auth.user) throw new ApiError("Not signed in", { status: 401 });
+
+  const row: TransactionInsert = {
+    user_id: auth.user.id, // no column default; RLS with check requires it
+    type: v.type,
+    // numeric(12,2) rupees; fromMinor is exact for 2dp at this scale and toMinor round-trips it.
+    amount: fromMinor(v.amount),
+    title: v.title,
+    category_id: v.categoryId,
+    occurred_at: v.occurredAt,
+    payment_method: v.paymentMethod ?? null,
+    notes: v.notes ?? null,
+    receipt_path: v.receiptPath ?? null,
+  };
+  const res = await client
+    .from("transactions")
+    .insert(row as Database["public"]["Tables"]["transactions"]["Insert"])
+    .select("*")
+    .single();
+  return toTransaction(unwrap(res));
+}
+
+async function setDeletedAt(client: ApiClient, id: string, value: string | null): Promise<void> {
+  const res = await client.from("transactions").update({ deleted_at: value }).eq("id", id).select("id");
+  // RLS filters silently: zero rows updated means not found / not yours.
+  if (unwrap(res).length === 0) throw new ApiError("Transaction not found", { code: "PGRST116", status: 404 });
+}
+
+export const softDeleteTransaction = (client: ApiClient, id: string) =>
+  setDeletedAt(client, id, new Date().toISOString());
+
+export const restoreTransaction = (client: ApiClient, id: string) => setDeletedAt(client, id, null);
+

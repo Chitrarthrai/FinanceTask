@@ -75,8 +75,10 @@ test("a photo is cropped here, and deleting the account asks three times", async
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByLabel("Type DELETE to confirm").fill("DELETE");
   await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("button", { name: "Delete my account" })).toBeDisabled();
+  await page.getByLabel("Your password").fill("not-the-password-1");
   await page.getByRole("button", { name: "Delete my account" }).click();
-  await expect(page.getByRole("alert")).toContainText("Nothing was removed");
+  await expect(page.getByRole("alert")).toContainText("That password is wrong. Nothing was removed.");
   await page.setViewportSize({ width: 390, height: 844 });
   await shot(page, "delete-3-390");
 });

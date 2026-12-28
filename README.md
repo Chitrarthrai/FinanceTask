@@ -1,261 +1,130 @@
-<div align="center">
+# FinanceTask
 
-  <h1>💰 FinanceTask</h1>
-  
-  <p>
-    <strong>The Unified Ecosystem for Personal Finance & Productivity</strong>
-  </p>
+One number a day: what you can still spend. FinanceTask works it out from your salary, fixed costs, bills and savings, and keeps your tasks and notes beside it. There is a website and an Android app, and both use the same account.
 
-  <p>
-    <a href="#key-features">Key Features</a> •
-    <a href="#tech-stack">Tech Stack</a> •
-    <a href="#getting-started">Getting Started</a> •
-    <a href="#contributing">Contributing</a>
-  </p>
+**[Try it in the browser](https://finance-task-ten.vercel.app)** · **[Get the Android app](https://github.com/Chitrarthrai/FinanceTask/releases/latest)**
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)](https://opensource.org/licenses/MIT)
-[![React](https://img.shields.io/badge/React-19.0-blue?style=flat-square&logo=react)](https://react.dev)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.0-blue?style=flat-square&logo=typescript)](https://www.typescriptlang.org/)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind-4.0-38B2AC?style=flat-square&logo=tailwind-css)](https://tailwindcss.com)
-[![Expo](https://img.shields.io/badge/Expo-50.0-black?style=flat-square&logo=expo)](https://expo.dev)
-[![Status](https://img.shields.io/badge/Status-Active_Development-success?style=flat-square)]()
+"Try the demo" needs no account. Its data is made up and resets every night.
 
-  <br />
-  <br />
+![Home: what is left to spend today](.github/screenshots/web-home.png)
 
-  <img src="https://via.placeholder.com/1200x600/0f172a/38bdf8?text=FinanceTask+Dashboard+Preview" alt="FinanceTask Dashboard" width="100%" style="border-radius: 10px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);">
+## How the number works
 
-</div>
+Salary − fixed costs − changing bills − savings = **pocket money** for the month. What is left of it, divided by the days that are left, is today's allowance.
 
-<br />
+Say ₹9,200 is left on 21 December, with 11 days to go: ₹9,200 ÷ 11 = **₹836.36** for today. Spend less and the coming days get more. Spend more and they get less, by themselves.
 
-## 🌟 Overview
+![The first page, with an example budget](.github/screenshots/web-landing.png)
 
-**FinanceTask** isn't just another budgeting app. It's a comprehensive **Life Operating System** that bridges the gap between your money and your time.
+## What it does
 
-By integrating **Advanced Financial Analytics** with **Kanban-style Task Management**, we help you not only track where your money goes but also plan the actions needed to grow your wealth—all in one seamless, glassmorphism-styled interface.
+**Money**
 
----
+- **Add in one line:** "spent 250 on zomato". The category is guessed, and you can attach a receipt or repeat it monthly or yearly.
+- **Bank messages.** Paste a bank SMS, or share it to the Android app. It is read on your device and counts only after you approve it.
+- **Categories with limits**, and an alert at 80% and at 100%.
+- **Analytics and reports**, by month and by year, as PDF and CSV.
 
-## 🎨 Feature Deep Dive
+| Transactions | Categories |
+|---|---|
+| ![Transactions, with the line to add one](.github/screenshots/web-money.png) | ![Categories and their limits](.github/screenshots/web-categories.png) |
+| **Analytics** | **Reports** |
+| ![Spending per day and by category](.github/screenshots/web-analytics.png) | ![Monthly report with PDF preview](.github/screenshots/web-reports.png) |
 
-### 🤖 AI Financial Assistant (Powered by Gemini)
+**Tasks and notes**
 
-Your intelligent personal financial advisor, available 24/7.
+- **Tasks** as a list, board and calendar, with repeats, reminders and quiet hours. Reminders can also reach a browser in which FinanceTask is closed.
+- **Notes** that can link to a task.
 
-- **Natural Language Chat**: Communicate with your financial data as if you were talking to an expert.
-  - _"How much did I spend on coffee last month vs. this month?"_
-  - _"What is my safe-to-spend limit for the rest of the week?"_
-  - _"Can I afford a new laptop right now without breaking my savings goal?"_
-- **Actionable Intelligence**: Don't just ask—act. Tell the AI to "Add a $15 lunch expense" or "Remind me to pay the electricity bill tomorrow," and it handles the data entry for you.
-- **Proactive Insights**: The AI constantly monitors your budget health and alerts you _before_ you overspend, offering tailored advice to get back on track.
-- **Context Aware**: It understands your full financial picture—recurring bills, income cycles, and past spending habits—to give personalized answers.
+| Board | Calendar | Notes |
+|---|---|---|
+| ![Task board](.github/screenshots/web-tasks.png) | ![Task calendar](.github/screenshots/web-calendar.png) | ![Notes](.github/screenshots/web-notes.png) |
 
-### 📊 Advanced Analytics & Visualization
+**Light, dark, or your system's choice**
 
-Turn raw data into actionable wisdom.
+![Home in the dark theme](.github/screenshots/web-home-dark.png)
 
-- **Interactive Spending Graphs**: Zoomable line charts to track spending velocity over Days, Weeks, Months, and Years.
-- **Category Breakdown**: Dynamic pie charts that visualize exactly where your money is going (e.g., 40% Housing, 20% Food).
-- **Trend Analysis**: Bar charts that compare your current spending against previous months to spot lifestyle inflation.
-- **Custom Filters**: Slice and dice your data by date range, category, or payment method.
+**AI assistant (optional).** It answers from this month's totals, reads receipts, and suggests entries. Nothing is saved until you tap Confirm. It uses Google Gemini, and is off unless you turn it on when you host FinanceTask yourself.
 
-### 📄 Professional Reporting & Exports
+## Android app
 
-Data freedom at your fingertips.
+It has everything above, and it also works offline and sends new entries later, locks with your fingerprint, hides amounts, and has five home-screen widgets.
 
-- **One-Click PDF Generation**: Create polished, high-resolution PDF statements from your mobile device.
-- **Detailed Statements**: Includes transaction history, category summaries, and saving rates.
-- **Seamless Sharing**: Instantly share reports via WhatsApp, Email, or Slack directly from the app.
-- **Excel/CSV Support**: (Web) Export raw data for use in external tools like Excel or Google Sheets.
+<p><img src=".github/screenshots/phone-home.png" width="230" alt="Android: Home"> <img src=".github/screenshots/phone-money.png" width="230" alt="Android: Transactions"> <img src=".github/screenshots/phone-tasks.png" width="230" alt="Android: Tasks"></p>
 
-### 🧾 AI Receipt Scanning (Vision)
+1. Open the [latest release](https://github.com/Chitrarthrai/FinanceTask/releases/latest) on your phone.
+2. Download the file ending in `arm64-v8a.apk`. It fits nearly every phone of the last years; `universal.apk` fits the others.
+3. Open it, and allow your browser to install apps when Android asks.
 
-Stop manual data entry forever.
+It isn't on Google Play. If Android refuses to install it over an older test version, send what is waiting, uninstall that version, and try again.
 
-- **Instant Capture**: Snap a photo of any physical receipt.
-- **Intelligent Extraction**: Google Gemini Vision API automatically identifies the **Merchant**, **Date**, **Total Amount**, and matches it to a **Category**.
-- **Hybrid Workflow**: Review and edit scanned details before saving them to your ledger.
+## Your data
 
-### 📱 Productive Mobile Experience
+- Row level security keeps each account's data apart in the database itself, not only in the apps.
+- A pasted bank SMS is read on your device. Only the fields you approve are saved.
+- You can export everything as CSV, and delete your account with all its data, in Settings.
+- The AI key exists only on the server.
 
-- **Glassmorphism UI**: A stunning, modern interface with real-time blur effects and vibrant gradients.
-- **Secure Access**: native integration with FaceID and Fingerprint sensors.
-- **Offline Mode**: View your dashboard and recent transactions even without an internet connection.
-- **Smart Dashboard**: See your "Safe to Spend" daily limit instantly upon launch.
+> This branch holds older code. Everything described here is on [`v2-orbit-ink`](https://github.com/Chitrarthrai/FinanceTask/tree/v2-orbit-ink): switch to it with `git checkout v2-orbit-ink` before you follow the steps below.
 
-### 📅 Integrated Productivity System
+## How it is built
 
-- **Kanban Task Management**: Visualize financial tasks (e.g., "Call Bank", "Pay Utility Bill") on a drag-and-drop board.
-- **Priority Matrix**: Automatically sort tasks by urgency and importance.
-- **Calendar Sync**: View upcoming bill due dates and paydays on a unified calendar view.
+| Folder | What is in it |
+|---|---|
+| `apps/web` | Website: React 19, Vite, Tailwind CSS 4, TanStack Query |
+| `apps/mobile` | Android app: Expo 54, React Native, NativeWind. Widgets and SMS sharing are Kotlin, in `modules/phone` |
+| `packages/core` | Every rule about money, dates and tasks. Pure TypeScript, used by both apps |
+| `packages/api` | Reading and writing data, shared by both apps |
+| `packages/ui-tokens` | Colours and sizes, shared by both apps |
+| `supabase` | Postgres tables, access rules, scheduled jobs, and the `ai` and `push` server functions |
+| `legacy` | Version 1, kept for reference only |
 
-### 📝 Smart Notes with AI
+## Run it yourself
 
-Capture ideas instantly, organize them effortlessly.
+You need Node 22 and a [Supabase](https://supabase.com) project.
 
-- **Intelligent Task Extraction**: Transform unstructured brain dumps into action items. Write down rough meeting notes, and let **Gemini AI** identify the tasks, deadlines, and priorities, automatically adding them to your Kanban board.
-- **AI Auto-Tagging & Summarization**: Keep your knowledge base organized without the manual work. The AI automatically tags your notes based on context and creates concise summaries for long documents.
-- **Visual Masonry Grid**: A beautiful, responsive card layout (similar to Google Keep) that allows for color-coding and pinning, ensuring your most important thoughts are always front and center.
+**Before `db push`:** in `supabase/migrations/20261227000003_push_cron.sql`, replace `evgxhjxftmpadnnvcvjt` with your own project's reference. Otherwise your database calls this project's server for reminders.
 
-### 🔄 Privacy-First P2P Sharing
+```bash
+npm ci
+npx supabase@3.7.0 link --project-ref <your project>
+npx supabase@3.7.0 db push --remote
+cp apps/web/.env.example apps/web/.env.local        # fill in the project's URL and public key
+npm run dev -w @financetask/web                     # http://localhost:5173
+```
 
-Securely transfer files between devices without them ever touching a cloud server.
+**Android app.** You also need Android Studio's SDK and Java 17.
 
-- **Zero-Config Connection**: Connect devices instantly using simple 6-character Room IDs—no pairing or bluetooth headaches.
-- **Direct WebRTC Stream**: Files are streamed directly from Peer-to-Peer. No size limits, no storage costs, and maximum privacy.
-- **Cross-Platform Bridge**: Seamlessly send photos, documents, and receipts from your Mobile to your Laptop (and vice versa) for easier management.
-- **Real-Time Feedback**: Watch transfer progress with visual indicators and progress bars on both sending and receiving devices.
+```bash
+cp apps/mobile/.env.example apps/mobile/.env.local  # the same two values
+npm run apk -w @financetask/mobile                  # one APK for your own phone
+```
 
----
+**Reminders for a closed browser.** Make a pair of keys with `npx web-push generate-vapid-keys`. Put the public one in `apps/web/src/lib/push.ts` as `KEY`, then:
 
-## �️ Tech Stack
+```bash
+npx supabase@3.7.0 secrets set PUSH_PUBLIC_KEY=<public key> PUSH_PRIVATE_KEY=<private key>
+npx supabase@3.7.0 functions deploy push --use-api
+```
 
-We utilize the latest edge technologies to ensure performance, type safety, and developer experience.
+**AI assistant.**
 
-| Layer            | Technologies                                     |
-| :--------------- | :----------------------------------------------- |
-| **Frontend**     | React 19, TypeScript, Vite, Tailwind CSS v4      |
-| **Mobile**       | React Native, Expo, NativeWind, Expo Router      |
-| **Components**   | Radix UI (Web), GlassView (Mobile), Lucide Icons |
-| **Backend**      | Supabase (PostgreSQL, Auth, Realtime)            |
-| **AI Engine**    | Google Gemini 2.5 Flash                          |
-| **P2P Transfer** | WebRTC (SimplePeer / React-Native-WebRTC)        |
+```bash
+npx supabase@3.7.0 secrets set GEMINI_API_KEY=<your key>
+npx supabase@3.7.0 functions deploy ai --use-api
+```
 
----
+Then set `VITE_AI=1` for the website and `EXPO_PUBLIC_AI=1` for the app, and build again. On Gemini's free plan Google may use what it receives to improve its products; a paid plan excludes that.
 
-## � Security & Privacy
+## Checks
 
-We take your financial data security seriously.
+```bash
+npm run lint && npm run typecheck && npm test
+npm run e2e -w @financetask/web
+```
 
-- **Row Level Security (RLS)**: PostgreSQL policies ensure that database queries can _only_ return data that belongs to your authenticated User ID. Even if an API endpoint is exposed, your data remains isolated.
-- **Encrypted Storage**: Sensitive keys and tokens are stored using platform-native secure storage (Keychain on iOS, Keystore on Android).
-- **Zero-Knowledge Receipt Processing**: Receipt images sent to Gemini AI are processed in-memory and governed by Google Cloud's enterprise data privacy standards.
-- **JWT Authentication**: Stateless, secure token-based authentication with automatic refresh mechanisms.
+The browser tests use the demo account and block everything that would be saved. GitHub runs all of this on every push. A tag like `v2.0.0` runs it again, then builds, signs and publishes the Android app.
 
-## ⚡ Performance Architecture
+## License
 
-Built for speed and reliability.
-
-- **Optimistic UI Updates**: The interface updates instantly when you add a task or transaction, syncing with the background quietly.
-- **Smart Caching**: `React Query` manages server state, eliminating redundant network requests and enabling offline-first capabilities.
-- **Edge Computing**: Heavy computations (like budget forecasting) run on Supabase Edge Functions to keep the mobile app lightweight.
-- **Native Compilation**: The mobile app is compiled to native ARM64 code, ensuring 60fps scrolling and instant startup times.
-
-## 🗺️ Roadmap
-
-Exciting features currently in development:
-
-- [x] **Recurring Transactions**: Set it and forget it for monthly subscriptions and rent.
-- [x] **Smart Notes**: AI-powered note taking with task extraction.
-- [ ] **Goal Tracking**: Specialized "Buckets" for saving towards a Vacation, Car, or House.
-- [ ] **Gamification**: Earn badges and "Financial Health Points" for staying under budget.
-- [ ] **Multi-Currency Support**: Perfect for digital nomads and travelers.
-- [ ] **Stock Market Integration**: View your investment portfolio alongside your daily spending.
-
----
-
-## �📸 Screenshots
-
-<details>
-<summary>Click to view Project Screenshots</summary>
-
-<br />
-
-|                                                    **Money Dashboard**                                                    |                                                    **Kanban Board**                                                    |
-| :-----------------------------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------------------------------: |
-| <img src="https://via.placeholder.com/600x400/1e293b/38bdf8?text=Money+Management" alt="Money" style="border-radius:8px"> | <img src="https://via.placeholder.com/600x400/1e293b/a78bfa?text=Kanban+Board" alt="Kanban" style="border-radius:8px"> |
-
-|                                                     **Analytics**                                                      |                                                   **Mobile View**                                                    |
-| :--------------------------------------------------------------------------------------------------------------------: | :------------------------------------------------------------------------------------------------------------------: |
-| <img src="https://via.placeholder.com/600x400/1e293b/34d399?text=Analytics" alt="Analytics" style="border-radius:8px"> | <img src="https://via.placeholder.com/600x400/1e293b/fb7185?text=Mobile+App" alt="Mobile" style="border-radius:8px"> |
-
-</details>
-
----
-
-## 🚀 Getting Started
-
-### Prerequisites
-
-- Node.js v18+
-- npm or yarn
-
-### Quick Setup
-
-1.  **Clone the repo**
-
-    ```bash
-    git clone https://github.com/yourusername/financetask.git
-    cd financetask/frontend
-    ```
-
-2.  **Install dependencies**
-
-    ```bash
-    npm install
-    # or
-    yarn install
-    ```
-
-3.  **Configure Environment**
-    Create a `.env` file:
-
-    ```env
-    VITE_GEMINI_API_KEY=your_key_here
-    VITE_SUPABASE_URL=your_url_here
-    VITE_SUPABASE_ANON_KEY=your_key_here
-    ```
-
-4.  **Lift off! 🚀**
-    ```bash
-    npm run dev
-    ```
-    ```
-    Visit `http://localhost:5173` to see the magic.
-    ```
-
-### 📱 Mobile Setup
-
-1.  **Navigate to Mobile folder**
-
-    ```bash
-    cd ../mobile
-    ```
-
-2.  **Install dependencies**
-
-    ```bash
-    npm install
-    ```
-
-3.  **Start the App**
-    ```bash
-    npx expo run:android
-    # or
-    npx expo run:ios
-    ```
-
----
-
-## 🤝 Contributing
-
-Contributions are what make the open source community such an amazing place to learn, inspire, and create. Any contributions you make are **greatly appreciated**.
-
-1.  Fork the Project
-2.  Create your Feature Branch (`git checkout -b feature/AmazingFeature`)
-3.  Commit your Changes (`git commit -m 'Add some AmazingFeature'`)
-4.  Push to the Branch (`git push origin feature/AmazingFeature`)
-5.  Open a Pull Request
-
----
-
-<div align="center">
-  <p>
-    Built with ❤️ by the FinanceTask Team
-  </p>
-  <p>
-    <a href="https://github.com/yourusername">GitHub</a> • 
-    <a href="mailto:contact@financetask.com">Contact</a>
-  </p>
-</div>
+MIT
